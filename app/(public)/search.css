@@ -1,0 +1,152 @@
+.crumb {
+  padding-top: 26px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.crumb a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.crumb.sixty {
+  padding-block: 0 32px;
+}
+.content {
+  padding-block: 44px 92px;
+  max-width: 1080px;
+}
+.content h1 {
+  max-width: 920px;
+  font-size: clamp(44px, 5.3vw, 78px);
+  margin-bottom: 20px;
+}
+.content h2 {
+  font-size: clamp(34px, 3.4vw, 54px);
+  margin-top: 48px;
+}
+.content .intro {
+  max-width: 800px;
+  margin-bottom: 30px;
+}
+.content .cinema h2 {
+  margin-top: 0;
+}
+.content .cinema {
+  max-width: 920px;
+}
+.content .btn {
+  margin-block: 6px;
+}
+.content .stack h2 {
+  margin-top: 0;
+}
+.content .two {
+  margin-bottom: 36px;
+  align-items: start;
+}
+.content .feature {
+  margin-top: 30px;
+  max-height: 410px;
+  object-fit: cover;
+}
+.listRow {
+  padding-block: 18px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+.listRow a {
+  white-space: nowrap;
+  font: 14px monospace;
+  text-decoration: underline;
+}
+.listRow p {
+  flex: 1;
+  margin: 0;
+}
+.planner {
+  display: grid;
+  gap: 32px;
+  grid-template-columns: 1.4fr 1fr;
+}
+.planGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  align-items: end;
+}
+.content a.inlineLink {
+  margin-top: 22px;
+}
+.content .sheet h2 {
+  margin-top: 0;
+}
+.content details p,
+.copy p {
+  max-width: 760px;
+  font-size: 18px;
+}
+.content details {
+  max-width: 850px;
+}
+.copy h3 {
+  font-size: 27px;
+}
+.copy {
+  max-width: 840px;
+}
+.offerList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.offerList .sheet {
+  flex: 1 1 300px;
+}
+.content .price {
+  font: 500 50px var(--serif);
+}
+.content .sheet h3 {
+  margin-top: 0;
+}
+.content .options {
+  margin: 20px 0;
+}
+.content .sheet {
+  margin-bottom: 20px;
+}
+.planGrid label:first-child {
+  grid-column: 1 / -1;
+}
+.planGrid label:nth-child(2) {
+  grid-column: 1 / -1;
+}
+@media (max-width: 790px) {
+  .planner {
+    grid-template-columns: 1fr;
+  }
+  .content {
+    padding-top: 32px;
+  }
+  .content .sheet {
+    padding: 20px;
+  }
+  .content .listRow {
+    align-items: start;
+    gap: 12px;
+  }
+  .content .filmName h2 {
+    font-size: 25px;
+  }
+  .content details p,
+  .copy p {
+    font-size: 16px;
+  }
+  .content .stack {
+    gap: 12px;
+  }
+  .content h1 {
+    font-size: 44px;
+  }
+}

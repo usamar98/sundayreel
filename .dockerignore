@@ -1,0 +1,9 @@
+.private
+.env*
+.git
+.next
+node_modules
+docs
+public
+tmp*
+test-results

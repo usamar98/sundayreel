@@ -1,0 +1,139 @@
+import { cookies } from "next/headers";
+import { z } from "zod";
+import {
+  change,
+  set,
+  get,
+  day,
+  digest,
+  token,
+  ensure,
+  local,
+  limit,
+  root,
+} from "./db";
+import { authorized, project, update } from "./projects";
+import { origin, limits } from "./catalog";
+import { supa } from "./store";
+import type { Project, Session } from "./model";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+export type Scope = Session["scope"];
+type Magic = {
+  pid: string;
+  until: number;
+  email: string;
+  verified?: boolean;
+  epoch: number;
+};
+export async function issue(
+  p: Project,
+  scope: Scope = "owner",
+  grant?: string,
+) {
+  const value = token(),
+    until = Date.now() + day * (scope === "owner" ? 90 : 1);
+  const session: Session = { pid: p.id, epoch: p.epoch, scope, grant, until };
+  await set("session", digest(value), session);
+  (await cookies()).set("reel-" + scope, value, {
+    httpOnly: true,
+    secure: !local,
+    path: "/",
+    sameSite: "lax",
+    expires: new Date(until),
+  });
+  return session;
+}
+export async function auth(scope: Scope = "owner", create = false) {
+  const cookie = (await cookies()).get("reel-" + scope)?.value;
+  if (cookie) {
+    const s = await get<Session>("session", digest(cookie));
+    if (s && s.scope === scope) {
+      const p = await get<Project>("project", s.pid);
+      if (
+        !create ||
+        (p &&
+          p.epoch === s.epoch &&
+          p.expires > Date.now() &&
+          s.until > Date.now())
+      ) {
+        authorized(p, s);
+        return { p, s };
+      }
+    }
+  }
+  ensure(create && scope === "owner", "Open your private link again.", 403);
+  const p = project();
+  await set("project", p.id, p);
+  return { p, s: await issue(p) };
+}
+export async function mail(p: Project, email: string, recover: boolean) {
+  email = z.email().max(255).parse(email).toLowerCase();
+  await limit("email" + email, 5, 600000);
+  const target = recover
+    ? (await get<{ pid: string }>("account", digest(email)))?.pid
+    : p.id;
+  const film = target ? await get<Project>("project", target) : undefined;
+  if (
+    !film ||
+    film.expires < Date.now() ||
+    (film.email && film.email !== email)
+  )
+    return {};
+  const secret = token(),
+    id = digest(secret);
+  const pending: Magic = {
+    pid: film.id,
+    until: Date.now() + 900000,
+    email,
+    epoch: film.epoch,
+  };
+  await set("magic", id, pending);
+  if (local) {
+    const url = origin + "/resume#" + secret;
+    if (p.id === film.id) return { url };
+    // Cross-device mail goes to a local development outbox, never to the requester.
+    await mkdir(path.join(root, "mail"), { recursive: true });
+    await writeFile(path.join(root, "mail", id + ".txt"), url);
+    return {};
+  }
+  const { error } = await supa(true).auth.signInWithOtp({
+    email,
+    options: { emailRedirectTo: origin + "/resume?request=" + id },
+  });
+  ensure(!error, "Email delivery is temporarily unavailable.", 503);
+  return {};
+}
+export async function verify(secret: string, otp: string) {
+  const id = local ? digest(secret) : secret;
+  const link = await get<Magic>("magic", id);
+  ensure(
+    link && link.until > Date.now(),
+    "This sign-in link has expired. Request another.",
+  );
+  let user = digest(link.email);
+  if (!local) {
+    const { data, error } = await supa(true).auth.verifyOtp({
+      token_hash: otp,
+      type: "email",
+    });
+    ensure(!error && data.user?.email?.toLowerCase() === link.email);
+    user = data.user.id;
+  }
+  await change<Magic, void>("magic", id, (v) => {
+    ensure(v && v.until > Date.now());
+    return [undefined, undefined];
+  });
+  const p = await update(link.pid, (p) => {
+    ensure(p.epoch === link.epoch && (!p.email || p.email === link.email));
+    if (!p.email) {
+      p.epoch++;
+      p.expires = Date.now() + day * limits.savedDays;
+    }
+    p.email = link.email;
+    p.user = user;
+    return p;
+  });
+  await set("account", digest(link.email), { pid: p.id });
+  await issue(p);
+}
