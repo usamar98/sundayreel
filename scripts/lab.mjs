@@ -35,9 +35,17 @@ try {
       "/pricing",
       "/studio",
       "/examples/the-long-way-home",
+      "/examples",
+      "/examples/memory-book",
+      "/de",
+      "/de/erinnerungsbuch",
+      "/de/studio",
     ]) {
       await page.goto(base + route, { waitUntil: "networkidle" });
-      if (route === "/studio") await page.getByLabel("Occasion").waitFor();
+      if (route.endsWith("/studio"))
+        await page.locator("form, .sheet, .work label").first().waitFor();
+      if (route.endsWith("buch") || route.endsWith("-book"))
+        await page.locator(".rb-spread").waitFor();
       const first = await page.evaluate(() => ({
         ...window.stats,
         bytes: performance
@@ -54,6 +62,8 @@ try {
         await page
           .getByText("Can I fix a name or a date before I pay?")
           .click();
+      if (route.endsWith("buch") || route.endsWith("-book"))
+        await page.locator(".rb-nav>button").last().click();
       if (route === "/60th-birthday-video")
         await page.locator("input[type=checkbox]").first().check();
       if (route.includes("planner"))
@@ -80,6 +90,7 @@ try {
     }
     await ctx.close();
   }
+  await fs.mkdir("docs/qa", { recursive: true });
   await fs.writeFile(
     "docs/qa/lab.json",
     JSON.stringify(

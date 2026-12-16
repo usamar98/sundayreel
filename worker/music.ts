@@ -8,7 +8,7 @@ const keys = [36, 40, 44, 48, 52, 56, 60, 64, 68, 72, 76],
   strings = [43, 50, 53, 57, 60, 64];
 const ramp = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x));
 
-function perform(length: number) {
+function perform(length: number,score?:'morning'|'waltz') {
   const l = new Float32Array(rate * length),
     r = new Float32Array(l.length);
   function play(
@@ -51,6 +51,26 @@ function perform(length: number) {
       r[from + i] += b * gain;
     }
   }
+  if(score){
+    // Six 3/4 bars at 72 bpm. The breakfast theme moves in eighths over an
+    // open G bass. The dance emphasizes a low downbeat and two light chords.
+    const waltz=score==="waltz",beat=60/72;
+    const harmony=waltz?[[41,48,57,60],[45,52,57,60],[46,53,58,62],[43,50,58,62],[36,43,55,64],[41,48,57,60]]:
+      [[43,50,59,62],[40,47,55,59],[36,43,55,64],[45,52,57,60],[38,45,54,62],[43,50,55,59]];
+    const tune=waltz?[[69,72,77],[76,72,69],[70,74,77],[74,70,67],[67,72,76],[77,72,65]]:
+    [[67,71,74],[76,74,71],[72,71,67],[69,72,76],[74,69,66],[67,71,74]];
+    for(let bar=0;bar<6;bar++){
+      const at=bar*3*beat,[bass,fifth,third,high]=harmony[bar];
+      play(at,bass,.39,3.2);play(at+.06,fifth,.21,2.9);
+      play(at,third,.19,3.6,true);play(at+.22,fifth,.11,3.4,true);
+      for(let j=0;j<3;j++){
+        const when=at+j*beat;
+        if(waltz&&j){play(when,third,.17,1.16);play(when+.022,high,.15,1.25)}
+        if(!waltz&&bar<5)play(when+beat*.5,j===1?high:third,.145,1.4);
+        play(when+(waltz?.03:.09),tune[bar][j],j===0?.35:bar===5?.16:.26,2.2);
+      }
+    }
+  } else {
   // Original four-bar theme. Broken voicings and a rubato right hand leave
   // a rest before the resolution. Chords ring across picture edits.
   const changes = [
@@ -110,6 +130,7 @@ function perform(length: number) {
         play(start - 0.35, mid + 7, 0.094, span + 1, true);
     }
   }
+  }
   // A short diffuse stereo tail. Feedback is attenuated and low-passed.
   let a = 0,
     b = 0;
@@ -156,10 +177,11 @@ export function soundtrack(
   dialogue: Int16Array,
   music: boolean,
   drive = false,
+  score?:'morning'|'waltz',
 ) {
   const out = Buffer.alloc(dialogue.length * 4);
   const length = dialogue.length / 48000;
-  const bed = music ? perform(length) : null;
+  const bed = music ? perform(length,score) : null;
   if (bed && drive) road(bed[0], bed[1]);
   // Detect actual dialogue in 10 ms blocks. Anticipate each phrase, bridge
   // word gaps and recover gradually instead of switching gain at each edit.

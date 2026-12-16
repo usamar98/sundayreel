@@ -1,4 +1,15 @@
 "use client";
+import { planLabel } from "@/lib/translations";
+import { useLocale, LanguageSwitch } from "@/app/locale";
+import { BookEditor } from "../book";
+import {
+  activeTerms,
+  availableMarkets,
+  quote,
+  money,
+  planName,
+  type Market,
+} from "@/lib/catalog";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -10,15 +21,12 @@ import {
   Film,
   LoaderCircle,
 } from "lucide-react";
-import { api, measure, media, tracking, browserValue } from "@/lib/client";
+import { api, media, tracking, browserValue } from "@/lib/client";
 import {
-  price,
   question,
   limits,
   occasions,
-  sampleLines,
   enabled,
-  offers,
   clock,
   type Occasion,
   type Tier,
@@ -26,7 +34,8 @@ import {
 import {
   append,
   details,
-  requirements,
+  projectRequirements,
+  fitPace,
   type Draft,
   type Scene,
   type Asset,
@@ -35,25 +44,29 @@ import type { Studio } from "@/lib/model";
 import { Logo } from "../ui";
 import {
   BrowserCut,
+  UploadMeter,
   Movie,
   Photos,
   Voice,
   rightsCopy,
   sendFile,
 } from "./inputs";
+import { films, storyData, shot } from "@/lib/films";
 import { Board, Crop } from "./board";
+import { Interview } from "./interview";
 import { StoryHelper } from "./story-helper";
 import { Share, Guests } from "./sharing";
 type Step =
   "start" | "opening" | "board" | "review" | "pay" | "delivery" | "resume";
 export type Run = (work: () => Promise<void>) => void;
-const date = (n: number) =>
-  new Date(n).toLocaleDateString("en-US", {
+const date = (n: number, locale: string) =>
+  new Date(n).toLocaleDateString(locale, {
     month: "short",
     day: "numeric",
     year: "numeric",
   });
 export default function StudioApp() {
+  const { locale, de, t, href } = useLocale();
   const [p, set] = useState<Studio>(),
     [d, display] = useState<Draft>(),
     [step, go] = useState<Step>("start");
@@ -139,6 +152,40 @@ export default function StudioApp() {
   }
   function edit(value: Draft, id?: string) {
     if (id) unlock.current = id;
+    const old = latest.current;
+    if (
+      old?.book &&
+      value.book === old.book &&
+      JSON.stringify(old.scenes) !== JSON.stringify(value.scenes)
+    ) {
+      const spreads = old.book.spreads
+        .filter((p) => value.scenes.some((s) => s.id === p.scene))
+        .map((p) => {
+          const prev = old.scenes.find((s) => s.id === p.scene);
+          const next = value.scenes.find((s) => s.id === p.scene);
+          // Follow a linked draft. Keep authored pages and approved wording for explicit review.
+          if (old.book?.approved || !prev || !next || prev.locked) return p;
+          return {
+            ...p,
+            note: p.note === prev.line ? next.line : p.note,
+            title:
+              p.title === (prev.milestone || "")
+                ? next.milestone || ""
+                : p.title,
+          };
+        })
+        .map((p) =>
+          p.mode === "pair" && !value.scenes.find((s) => s.id === p.scene)?.pair
+            ? { ...p, mode: "note" as const }
+            : p,
+        );
+      value = {
+        ...value,
+        book: spreads.some((s) => !s.hidden)
+          ? { ...old.book, spreads, approved: false }
+          : undefined,
+      };
+    }
     latest.current = value;
     display(value);
     say("Saving…");
@@ -157,10 +204,19 @@ export default function StudioApp() {
     const q = new URLSearchParams(location.search),
       hash = location.hash;
     const sample = q.get("sample") === "1";
+    const example =
+      films.find((f) => f.slug === q.get("template")) ??
+      (sample ? films[0] : undefined);
+    const fixture = storyData(example || films[0], de);
     const params = tracking();
-    api<Studio>("state", { ...params, demo: sample })
+    // A development strict-mode remount should not mint a second owner cookie.
+    const init = Promise.resolve().then(() => {
+      if (!active) return;
+      return api<Studio>("state", { ...params, demo: sample });
+    });
+    init
       .then((v) => {
-        if (!active) return;
+        if (!active || !v) return;
         reset(v);
         agree(!!v.rights);
         trySample(sample || v.demo);
@@ -169,22 +225,32 @@ export default function StudioApp() {
           const planned = browserValue("sr-plan");
           const occasion = q.get("occasion") as Occasion;
           const tier = q.get("edition") as Tier;
-          const start = {
+          const selectedTier = enabled.includes(tier) ? tier : v.draft.tier;
+          const market = (q.get("market") || v.draft.market || "US") as Market;
+          const start: Draft = {
             ...v.draft,
-            occasion: Object.hasOwn(occasions, occasion)
-              ? occasion
-              : v.draft.occasion,
-            tier: enabled.includes(tier) ? tier : v.draft.tier,
+            language: v.draft.language ?? (de ? "de" : "en"),
+            template: v.draft.template ?? example?.slug,
+            occasion: v.revision
+              ? v.draft.occasion
+              : (example?.occasion ??
+                (Object.hasOwn(occasions, occasion)
+                  ? occasion
+                  : v.draft.occasion)),
+            tier: selectedTier,
+            market: availableMarkets(selectedTier).includes(market)
+              ? market
+              : "US",
             group: q.get("group") === "1",
             plan: planned || v.draft.plan,
           };
           display(start);
           latest.current = start;
-          if (sample) {
-            start.name = "Dad";
-            type(sampleLines.join(" "));
-          }
-          if (!v.revision) measure("start", undefined, sample || v.demo);
+          if (sample && !v.revision) start.name = fixture.name;
+          type(
+            v.draft.openingText ??
+              (sample ? fixture.lines.join(" ").replaceAll("\n", " ") : ""),
+          );
         }
         if (v.email) sendTo(v.email);
         const order = v.orders.find((o) => o.status === "paid");
@@ -197,7 +263,7 @@ export default function StudioApp() {
               : pending && v.local
                 ? "pay"
                 : v.kept
-                  ? (hash === "#review" && !requirements(v.draft).length) ||
+                  ? (hash === "#review" && !projectRequirements(v).length) ||
                     pending
                     ? "review"
                     : "board"
@@ -265,21 +331,34 @@ export default function StudioApp() {
       <main className="wrap section">
         <Logo />
         <p className="mt-10" role="status">
-          {error || status}
+          {t(error || status)}
         </p>
         {error && (
           <button className="btn" onClick={() => location.reload()}>
-            Retry
+            {t("Retry")}
           </button>
         )}
       </main>
     );
   const first = d.scenes[0],
-    o = offers[d.tier],
+    o = activeTerms({ draft: d, orders: p.orders }),
     stats = details(d),
-    needs = requirements(d);
+    needs = projectRequirements(p, d),
+    pace = fitPace(d, o);
   const paid = p.orders.find((o) => o.status === "paid"),
     pending = p.orders.find((o) => o.status === "pending");
+  const receipt = paid ?? pending;
+  const q = receipt
+    ? { currency: receipt.currency ?? "usd", amount: receipt.amount }
+    : availableMarkets(d.tier).includes(d.market ?? "US")
+      ? quote(d)
+      : undefined;
+  const due = q
+    ? { currency: q.currency, amount: q.amount - (receipt ? 0 : p.funded) }
+    : undefined;
+  const balance = due
+    ? money(due.amount, due.currency, locale)
+    : t("Select a billing region", "Wähle ein Rechnungsland");
   const finals = p.jobs.filter(
     (j) => j.kind === "final" && j.status !== "cancelled",
   );
@@ -314,6 +393,7 @@ export default function StudioApp() {
         : d.sources,
     });
   };
+  const example = films.find((f) => f.slug === d.template);
   const sampleFiles = async (from = 0, count = 1) =>
     Promise.all(
       Array.from(
@@ -322,7 +402,11 @@ export default function StudioApp() {
           new File(
             [
               await (
-                await fetch("/stills/" + ((from + i) % 9 || "duffel") + ".webp")
+                await fetch(
+                  example && from + i < 3
+                    ? shot(example.slug, from + i)
+                    : "/stills/" + ((from + i) % 9 || "duffel") + ".webp",
+                )
               ).blob(),
             ],
             "sample.webp",
@@ -330,7 +414,7 @@ export default function StudioApp() {
           ),
       ),
     );
-  async function add(files: File[]) {
+  async function add(files: File[], fromExample = false) {
     if (!rights)
       throw Error("Confirm your media permissions before uploading.");
     let current = latest.current!;
@@ -355,7 +439,11 @@ export default function StudioApp() {
           current = append(
             current,
             a.id,
-            current.scenes.length ? "" : typed,
+            current.scenes.length
+              ? fromExample && example
+                ? example.captions[de ? 1 : 0][current.scenes.length] || ""
+                : ""
+              : typed,
             current.scenes.length ? undefined : voice,
           );
         if (current.scenes.length > 1)
@@ -385,7 +473,6 @@ export default function StudioApp() {
     if (!full) {
       mark(t);
       next("opening");
-      measure("preview_ready", performance.now() - t, p!.demo);
     } else {
       next("review");
       play(false);
@@ -402,12 +489,9 @@ export default function StudioApp() {
   function playedOpening() {
     if (!heard) {
       hear(true);
-      measure(
-        "preview_played",
-        readyAt ? performance.now() - readyAt : undefined,
-        p!.demo,
-      );
-      void api("played").catch(fail);
+      void api("played", {
+        ms: readyAt ? performance.now() - readyAt : undefined,
+      }).catch(fail);
     }
   }
   async function pay() {
@@ -415,6 +499,8 @@ export default function StudioApp() {
     await api("reviewed", { id: proof?.id });
     const res = await api<{ paid?: boolean; url?: string }>("checkout", {
       hash: p!.hash,
+      locale,
+      expected: due,
     });
     if (res.url) {
       location.assign(res.url);
@@ -426,35 +512,39 @@ export default function StudioApp() {
   const jobStatus = (j?: Studio["jobs"][number]) =>
     j?.status === "failed" ? (
       <div role="alert">
-        Render failed. Your order is safe.
+        {t("Render failed. Your order is safe.")}
         <button
           className="plain"
           onClick={() =>
             run(async () => update(await api("retry", { id: j.id })))
           }
         >
-          Retry without a charge
+          {t("Retry without a charge")}
         </button>
       </div>
     ) : j && j.status !== "ready" ? (
       <div className="progress" role="status">
         <LoaderCircle className="spin" />
         {j.status === "queued"
-          ? "Waiting for the media worker"
+          ? t("Waiting for the media worker")
           : j.done === j.total
-            ? "Checking picture and sound"
-            : "Rendered " + j.done + " of " + j.total + " scenes"}
+            ? t("Checking picture and sound")
+            : t("Rendered ") +
+              j.done +
+              t(" of ") +
+              j.total +
+              t(" scenes", " Szenen")}
       </div>
     ) : null;
   const emailForm = (
     <div className="stack">
       <label>
-        Recovery email
+        {t("Recovery email")}
         <input
           type="email"
           value={email}
           onChange={(e) => sendTo(e.target.value)}
-          placeholder="you@example.com"
+          placeholder={t("you@example.com")}
           autoComplete="email"
         />
       </label>
@@ -472,32 +562,37 @@ export default function StudioApp() {
           })
         }
       >
-        {step === "resume" ? "Send recovery link" : "Send verification link"}
+        {step === "resume"
+          ? t("Send recovery link")
+          : t("Send verification link")}
       </button>
       {link && (
         <p role="status">
           {link === "sent" ? (
             p.local ? (
-              "If a film exists, check the local .private/mail outbox."
+              t("If a film exists, check the local .private/mail outbox.")
             ) : (
-              "Check your inbox for a link. It expires in 15 minutes."
+              t("Check your inbox for a link. It expires in 15 minutes.")
             )
           ) : (
-            <a href={link}>Open simulated email link</a>
+            <a href={link}>{t("Open simulated email link")}</a>
           )}
         </p>
       )}
       <small>
-        {p.local ? "Local email simulation. No email is sent. " : ""}Only the
-        organizer should use this link. It expires after 15 minutes.
+        {p.local ? t("Local email simulation. No email is sent. ") : ""}
+        {t(
+          "Only the organizer should use this link. It expires after 15 minutes.",
+        )}
       </small>
     </div>
   );
   const permissions = (
     <>
       <small>
-        Private guest drafts expire after {limits.guestDays} days.{" "}
-        <a href="/privacy">Storage & deletion</a>
+        {t("Private guest drafts expire after")} {limits.guestDays}{" "}
+        {t("days.", "Tagen.")}{" "}
+        <a href={href("/privacy")}>{t("Storage & deletion")}</a>
       </small>
       <label className="check">
         <input
@@ -505,7 +600,7 @@ export default function StudioApp() {
           checked={rights}
           onChange={(e) => agree(e.target.checked)}
         />
-        {rightsCopy}
+        {t(rightsCopy)}
       </label>
     </>
   );
@@ -514,9 +609,10 @@ export default function StudioApp() {
       <header className="mast wrap">
         <Logo />
         <div className="row">
+          <LanguageSwitch />
           <span className="save" role="status">
             <LockKeyhole size={14} />
-            {status}
+            {t(status)}
           </span>
           {p.canUndo && step === "board" && (
             <button
@@ -529,15 +625,16 @@ export default function StudioApp() {
               }
             >
               <Undo2 size={18} />
-              Undo
+              {t("Undo")}
             </button>
           )}
         </div>
       </header>
       <main className="work wrap">
+        <UploadMeter />
         {error && (
           <div role="alert" className="alert">
-            {error}
+            {t(error)}
             <button
               className="plain"
               onClick={() =>
@@ -550,7 +647,7 @@ export default function StudioApp() {
                 })
               }
             >
-              Retry save
+              {t("Retry save")}
             </button>
           </div>
         )}
@@ -559,45 +656,53 @@ export default function StudioApp() {
             <article>
               <div className="eyebrow">
                 <Film size={18} />
-                Your free opening
+                {t("Your free opening")}
               </div>
               <h1>
-                One photo.
+                {t("One photo.")}
                 <br />
-                <em>One little story.</em>
+                <em>{t("One little story.")}</em>
               </h1>
-              <p>Make the first 15 seconds. No account or card needed.</p>
-              {d.plan && <p>Your plan · {d.plan}</p>}
+              <p>
+                {t("Make the first 15 seconds. No account or card needed.")}
+              </p>
+              {d.plan && (
+                <p>
+                  {t("Your plan ·")} {planLabel(d.plan, locale)}
+                </p>
+              )}
               {first ? (
                 <img
                   className="chosen"
                   src={media(first.photo)}
-                  alt="Your opening"
+                  alt={t("Your opening")}
                 />
               ) : (
                 <div className="choice">
                   <img
-                    alt="Example of the photo you can start with"
+                    alt={t("Example of the photo you can start with")}
                     src={
-                      demo ? "/stills/duffel.webp" : "/stills/cover-720.webp"
+                      demo
+                        ? shot(example?.slug || films[0].slug, 0)
+                        : "/stills/cover-720.webp"
                     }
                   />
-                  <span>Fictional example</span>
+                  <span>{t("Fictional example")}</span>
                 </div>
               )}
             </article>
             <fieldset className="sheet stack" disabled={busy}>
               <label>
-                Who is the film for?
+                {t("Who is the film for?")}
                 <input
-                  placeholder="Dad, Mom, or a name"
+                  placeholder={t("Dad, Mom, or a name")}
                   maxLength={48}
                   value={d.name}
                   onChange={(e) => fields({ name: e.target.value })}
                 />
               </label>
               <label>
-                Occasion
+                {t("Occasion")}
                 <select
                   value={d.occasion}
                   onChange={(e) =>
@@ -606,7 +711,7 @@ export default function StudioApp() {
                 >
                   {Object.entries(occasions).map(([k, v]) => (
                     <option value={k} key={k}>
-                      {v}
+                      {t(v)}
                     </option>
                   ))}
                 </select>
@@ -614,7 +719,7 @@ export default function StudioApp() {
               <div>
                 {permissions}
                 <Photos
-                  label={first ? "Change photo" : "Choose one photo"}
+                  label={first ? t("Change photo") : t("Choose one photo")}
                   disabled={!rights}
                   add={files}
                 />
@@ -626,25 +731,26 @@ export default function StudioApp() {
                       run(async () => {
                         trySample(true);
                         await api("demo");
-                        await add(await sampleFiles());
+                        await add(await sampleFiles(), true);
                       })
                     }
                   >
-                    Try with sample photos
+                    {t("Try with sample photos")}
                   </button>
                 )}
               </div>
               <label>
-                {question}
+                {example ? example.question[de ? 1 : 0] : t(question)}
                 <textarea
                   maxLength={160}
                   value={line}
                   onChange={(e) =>
                     first
                       ? openingChange({ line: e.target.value })
-                      : type(e.target.value)
+                      : (type(e.target.value),
+                        fields({ openingText: e.target.value }))
                   }
-                  placeholder="He’d drive a few extra blocks so…"
+                  placeholder={t("He’d drive a few extra blocks so…")}
                 />
               </label>
               <Voice
@@ -653,7 +759,8 @@ export default function StudioApp() {
                 onFile={(file) =>
                   run(async () => {
                     const a = await sendFile(file);
-                    if (a.kind !== "audio") throw Error("Use an audio file.");
+                    if (a.kind !== "audio")
+                      throw Error(t("Use an audio file."));
                     record(a);
                     if (first)
                       openingChange({
@@ -668,8 +775,9 @@ export default function StudioApp() {
                 <>
                   <audio src={media(audio.id)} controls />
                   <small>
-                    Up to 15 seconds of this recording will play. Type the
-                    spoken words above to caption it.
+                    {t(
+                      "Up to 15 seconds of this recording will play. Type the spoken words above to caption it.",
+                    )}
                   </small>
                 </>
               )}
@@ -688,7 +796,7 @@ export default function StudioApp() {
                   })
                 }
               >
-                Preview my film free <ArrowRight size={19} />
+                {t("Preview my film free")} <ArrowRight size={19} />
               </button>
             </fieldset>
           </section>
@@ -696,14 +804,15 @@ export default function StudioApp() {
         {step === "opening" && first && (
           <section className="workGrid">
             <article>
-              <div className="eyebrow">Your first 15 seconds</div>
+              <div className="eyebrow">{t("Your first 15 seconds")}</div>
               <h1>
-                For <em>{d.name}</em>
+                {t("For")} <em>{d.name}</em>
               </h1>
               {opening?.output &&
               !cutPlaying &&
               status === "Saved privately" ? (
                 <Movie
+                  language={d.language}
                   output={opening.output}
                   vtt={opening.vtt}
                   burn={d.captions === "burn"}
@@ -718,14 +827,14 @@ export default function StudioApp() {
               )}
               {jobStatus(opening)}
               <small>
-                Play your opening, then keep it or adjust the details. The quick
-                preview plays your voice and photos. The rendered MP4 includes
-                your final sound mix.
+                {t(
+                  "Play your opening, then keep it or adjust the details. The quick preview plays your voice and photos. The rendered MP4 includes your final sound mix.",
+                )}
               </small>
             </article>
             <fieldset className="sheet stack" disabled={busy}>
               <label>
-                Opening line
+                {t("Opening line")}
                 <textarea
                   maxLength={160}
                   value={line}
@@ -733,6 +842,7 @@ export default function StudioApp() {
                 />
               </label>
               {p.narrator &&
+                (!p.local || d.language !== "de") &&
                 !first.locked &&
                 (!audio || audio.kind === "narrator") && (
                   <div className="stack">
@@ -740,7 +850,7 @@ export default function StudioApp() {
                       <audio
                         controls
                         src={media(audio.id)}
-                        aria-label="AI narration"
+                        aria-label={t("AI narration")}
                       />
                     )}
                     <button
@@ -769,12 +879,13 @@ export default function StudioApp() {
                         })
                       }
                     >
-                      {audio ? "Update AI narration" : "Add AI narration"}{" "}
-                      {p.local ? "on this computer" : "using ElevenLabs"}
+                      {audio ? t("Update AI narration") : t("Add AI narration")}{" "}
+                      {p.local ? t("on this computer") : t("using ElevenLabs")}
                     </button>
                     <small>
-                      Only the opening line is read. Listen to the first 15
-                      seconds and check names before keeping it.
+                      {t(
+                        "Only the opening line is read. Listen to the first 15 seconds and check names before keeping it.",
+                      )}
                     </small>
                     {audio && (
                       <button
@@ -791,17 +902,43 @@ export default function StudioApp() {
                           })
                         }
                       >
-                        Remove narration
+                        {t("Remove narration")}
                       </button>
                     )}
                   </div>
                 )}
+              <label>
+                {t("Film language", "Filmsprache")}
+                <select
+                  value={d.language || "en"}
+                  onChange={(e) =>
+                    fields({ language: e.target.value as Draft["language"] })
+                  }
+                >
+                  <option value="en">English</option>
+                  <option value="de">Deutsch</option>
+                </select>
+                <small>
+                  {t(
+                    "Your words and recordings stay unchanged.",
+                    "Deine Texte und Aufnahmen bleiben unverändert.",
+                  )}
+                </small>
+              </label>
+              {d.language === "de" && (p.local || !p.narrator) && (
+                <small>
+                  {t(
+                    "German narration is unavailable here. Record your voice or keep the captions.",
+                    "Die deutsche KI-Stimme ist hier nicht verfügbar. Nimm deine Stimme auf oder bleib bei Untertiteln.",
+                  )}
+                </small>
+              )}
               <Crop s={first} change={openingChange} />
               <button
                 className="plain"
                 onClick={() => run(() => preview(false))}
               >
-                Render these changes
+                {t("Render these changes")}
               </button>
               <button
                 className="btn"
@@ -815,11 +952,11 @@ export default function StudioApp() {
                   })
                 }
               >
-                Keep this opening <ArrowRight size={18} />
+                {t("Keep this opening")} <ArrowRight size={18} />
               </button>
               <button className="plain" onClick={() => next("start")}>
                 <ChevronLeft size={16} />
-                Change photo or name
+                {t("Change photo or name")}
               </button>
             </fieldset>
           </section>
@@ -829,52 +966,81 @@ export default function StudioApp() {
             <div className="summary">
               <div>
                 <div className="eyebrow">
-                  {occasions[d.occasion]} · Your storyboard
+                  {t(occasions[d.occasion])} {t("· Your storyboard")}
                 </div>
                 <h1>
-                  For <em>{d.name}</em>
+                  {t("For")} <em>{d.name}</em>
                 </h1>
               </div>
               <div>
                 <strong>
-                  {stats.photos} of {o.min}–{o.max} photos ·{" "}
-                  {clock(stats.seconds)} · {paid ? "Paid" : price(d.tier)}
+                  {stats.photos} {t("of")} {o.min}–{o.max} {t("photos ·")}{" "}
+                  {clock(stats.seconds)} · {paid ? t("Paid") : balance}
                 </strong>
                 <p>
-                  {o.name} · {stats.notes} of {o.notes} recordings
+                  {planName(o.name, locale)} · {stats.notes} {t("of")} {o.notes}{" "}
+                  {t("recordings")}
                 </p>
               </div>
             </div>
+            <Interview {...{ d, p, edit, run, flush, refresh, busy }} />
             <Board
               {...{ d, p, edit, run, files, flush, refresh, busy }}
               samples={
-                demo
+                demo &&
+                (!example || example === films[0] || d.scenes.length < 3)
                   ? () =>
                       run(async () =>
                         add(
                           await sampleFiles(
                             d.scenes.length,
-                            Math.max(1, o.min - stats.photos),
+                            example && example !== films[0]
+                              ? 3 - d.scenes.length
+                              : Math.max(1, o.min - stats.photos),
                           ),
+                          true,
                         ),
                       )
                   : undefined
               }
             />
+            {o.book && (
+              <BookEditor
+                d={d}
+                edit={edit}
+                output={p.hash === proof?.hash ? proof?.output : undefined}
+                vtt={proof?.vtt}
+              />
+            )}
             <StoryHelper {...{ d, p, run, edit, flush, refresh }} />
             <Guests {...{ d, p, run, edit, flush, refresh }} />
             <section className="sheet finish">
               <div>
-                <h3>Final review</h3>
+                <h3>{t("Final review")}</h3>
+                {pace && (
+                  <button
+                    className="plain"
+                    disabled={busy}
+                    onClick={() => edit(pace)}
+                  >
+                    {t(
+                      "Fit unlocked scenes to",
+                      "Ungesperrte Szenen anpassen auf",
+                    )}{" "}
+                    {clock(details(pace).seconds)}
+                  </button>
+                )}
                 {needs.length ? (
                   <ul>
                     {needs.map((n) => (
-                      <li key={n}>{n}</li>
+                      <li key={n}>{t(n)}</li>
                     ))}
                   </ul>
                 ) : (
                   <p>
-                    Your scenes are ready. Watch the whole film before deciding.
+                    {t(
+                      "Your scenes are ready. Watch the whole film before deciding.",
+                    )}
                   </p>
                 )}
               </div>
@@ -883,12 +1049,12 @@ export default function StudioApp() {
                 disabled={busy || !!needs.length}
                 onClick={() => run(() => preview(true))}
               >
-                Watch full storyboard <ArrowRight size={18} />
+                {t("Watch full storyboard")} <ArrowRight size={18} />
               </button>
             </section>
             {paid && (
               <button className="plain" onClick={() => next("delivery")}>
-                Return to your finished film
+                {t("Return to your finished film")}
               </button>
             )}
           </>
@@ -898,13 +1064,14 @@ export default function StudioApp() {
             <article>
               <button className="plain" onClick={() => next("board")}>
                 <ChevronLeft size={16} />
-                Back to storyboard
+                {t("Back to storyboard")}
               </button>
               <h1>
-                One last <em>look.</em>
+                {t("One last")} <em>{t("look.")}</em>
               </h1>
               {proof?.output && !cutPlaying ? (
                 <Movie
+                  language={d.language}
                   output={proof.output}
                   vtt={proof.vtt}
                   burn={d.captions === "burn"}
@@ -924,40 +1091,58 @@ export default function StudioApp() {
                       disabled={!!needs.length}
                       onClick={() => run(() => preview(true))}
                     >
-                      Render full preview
+                      {t("Render full preview")}
                     </button>
                   )}
                 </>
               )}
               <p>
-                Low-resolution review · {clock(stats.seconds)} · {stats.photos}{" "}
-                photos
+                {t("Low-resolution review ·")} {clock(stats.seconds)} ·{" "}
+                {stats.photos} {t("photos")}
               </p>
+              {o.book && (
+                <BookEditor
+                  d={d}
+                  edit={edit}
+                  output={proof?.output}
+                  vtt={proof?.vtt}
+                  previewOnly
+                />
+              )}
               {!p.email ? (
                 emailForm
               ) : (
                 <p>
-                  <Check size={16} className="inline" /> Recovery confirmed for{" "}
-                  {p.email}
+                  <Check size={16} className="inline" />{" "}
+                  {t("Recovery confirmed for")} {p.email}
                 </p>
               )}
             </article>
             <fieldset disabled={busy} className="sheet stack">
-              <h2>{o.name}</h2>
+              <h2>{planName(o.name, locale)}</h2>
+              {!paid && !!p.funded && q && (
+                <p>
+                  {t("Family contributions", "Familienbeiträge")} ·{" "}
+                  {money(p.funded, q.currency, locale)}.{" "}
+                  {t("Your remaining balance", "Dein Restbetrag")} · {balance}
+                </p>
+              )}
               <p>
-                {o.height}p MP4 · {o.revisions} revised export
-                {o.revisions === 1 ? "" : "s"} · Digital delivery
+                {o.height}
+                {t("p MP4 ·")} {o.revisions} {t("revised export")}
+                {o.revisions === 1 ? "" : de ? "en" : "s"}{" "}
+                {t("· Digital delivery")}
               </p>
               <label>
-                Keep the paid project for
+                {t("Keep the paid project for")}
                 <select
                   value={d.days}
                   onChange={(e) =>
                     fields({ days: Number(e.target.value) as 30 | 90 })
                   }
                 >
-                  <option value="90">90 days</option>
-                  <option value="30">30 days</option>
+                  <option value="90">{t("90 days")}</option>
+                  <option value="30">{t("30 days")}</option>
                 </select>
               </label>
               <label className="check">
@@ -966,21 +1151,23 @@ export default function StudioApp() {
                   checked={confirm}
                   onChange={(e) => confirmFilm(e.target.checked)}
                 />
-                I’ve reviewed every line and recording, confirmed my email and
-                approve this version.
+                {t(
+                  "I’ve reviewed every line and recording, confirmed my email and approve this version.",
+                )}
               </label>
               <small>
                 {p.local
-                  ? "Simulated payment. No card or real charges."
-                  : "Checkout opens securely with Stripe."}{" "}
+                  ? t("Simulated payment. No card or real charges.")
+                  : t("Checkout opens securely with Stripe.")}{" "}
                 {paid
-                  ? "This uses one included revision when the film changes."
-                  : "One payment. No subscription."}
+                  ? t("This uses one included revision when the film changes.")
+                  : t("One payment. No subscription.")}
               </small>
               <button
                 className="btn"
                 disabled={
                   !proof?.output ||
+                  !due ||
                   !played ||
                   !p.email ||
                   !confirm ||
@@ -989,10 +1176,12 @@ export default function StudioApp() {
                 }
                 onClick={() => run(pay)}
               >
-                {paid ? "Export revision" : "Checkout · " + price(d.tier)}
+                {paid ? t("Export revision") : t("Checkout · ") + balance}
                 <ArrowRight size={16} />
               </button>
-              {!played && <small>Play your storyboard to continue.</small>}
+              {!played && (
+                <small>{t("Play your storyboard to continue.")}</small>
+              )}
               {pending && (
                 <button
                   className="plain"
@@ -1003,7 +1192,7 @@ export default function StudioApp() {
                     })
                   }
                 >
-                  Cancel pending checkout
+                  {t("Cancel pending checkout")}
                 </button>
               )}
             </fieldset>
@@ -1011,9 +1200,15 @@ export default function StudioApp() {
         )}
         {step === "pay" && pending && (
           <section className="sheet stack centered">
-            <div className="eyebrow">Simulated checkout</div>
-            <h2>{offers[pending.tier].name}</h2>
-            <p>{price(pending.tier)} USD · Once · No money will be taken.</p>
+            <div className="eyebrow">{t("Simulated checkout")}</div>
+            <h2>{planName(o.name, locale)}</h2>
+            <p>
+              {balance} {(pending.currency ?? "usd").toUpperCase()} ·{" "}
+              {t(
+                "Once · No money will be taken.",
+                "Einmalig · Es wird kein Geld abgebucht.",
+              )}
+            </p>
             <button
               disabled={busy}
               className="btn"
@@ -1025,23 +1220,38 @@ export default function StudioApp() {
                 })
               }
             >
-              Pay {price(pending.tier)} in test mode
+              {de
+                ? balance + " im Testmodus bezahlen"
+                : t("Pay ") + balance + t(" in test mode")}
             </button>
             <button className="plain" onClick={() => next("review")}>
-              Go back
+              {t("Go back")}
             </button>
           </section>
         )}
         {step === "delivery" && (
           <section>
-            <div className="eyebrow">Your private screening</div>
+            <div className="eyebrow">{t("Your private screening")}</div>
             <h1>
               {!paid
-                ? "Confirming payment…"
+                ? t("Confirming payment…")
                 : latestJob?.output
-                  ? "Ready to give."
-                  : "Your film is in the works."}
+                  ? t("Ready to give.")
+                  : t("Your film is in the works.")}
             </h1>
+            {paid && (
+              <p>
+                {planName(o.name, locale)} · {t("Paid", "Bezahlt")} {balance}{" "}
+                {(paid.currency ?? "usd").toUpperCase()}
+                {!!paid.funded && (
+                  <>
+                    {" "}
+                    · {t("Family contributions", "Familienbeiträge")}{" "}
+                    {money(paid.funded, paid.currency, locale)}
+                  </>
+                )}
+              </p>
+            )}
             {!paid && (
               <button
                 className="plain"
@@ -1051,12 +1261,12 @@ export default function StudioApp() {
                   })
                 }
               >
-                Check payment confirmation
+                {t("Check payment confirmation")}
               </button>
             )}
             {jobStatus(latestJob)}
             {latestJob && !latestJob.output && (
-              <p>You can close this page and return through My films.</p>
+              <p>{t("You can close this page and return through My films.")}</p>
             )}
             {finals
               .filter((j) => !!j.output)
@@ -1064,65 +1274,70 @@ export default function StudioApp() {
               .map((j, n) => (
                 <div className="workGrid" key={j.id}>
                   <article>
-                    <h3>{n ? "Earlier cut" : "Your finished film"}</h3>
-                    <Movie output={j.output!} vtt={j.vtt} burn={j.burn} />
+                    <h3>{n ? t("Earlier cut") : t("Your finished film")}</h3>
+                    <Movie
+                      language={d.language}
+                      output={j.output!}
+                      vtt={j.vtt}
+                      burn={j.burn}
+                    />
                     <div className="row">
                       <a className="btn" href={media(j.output!, true)} download>
-                        Download MP4
+                        {t("Download MP4")}
                       </a>
                       <a href={media(j.vtt!, true)} download>
-                        Captions
+                        {t("Captions")}
                       </a>
                       {j.vertical && (
                         <a href={media(j.vertical, true)} download>
-                          30s vertical cut
+                          {t("30s vertical cut")}
                         </a>
                       )}
                     </div>
                   </article>
-                  {paid && offers[paid.tier].gift && (
-                    <Share {...{ j, p, run, refresh }} />
-                  )}
+                  {paid && o.gift && <Share {...{ j, p, run, refresh }} />}
                 </div>
               ))}
             {paid && (
               <button className="plain" onClick={() => next("board")}>
-                Open storyboard & messages ·{" "}
-                {Math.max(0, offers[paid.tier].revisions + 1 - finals.length)}{" "}
-                revisions left
+                {t("Open storyboard & messages ·")}{" "}
+                {Math.max(0, o.revisions + 1 - finals.length)}{" "}
+                {t("revisions left")}
               </button>
             )}
           </section>
         )}
         {step === "resume" && (
           <section className="sheet centered stack">
-            <h2>Find your film.</h2>
+            <h2>{t("Find your film.")}</h2>
             {emailForm}
             <button className="plain" onClick={() => next("start")}>
-              Start with one photo
+              {t("Start with one photo")}
             </button>
           </section>
         )}
         {step === "board" && !p.email && (
           <details className="mt-8" id="save">
-            <summary>Save a recovery link for another device</summary>
+            <summary>{t("Save a recovery link for another device")}</summary>
             {emailForm}
           </details>
         )}
         <div className="bottomBar">
           <small>
-            Private until {date(p.expires)} ·{" "}
-            {p.local ? "Local mode · Literal story adapter" : "Private studio"}
+            {t("Private until")} {date(p.expires, locale)} ·{" "}
+            {p.local
+              ? t("Local mode · Literal story adapter")
+              : t("Private studio")}
           </small>
           {step === "start" && !first && (
             <button className="plain" onClick={() => next("resume")}>
-              Find a saved film
+              {t("Find a saved film")}
             </button>
           )}
           {destroy ? (
             <div className="row">
               <button className="plain" onClick={() => ask(false)}>
-                Keep film
+                {t("Keep film")}
               </button>
               <button
                 className="btn small"
@@ -1131,17 +1346,17 @@ export default function StudioApp() {
                     clearTimeout(timer.current);
                     await api("delete", { confirm: true });
                     latest.current = saved.current;
-                    location.replace("/studio");
+                    location.replace(href("/studio"));
                   })
                 }
               >
-                Permanently delete film & links
+                {t("Permanently delete film & links")}
               </button>
             </div>
           ) : (
             <button className="plain danger" onClick={() => ask(true)}>
               <Trash2 size={15} />
-              {paid ? "Delete project" : "Start over"}
+              {paid ? t("Delete project") : t("Start over")}
             </button>
           )}
         </div>

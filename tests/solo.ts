@@ -3,6 +3,7 @@ import { request } from "@playwright/test";
 import { append, requirements, type Asset } from "../lib/timeline";
 import type { Studio } from "../lib/model";
 import { lines } from "./fixture";
+import { proposed, type ReaderData } from "../lib/book";
 import { saturdayShots } from "./saturdays";
 import assert from "node:assert/strict";
 const base = process.env.BASE || "http://127.0.0.1:3210";
@@ -26,6 +27,19 @@ async function run() {
   let p = await call("state");
   assert(p.local);
   const narrated = process.argv.includes("--narrated");
+  const german = process.argv.includes("--german");
+  const story = german
+    ? [
+        "Den alten Kombi nannten wir unseren Samstagsbus.",
+        "Am Ende unserer Straße hast du mir das Radfahren beigebracht.",
+        "Die Brote für den Strand steckten in einer blauen Dose.",
+        "Einmal haben wir vier Kerzen zweimal angezündet.",
+        "Von deinen Schultern aus sah ich die ganze Bucht.",
+        "Du und Mama habt als Erste getanzt.",
+        "Die besten Plätze waren ganz hinten.",
+        "Alles Gute, Papa. Die Samstage halte ich mir für dich frei.",
+      ]
+    : lines;
   if (narrated)
     assert(
       p.narrator,
@@ -33,7 +47,7 @@ async function run() {
     );
   const shots = narrated
     ? saturdayShots
-    : lines.map((line, i) => ({
+    : story.map((line, i) => ({
         photo: String(i),
         line,
         hold: i ? 11 : 15,
@@ -57,7 +71,11 @@ async function run() {
   const start = Date.now();
   const a = await upload(shots[0].photo);
   const draft = append(
-    { ...p.draft, name: narrated ? "The Saturday Bus" : "Dad" },
+    {
+      ...p.draft,
+      language: german ? "de" : "en",
+      name: german ? "Papa" : narrated ? "The Saturday Bus" : "Dad",
+    },
     a.id,
     shots[0].line,
   );
@@ -87,6 +105,13 @@ async function run() {
     d.scenes[n].approved = true;
   }
   d.scenes.at(-1)!.chapter = "Dedication";
+  if (german) {
+    d.scenes[1].milestone = "Radfahren";
+    d.scenes[1].date = "um 1996";
+    d.book = proposed(d);
+    d.book.spreads[1].back = "Die erste Fahrt ohne Stützräder.";
+    d.book.approved = true;
+  }
   if (narrated) {
     p = await call("save", { revision: p.revision, draft: d });
     for (const [i, scene] of d.scenes.entries()) {
@@ -137,7 +162,11 @@ async function run() {
   const download = await c.get(source + "&download=1");
   assert(download.ok());
   await mkdir("docs/qa", { recursive: true });
-  const name = narrated ? ".private/the-saturday-bus" : ".private/fixture";
+  const name = german
+    ? ".private/fixture-de"
+    : narrated
+      ? ".private/the-saturday-bus"
+      : ".private/fixture";
   await writeFile(name + ".mp4", await download.body());
   await writeFile(
     name + ".vtt",
@@ -154,7 +183,7 @@ async function run() {
   const { key } = await call<{ key: string }>("grant", {
     kind: "gift",
     id: final.id,
-    message: "Happy birthday!",
+    message: german ? "Alles Gute, Papa!" : "Happy birthday!",
     pin: "4512",
     download: true,
   });
@@ -162,6 +191,26 @@ async function run() {
   assert.equal((await c.get(source)).status(), 404);
   await call("open", { key, pin: "5432" }, false);
   await call("open", { key, pin: "4512" });
+  if (german) {
+    const { book } = await call<{ book: ReaderData }>("view", {
+      scope: "gift",
+    });
+    assert.equal(book.lang, "de");
+    assert.equal(book.pages.length, 6);
+    assert.equal(book.pages[1].note, story[1]);
+    assert.equal(book.pages[1].back, d.book!.spreads[1].back);
+    assert((await readFile(name + ".vtt", "utf8")).includes("Samstagsbus"));
+    assert(
+      (
+        await c.get(
+          "/api/media?id=" + book.pages[0].photo + "&book=1&gift=1&download=1",
+        )
+      ).ok(),
+    );
+    console.log(
+      "German film, captions, approved book, hidden note and authorized photo passed.",
+    );
+  }
   assert(
     (
       await c.get(source + "&gift=1", { headers: { Range: "bytes=0-100" } })

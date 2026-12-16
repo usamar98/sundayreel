@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from "@/app/locale";
 import { useState } from "react";
 import {
   Lock,
@@ -10,7 +11,16 @@ import {
   Trash2,
 } from "lucide-react";
 import { api, media } from "@/lib/client";
-import { clock, enabled, price, offers } from "@/lib/catalog";
+import {
+  clock,
+  enabled,
+  price,
+  offers,
+  availableMarkets,
+  planName,
+} from "@/lib/catalog";
+import { Billing } from "../billing";
+import { Restoration } from "./restoration";
 import {
   timeline,
   conflict,
@@ -20,17 +30,20 @@ import {
   type Source,
 } from "@/lib/timeline";
 import type { Studio } from "@/lib/model";
+import { SceneClip } from "./clip";
+import { templatePrompts } from "@/lib/interview";
 import { Photos, Voice, sendFile } from "./inputs";
 import type { Run } from "./studio";
 type Change = (change: Partial<Scene>) => void;
 export function Crop({ s, change }: { s: Scene; change: Change }) {
+  const { t } = useLocale();
   return (
     <details>
-      <summary>Crop & color</summary>
+      <summary>{t("Crop & color")}</summary>
       <div className="stack">
         <div className="crop">
           <img
-            alt="Edited crop"
+            alt={t("Edited crop")}
             src={media(s.photo)}
             style={{
               objectFit: s.zoom === 1 ? "contain" : "cover",
@@ -42,7 +55,7 @@ export function Crop({ s, change }: { s: Scene; change: Change }) {
           />
         </div>
         <label>
-          Zoom
+          {t("Zoom")}
           <input
             type="range"
             min={1}
@@ -53,7 +66,7 @@ export function Crop({ s, change }: { s: Scene; change: Change }) {
           />
         </label>
         <label>
-          Horizontal focus
+          {t("Horizontal focus")}
           <input
             type="range"
             value={s.x}
@@ -61,7 +74,7 @@ export function Crop({ s, change }: { s: Scene; change: Change }) {
           />
         </label>
         <label>
-          Vertical focus
+          {t("Vertical focus")}
           <input
             type="range"
             value={s.y}
@@ -74,7 +87,7 @@ export function Crop({ s, change }: { s: Scene; change: Change }) {
             checked={s.color}
             onChange={() => change({ color: !s.color })}
           />
-          Restore faded color
+          {t("Restore faded color")}
         </label>
         <div className="row">
           <button
@@ -86,7 +99,7 @@ export function Crop({ s, change }: { s: Scene; change: Change }) {
             }
           >
             <RotateCw size={16} />
-            Rotate
+            {t("Rotate")}
           </button>
           <button
             className="plain"
@@ -94,18 +107,42 @@ export function Crop({ s, change }: { s: Scene; change: Change }) {
               change({ rotation: 0, zoom: 1, x: 50, y: 50, color: false })
             }
           >
-            Reset to original
+            {t("Reset to original")}
           </button>
         </div>
         <details>
-          <summary>Compare original framing</summary>
-          <img src={media(s.photo)} alt="Uncropped original framing" />
+          <summary>{t("Compare original framing")}</summary>
+          <img src={media(s.photo)} alt={t("Uncropped original framing")} />
         </details>
       </div>
     </details>
   );
 }
 const prompts = {
+  wedding: [
+    "Which childhood detail stayed with you?",
+    "Who helped get ready?",
+    "Which gesture took you by surprise?",
+    "What was the last thing you said before the ceremony?",
+  ],
+  memorial: [
+    "Which everyday sound brings them back?",
+    "What did they teach you?",
+    "Which tradition do you still keep?",
+    "What would you like to thank them for?",
+  ],
+  friendship: [
+    "How did you meet?",
+    "Which photo do you still laugh about?",
+    "Which small habit would you recognize anywhere?",
+    "What have you never told them?",
+  ],
+  pet: [
+    "What was your favorite walk?",
+    "What was their way of asking for a treat?",
+    "Which sound did they recognize?",
+    "What do you still do out of habit?",
+  ],
   birthday: [
     "What tiny habit would everyone recognize?",
     "Which phrase did they say exactly?",
@@ -154,6 +191,8 @@ export function Board({
   samples?: () => void;
   busy: boolean;
 }) {
+  const { locale, t } = useLocale();
+  const canNarrate = p.narrator && (!p.local || d.language !== "de");
   const [i, choose] = useState(0),
     [q, ask] = useState(0),
     [drag, move] = useState(-1),
@@ -166,12 +205,18 @@ export function Board({
     s = scenes[index],
     src = d.sources.find((m) => m.id === s.source)!;
   const audio = p.assets.find((a) => a.id === s.voice);
-  const questions = [
-    ...prompts[d.occasion === "sixty" ? "birthday" : d.occasion],
-    "You mentioned “" +
-      d.sources.find((m) => m.text)?.text.slice(0, 56) +
-      "”. What do you remember hearing next?",
-  ];
+  const questions = prompts[
+    d.occasion === "sixty" ? "birthday" : d.occasion
+  ].map((prompt) => t(prompt));
+  const beats = templatePrompts(d.template, locale.startsWith("de"));
+  if (beats) questions.unshift(beats[0]);
+  const reference = d.sources.find((m) => m.text)?.text.slice(0, 56);
+  if (reference)
+    questions.push(
+      t("You mentioned “") +
+        reference +
+        t("”. What do you remember hearing next?"),
+    );
   const change = (patch: Partial<Scene>, more: Partial<Draft> = {}) =>
     edit(
       {
@@ -257,54 +302,130 @@ export function Board({
     <>
       <div className="options">
         <label>
-          Film title
+          {t("Film title")}
           <input
             value={d.name}
             maxLength={48}
             onChange={(e) => edit({ ...d, name: e.target.value })}
           />
         </label>
-        {enabled.length > 1 && (
-          <label>
-            Edition
-            <select
-              disabled={p.orders.some((o) => o.status === "paid")}
-              value={d.tier}
-              onChange={(e) =>
-                edit({ ...d, tier: e.target.value as Draft["tier"] })
-              }
-            >
-              {enabled.map((k) => (
-                <option key={k} value={k}>
-                  {offers[k].name} · {price(k)}
-                </option>
-              ))}
-            </select>
-          </label>
+        {(enabled.length > 1 || !enabled.includes(d.tier)) &&
+          !p.orders.some(
+            (o) => o.status === "paid" || o.status === "pending",
+          ) && (
+            <label>
+              {t("Edition")}
+              <select
+                disabled={p.hasFunding}
+                value={d.tier}
+                onChange={(e) =>
+                  edit({
+                    ...d,
+                    tier: e.target.value as Draft["tier"],
+                    market: availableMarkets(
+                      e.target.value as Draft["tier"],
+                    ).includes(d.market ?? "US")
+                      ? d.market
+                      : "US",
+                  })
+                }
+              >
+                {!enabled.includes(d.tier) && (
+                  <option value={d.tier} disabled>
+                    {t(
+                      "Choose an available edition.",
+                      "Wähle ein verfügbares Paket.",
+                    )}
+                  </option>
+                )}
+                {enabled.map((k) => (
+                  <option key={k} value={k}>
+                    {planName(offers[k].name, locale)} ·{" "}
+                    {price(
+                      k,
+                      availableMarkets(k).includes(d.market ?? "US")
+                        ? d.market
+                        : "US",
+                      locale,
+                    )}
+                    {!availableMarkets(k).includes(d.market ?? "US")
+                      ? " USD"
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        {!p.orders.some(
+          (o) => o.status === "paid" || o.status === "pending",
+        ) && (
+          <Billing
+            tier={d.tier}
+            market={d.market}
+            disabled={p.hasFunding}
+            onChange={(market) => edit({ ...d, market })}
+          />
+        )}
+        {p.hasFunding && (
+          <small>
+            {t(
+              "The package and billing region are fixed while contributions are active.",
+              "Solange es Beiträge gibt, bleiben Paket und Rechnungsland unverändert.",
+            )}
+          </small>
         )}
         <label>
-          Tone
+          {t("Film language", "Filmsprache")}
+          <select
+            value={d.language || "en"}
+            onChange={(e) =>
+              edit({ ...d, language: e.target.value as Draft["language"] })
+            }
+          >
+            <option value="en">English</option>
+            <option value="de">Deutsch</option>
+          </select>
+          <small>
+            {t(
+              "Sets the captions and speech language. Your words stay unchanged.",
+              "Legt die Sprache für Untertitel und Stimmen fest. Deine Texte bleiben unverändert.",
+            )}
+          </small>
+        </label>
+        <label>
+          {t("Tone")}
           <select
             value={d.tone}
             onChange={(e) =>
               edit({ ...d, tone: e.target.value as Draft["tone"] })
             }
           >
-            {["Warm", "Funny", "Understated"].map((k) => (
-              <option key={k}>{k}</option>
+            {[
+              "Warm",
+              "Funny",
+              "Understated",
+              "Emotional",
+              "Nostalgic",
+              "Romantic",
+              "Heartfelt",
+              "Celebratory",
+            ].map((k) => (
+              <option key={k} value={k}>
+                {t(k)}
+              </option>
             ))}
           </select>
         </label>
         <label>
-          Captions
+          {t("Captions")}
           <select
             value={d.captions}
             onChange={(e) =>
               edit({ ...d, captions: e.target.value as Draft["captions"] })
             }
           >
-            <option value="burn">On the picture</option>
-            <option value="file">Separate subtitle file</option>
+            <option value="burn">{t("On the picture")}</option>
+            <option value="file">{t("Separate subtitle file")}</option>
           </select>
         </label>
         <label className="check">
@@ -313,15 +434,20 @@ export function Board({
             checked={d.music}
             onChange={() => edit({ ...d, music: !d.music })}
           />
-          Original music
+          {t("Original music")}
         </label>
       </div>
       <div className="boardGrid">
         <aside>
-          <Photos label="Add photos" add={files} disabled={busy} multiple />
+          <Photos
+            label={t("Add photos")}
+            add={files}
+            disabled={busy}
+            multiple
+          />
           {samples && (
             <button className="plain" disabled={busy} onClick={samples}>
-              Add more sample photos
+              {t("Add more sample photos")}
             </button>
           )}
           <div className="scenes">
@@ -341,7 +467,12 @@ export function Board({
               >
                 <img src={media(a.photo)} alt="" />
                 <span>
-                  {j + 1}. {a.chapter}
+                  {j + 1}. {a.milestone || t(a.chapter)}
+                  {(a.date || a.place) && (
+                    <small>
+                      {[a.date, a.place].filter(Boolean).join(" · ")}
+                    </small>
+                  )}
                   <small>
                     {clock(a.start)} – {clock(a.end)}
                   </small>
@@ -356,9 +487,7 @@ export function Board({
           </div>
           <button
             className="plain"
-            disabled={
-              scenes.length < 3 || !scenes.slice(1).every((s) => s.date)
-            }
+            disabled={scenes.length < 3 || !scenes.slice(1).some((s) => s.date)}
             onClick={() =>
               edit({
                 ...d,
@@ -366,7 +495,13 @@ export function Board({
                   scenes[0],
                   ...scenes
                     .slice(1)
-                    .sort((a, b) => a.date.localeCompare(b.date)),
+                    .sort((a, b) =>
+                      (
+                        a.date.match(/\d{4}(-\d\d-\d\d)?/)?.[0] ?? "9999"
+                      ).localeCompare(
+                        b.date.match(/\d{4}(-\d\d-\d\d)?/)?.[0] ?? "9999",
+                      ),
+                    ),
                 ].map((s, i) => ({
                   ...s,
                   chapter:
@@ -379,18 +514,18 @@ export function Board({
               })
             }
           >
-            Sort by confirmed dates
+            {t("Sort by confirmed dates")}
           </button>
         </aside>
         <article className="sheet" key={s.id}>
           <div className="row justify-between">
             <strong>
-              {index + 1} / {scenes.length} · {s.chapter}
+              {index + 1} / {scenes.length} · {t(s.chapter)}
             </strong>
             <div className="row">
               <button
                 className="icon"
-                aria-label="Move earlier"
+                aria-label={t("Move earlier")}
                 disabled={index < 2}
                 onClick={() => swap(index, index - 1)}
               >
@@ -398,7 +533,7 @@ export function Board({
               </button>
               <button
                 className="icon"
-                aria-label="Move later"
+                aria-label={t("Move later")}
                 disabled={!index || index === scenes.length - 1}
                 onClick={() => swap(index, index + 1)}
               >
@@ -411,7 +546,7 @@ export function Board({
                 }
               >
                 {s.locked ? <Unlock size={16} /> : <Lock size={16} />}
-                {s.locked ? "Unlock" : "Lock"}
+                {s.locked ? t("Unlock") : t("Lock")}
               </button>
             </div>
           </div>
@@ -422,7 +557,7 @@ export function Board({
                   <img
                     key={id}
                     src={media(id!)}
-                    alt="Scene"
+                    alt={t("Scene")}
                     style={{
                       width: s.pair ? "50%" : "100%",
                       transformOrigin: s.x + "% " + s.y + "%",
@@ -436,11 +571,32 @@ export function Board({
               </div>
               <fieldset disabled={s.locked || busy}>
                 <Crop s={s} change={change} />
+                <SceneClip key={s.id} {...{ s, change, run, refresh }} />
+                <Restoration
+                  scene={s}
+                  {...{ p, d, flush, refresh, run, change }}
+                />
                 <details>
-                  <summary>Timing, date & comparison</summary>
+                  <summary>{t("Timing, date & comparison")}</summary>
+                  <label>
+                    {t("Milestone title", "Titel des Meilensteins")}
+                    <input
+                      value={s.milestone || ""}
+                      maxLength={80}
+                      onChange={(e) => change({ milestone: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    {t("Location")}
+                    <input
+                      value={s.place || ""}
+                      maxLength={100}
+                      onChange={(e) => change({ place: e.target.value })}
+                    />
+                  </label>
                   <div className="stack">
                     <label>
-                      Seconds on screen · {s.hold}
+                      {t("Seconds on screen ·")} {s.hold}
                       <input
                         type="range"
                         disabled={!index}
@@ -451,27 +607,39 @@ export function Board({
                       />
                     </label>
                     <label>
-                      Confirmed date (optional)
+                      {t("Confirmed date (optional)")}
                       <input
                         type="date"
+                        value={/^\d{4}-\d{2}-\d{2}$/.test(s.date) ? s.date : ""}
+                        onChange={(e) => change({ date: e.target.value })}
+                      />
+                    </label>
+                    <label>
+                      {t(
+                        "Year or approximate date",
+                        "Jahr oder ungefähres Datum",
+                      )}
+                      <input
+                        maxLength={20}
+                        placeholder={t("Around 1996", "Um 1996")}
                         value={s.date}
                         onChange={(e) => change({ date: e.target.value })}
                       />
                     </label>
                     <label>
-                      Then and now
+                      {t("Then and now")}
                       <select
                         value={s.pair || ""}
                         onChange={(e) =>
                           change({ pair: e.target.value || undefined })
                         }
                       >
-                        <option value="">One photo</option>
+                        <option value="">{t("One photo")}</option>
                         {scenes.map(
                           (a, j) =>
                             a.photo !== s.photo && (
                               <option value={a.photo} key={a.id}>
-                                Show alongside photo {j + 1}
+                                {t("Show alongside photo")} {j + 1}
                               </option>
                             ),
                         )}
@@ -485,15 +653,16 @@ export function Board({
               <fieldset className="stack" disabled={s.locked || busy}>
                 <label>
                   {index === 0
-                    ? "Opening line"
+                    ? t("Opening line")
                     : index === scenes.length - 1
-                      ? "What would you like to tell them now?"
-                      : questions[q]}
+                      ? (beats?.[1] ??
+                        t("What would you like to tell them now?"))
+                      : questions[q % questions.length]}
                   <textarea
                     maxLength={160}
-                    aria-label="Scene words"
+                    aria-label={t("Scene words")}
                     value={s.line}
-                    placeholder="Write a line or let the photo speak."
+                    placeholder={t("Write a line or let the photo speak.")}
                     onChange={(e) => change({ line: e.target.value })}
                     onBlur={() => {
                       if (!src.text && s.line) source(s.line);
@@ -502,26 +671,29 @@ export function Board({
                 </label>
                 {index !== 0 && index !== scenes.length - 1 && (
                   <div className="row">
-                    <button className="plain" onClick={() => ask((q + 1) % 5)}>
-                      Ask something else
+                    <button
+                      className="plain"
+                      onClick={() => ask((q + 1) % questions.length)}
+                    >
+                      {t("Ask something else")}
                     </button>
                     <button
                       className="plain"
                       onClick={() => chooseIndex(index + 1)}
                     >
-                      Skip
+                      {t("Skip")}
                     </button>
                   </div>
                 )}
                 <details>
-                  <summary>Voice & transcript</summary>
+                  <summary>{t("Voice & transcript")}</summary>
                   <Voice
-                    label={s.voice ? "Rerecord" : "Record"}
+                    label={s.voice ? t("Rerecord") : t("Record")}
                     onFile={(f) =>
                       run(async () => {
                         const a = await sendFile(f);
                         if (a.kind !== "audio")
-                          throw Error("Upload a voice recording.");
+                          throw Error(t("Upload a voice recording."));
                         await refresh();
                         change({
                           voice: a.id,
@@ -536,13 +708,13 @@ export function Board({
                     <div className="stack">
                       <small>
                         {audio.kind === "narrator"
-                          ? "AI-generated narrator"
-                          : "Family recording"}{" "}
+                          ? t("AI-generated narrator")
+                          : t("Family recording")}{" "}
                         · {audio.seconds.toFixed(1)} s
                       </small>
                       <audio controls src={media(audio.id)} />
                       <label>
-                        Trim start (seconds)
+                        {t("Trim start (seconds)")}
                         <input
                           type="number"
                           step=".1"
@@ -565,7 +737,7 @@ export function Board({
                         />
                       </label>
                       <label>
-                        Play for (seconds)
+                        {t("Play for (seconds)")}
                         <input
                           type="number"
                           min=".1"
@@ -595,7 +767,7 @@ export function Board({
                           checked={s.muted}
                           onChange={() => change({ muted: !s.muted })}
                         />
-                        Mute for captions only
+                        {t("Mute for captions only")}
                       </label>
                       <button
                         className="plain"
@@ -604,7 +776,7 @@ export function Board({
                         }
                         onClick={() => run(() => ai("transcribe", audio.id))}
                       >
-                        Transcribe, then correct above
+                        {t("Transcribe, then correct above")}
                       </button>
                     </div>
                   )}
@@ -620,31 +792,46 @@ export function Board({
                       const v = new SpeechSynthesisUtterance(s.line || d.name);
                       const local = speechSynthesis
                         .getVoices()
-                        .find((v) => v.localService && v.lang.startsWith("en"));
+                        .find(
+                          (v) =>
+                            v.localService &&
+                            v.lang.startsWith(d.language ?? "en"),
+                        );
                       if (!local) {
-                        explain("No offline English voice is installed.");
+                        explain(
+                          d.language === "de"
+                            ? t(
+                                "No offline German voice is installed.",
+                                "Auf diesem Gerät ist keine deutsche Stimme installiert.",
+                              )
+                            : t(
+                                "No offline English voice is installed.",
+                                "Auf diesem Gerät ist keine englische Stimme installiert.",
+                              ),
+                        );
                         return;
                       }
+                      v.lang = local.lang;
                       v.voice = local;
                       speechSynthesis.speak(v);
                     }}
                   >
-                    Preview pronunciation on device
+                    {t("Preview pronunciation on device")}
                   </button>
-                  {p.narrator && (
+                  {canNarrate && (
                     <button
                       className="plain"
                       disabled={!permission || !s.line}
                       onClick={() => run(() => ai("narrate"))}
                     >
                       {p.local
-                        ? "Make AI narration on this computer"
-                        : "Make AI narration"}
+                        ? t("Make AI narration on this computer")
+                        : t("Make AI narration")}
                     </button>
                   )}
                 </details>
                 <details>
-                  <summary>Letter or recipe</summary>
+                  <summary>{t("Letter or recipe")}</summary>
                   <Photos
                     add={(files) =>
                       run(async () => {
@@ -653,20 +840,20 @@ export function Board({
                         await refresh();
                       })
                     }
-                    label="Add a page"
+                    label={t("Add a page")}
                   />
                   {paper && (
                     <>
-                      <img alt="Original page" src={media(paper)} />
+                      <img alt={t("Original page")} src={media(paper)} />
                       <button
                         className="plain"
                         disabled={!permission || !p.ai}
                         onClick={() => run(() => ai("read", paper))}
                       >
-                        Extract text
+                        {t("Extract text")}
                       </button>
                       <label>
-                        Review or type the reading
+                        {t("Review or type the reading")}
                         <textarea
                           maxLength={160}
                           value={reading}
@@ -681,7 +868,7 @@ export function Board({
                           keepPaper("");
                         }}
                       >
-                        Approve reading
+                        {t("Approve reading")}
                       </button>
                     </>
                   )}
@@ -693,24 +880,33 @@ export function Board({
                     onChange={(e) => allow(e.target.checked)}
                   />
                   {p.ai
-                    ? "Allow OpenAI to process this source, or ElevenLabs to narrate this line when requested."
-                    : p.narrator
-                      ? "Allow local suggestions and AI narration of this line when requested. Audio and page transcripts still need manual entry."
-                      : "Use local story suggestions. Voice and page text need manual entry."}
+                    ? t(
+                        "Allow OpenAI to process this source, or ElevenLabs to narrate this line when requested.",
+                      )
+                    : canNarrate
+                      ? t(
+                          "Allow local suggestions and AI narration of this line when requested. Audio and page transcripts still need manual entry.",
+                        )
+                      : t(
+                          "Use local story suggestions. Voice and page text need manual entry.",
+                        )}
                 </label>
                 <button
                   className="plain"
                   disabled={!permission || !src.text}
                   onClick={() => run(() => ai("draft"))}
                 >
-                  Regenerate just this line
+                  {t("Regenerate just this line")}
                 </button>
-                {note && <small>{note}</small>}
+                {note && <small>{t(note)}</small>}
               </fieldset>
               <details>
-                <summary>Why this line?</summary>
+                <summary>{t("Why this line?")}</summary>
                 {src.paper && (
-                  <img src={media(src.paper)} alt="Approved letter or recipe" />
+                  <img
+                    src={media(src.paper)}
+                    alt={t("Approved letter or recipe")}
+                  />
                 )}
                 <p>{src.text || "This photo has no written memory yet."}</p>
                 {!!s.line && s.line !== src.text && !s.locked && (
@@ -718,13 +914,13 @@ export function Board({
                     className="plain"
                     onClick={() => source(s.line, src.paper)}
                   >
-                    Keep this correction as a new source
+                    {t("Keep this correction as a new source")}
                   </button>
                 )}
                 <small>
-                  Photo {index + 1}{" "}
+                  {t("Photo")} {index + 1}{" "}
                   {audio
-                    ? " · Recording " +
+                    ? t(" · Recording ") +
                       s.trim.toFixed(1) +
                       "–" +
                       (s.trim + s.audioLength).toFixed(1) +
@@ -741,7 +937,7 @@ export function Board({
                     if (index < scenes.length - 1) chooseIndex(index + 1);
                   }}
                 >
-                  {s.approved ? "Approved" : "Approve scene"}{" "}
+                  {s.approved ? t("Approved") : t("Approve scene")}{" "}
                   <Check size={16} />
                 </button>
                 {index > 0 && (
@@ -762,7 +958,7 @@ export function Board({
                     }}
                   >
                     <Trash2 size={16} />
-                    Remove
+                    {t("Remove")}
                   </button>
                 )}
               </div>
@@ -772,12 +968,14 @@ export function Board({
       </div>
       {years.length > 0 && (
         <div className="sheet">
-          <h3>Check these years</h3>
+          <h3>{t("Check these years")}</h3>
           {years.map((y, i) => (
             <p key={i}>{y}</p>
           ))}
           <p>
-            Remove an uncertain date in its scene or leave both perspectives.
+            {t(
+              "Remove an uncertain date in its scene or leave both perspectives.",
+            )}
           </p>
           <label className="check">
             <input
@@ -785,7 +983,7 @@ export function Board({
               checked={d.datesReviewed}
               onChange={() => edit({ ...d, datesReviewed: !d.datesReviewed })}
             />
-            I’ve checked the different years
+            {t("I’ve checked the different years")}
           </label>
         </div>
       )}

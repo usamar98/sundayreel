@@ -1,10 +1,19 @@
 "use client";
+import { useLocale } from "@/app/locale";
 import { browserValue } from "@/lib/client";
 import { useState } from "react";
-import { enabled, offers, price, clock, type Tier } from "@/lib/catalog";
+import {
+  enabled,
+  offers,
+  price,
+  planName,
+  clock,
+  type Tier,
+} from "@/lib/catalog";
 import { estimate } from "@/lib/timeline";
 import { Print } from "./interactive";
 export function Planner() {
+  const { t, href, locale } = useLocale();
   const [tier, select] = useState<Tier>("family");
   const [n, set] = useState([12, 15, 15, 2, 12, 1, 18]);
   const [photos, opening, ending, voices, voice, extras, extra] = n;
@@ -15,49 +24,51 @@ export function Planner() {
     o = offers[tier];
   const fixes = [
     photos < o.min
-      ? "Add " + (o.min - photos) + " photos."
+      ? t("Add ") + (o.min - photos) + t(" photos.")
       : photos > o.max
-        ? "Remove " + (photos - o.max) + " photos."
+        ? t("Remove ", "Entferne ") + (photos - o.max) + t(" photos.")
         : "",
     voices > middle
-      ? "Only " + middle + " middle photos can carry these clips."
+      ? t("Only ") + middle + t(" middle photos can carry these clips.")
       : "",
-    extras + voices > o.notes ? "Reduce to " + o.notes + " recordings." : "",
+    extras + voices > o.notes
+      ? t("Reduce to ") + o.notes + t(" recordings.")
+      : "",
     seconds < o.from
-      ? "Add " + (o.from - seconds) + " seconds of real material."
+      ? t("Add ") + (o.from - seconds) + t(" seconds of real material.")
       : seconds > o.to
-        ? "Trim " + (seconds - o.to) + " seconds."
+        ? t("Trim ") + (seconds - o.to) + t(" seconds.")
         : "",
-    opening !== 15 ? "The editor uses a 15-second opening." : "",
+    opening !== 15 ? t("The editor uses a 15-second opening.") : "",
   ].filter(Boolean);
   const plan =
     photos +
-    " photos · " +
+    t(" photos · ") +
     (extras + voices) +
-    " voice notes · " +
+    t(" voice notes · ") +
     clock(seconds) +
-    " planned";
+    t(" planned");
   return (
     <div className="planner form">
       <div className="planGrid">
         <label>
-          Edition
+          {t("Edition")}
           <select value={tier} onChange={(e) => select(e.target.value as Tier)}>
             {enabled.map((k) => (
               <option key={k} value={k}>
-                {offers[k].name} · {price(k)}
+                {planName(offers[k].name, locale)} · {price(k, "US", locale)}
               </option>
             ))}
           </select>
         </label>
         {[
-          "Photos (including first and last)",
-          "Opening seconds",
-          "Closing seconds",
-          "Clips over middle photos",
-          "Seconds per clip",
-          "Separate voice messages",
-          "Seconds per message",
+          t("Photos (including first and last)"),
+          t("Opening seconds"),
+          t("Closing seconds"),
+          t("Clips over middle photos"),
+          t("Seconds per clip"),
+          t("Separate voice messages"),
+          t("Seconds per message"),
         ].map((t, i) => (
           <label key={t}>
             {t}
@@ -83,11 +94,11 @@ export function Planner() {
         ))}
       </div>
       <div className="sheet stack">
-        <div className="eyebrow">Estimated running time</div>
+        <div className="eyebrow">{t("Estimated running time")}</div>
         <h2 aria-live="polite">{clock(seconds)}</h2>
         <strong>
-          {o.min}–{o.max} photos · {o.from}–{o.to} seconds · up to {o.notes}{" "}
-          recordings
+          {o.min}–{o.max} {t("photos ·")} {o.from}–{o.to} {t("seconds · up to")}{" "}
+          {o.notes} {t("recordings")}
         </strong>
         {fixes.length ? (
           <ul>
@@ -96,14 +107,14 @@ export function Planner() {
             ))}
           </ul>
         ) : (
-          <p>This plan fits the edition.</p>
+          <p>{t("This plan fits the edition.")}</p>
         )}
         <a
           className="btn"
-          href={"/studio?edition=" + tier}
+          href={href("/studio?edition=" + tier)}
           onClick={() => browserValue("sr-plan", plan)}
         >
-          Use this plan
+          {t("Use this plan")}
         </a>
         <Print />
       </div>
@@ -111,29 +122,32 @@ export function Planner() {
   );
 }
 export function Practice() {
+  const { t, de } = useLocale();
   const [answer, type] = useState("");
   return (
     <div className="form sheet stack">
       <label>
-        What did they do that made an ordinary day easier?
+        {t("What did they do that made an ordinary day easier?")}
         <textarea
           value={answer}
-          placeholder="You always…"
+          placeholder={t("You always…")}
           maxLength={120}
           onChange={(e) => type(e.target.value)}
         />
       </label>
       <p aria-live="polite">
         {answer.trim()
-          ? "“" + answer.trim() + " I still remember that. Happy birthday.”"
-          : "Try the line out loud. The words stay on this page."}
+          ? (de ? "„" : "“") +
+            answer.trim() +
+            t(" I still remember that. Happy birthday.”")
+          : t("Try the line out loud. The words stay on this page.")}
       </p>
       <button
         className="btn dark small"
         disabled={!answer.trim()}
         onClick={() => type("")}
       >
-        Try another detail
+        {t("Try another detail")}
       </button>
     </div>
   );

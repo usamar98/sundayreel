@@ -103,9 +103,10 @@ export async function render({
   const dialogue = new Int16Array(48000 * total);
   for (const [i, s] of cuts.entries()) {
     signal?.throwIfAborted();
-    if (!s.voice || s.muted) continue;
+    const source=s.voice||s.clip;
+    if (!source || s.muted) continue;
     const delay = delays?.[i] ?? 0;
-    const len = Math.min(s.length - delay, s.audioLength);
+    const len = Math.min(s.length - delay, s.voice?s.audioLength:s.length);
     if (len <= 0) throw Error("No time for voice");
     await run(
       ff,
@@ -117,11 +118,11 @@ export async function render({
         "-protocol_whitelist",
         "file,pipe",
         "-ss",
-        String(s.trim),
+        String(s.voice?s.trim:0),
         "-t",
         String(len),
         "-i",
-        files.get(s.voice)!,
+        files.get(source)!,
         "-vn",
         "-af",
         "highpass=f=60,loudnorm=I=-20:TP=-4:LRA=9",

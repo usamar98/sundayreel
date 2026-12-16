@@ -1,9 +1,14 @@
+import { serverLocale } from "@/lib/server-locale";
 import StudioApp from "./studio";
 import "./studio.css";
-export const metadata = {
-  title: "Private film studio",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata() {
+  return {
+    title: (await serverLocale()).de
+      ? "Privates Filmstudio"
+      : "Private film studio",
+    robots: { index: false, follow: false },
+  };
+}
 export default function Studio() {
   return <StudioApp />;
 }

@@ -1,8 +1,10 @@
 "use client";
+import { LanguageSwitch, useLocale } from "../locale";
 import { useState, useEffect } from "react";
 import { api } from "@/lib/client";
 import { Logo } from "../ui";
 export default function Resume() {
+  const { t, href } = useLocale();
   const [message, set] = useState("");
   const [active, ready] = useState(false);
   useEffect(() => {
@@ -19,7 +21,7 @@ export default function Resume() {
           location.hash.slice(1),
         otp: parts.get("token_hash"),
       });
-      location.replace("/studio#review");
+      location.replace(href("/studio#review"));
     } catch (e) {
       ready(true);
       set((e as Error).message);
@@ -27,14 +29,18 @@ export default function Resume() {
   }
   return (
     <main className="wrap section narrow">
-      <Logo />
-      <h2 className="mt-16">Your film is waiting.</h2>
+      <div className="row">
+        <Logo />
+        <LanguageSwitch />
+      </div>
+      <h2 className="mt-16">{t("Your film is waiting.")}</h2>
       <button className="btn" disabled={!active} onClick={verify}>
-        Confirm email and open film
+        {t("Confirm email and open film")}
       </button>
       {message && (
         <p role="alert">
-          {message} <a href="/studio#resume">Request another link</a>
+          {message}{" "}
+          <a href={href("/studio#resume")}>{t("Request another link")}</a>
         </p>
       )}
     </main>

@@ -1,5 +1,14 @@
 import Stripe from "stripe";
-import { origin, offers, brand, campaigns } from "./catalog";
+import {
+  origin,
+  proposedPricing,
+  quote,
+  planName,
+  orderTerms,
+  brand,
+} from "./catalog";
+import {eligible,conversion} from "./measurement-server";
+import { funded } from "./funding";
 import { ensure, local, cloud, get, set, digest, reserve } from "./db";
 import { bucket } from "./store";
 import {
@@ -13,7 +22,7 @@ import {
   version,
 } from "./projects";
 import type { Order, Project, Session } from "./model";
-import { requirements } from "./timeline";
+import { projectRequirements } from "./timeline";
 function stripe() {
   const k = process.env.STRIPE_SECRET_KEY;
   ensure(
@@ -46,7 +55,13 @@ export async function ready() {
     ensure(!error, "Storage is not ready.", 503);
   }
 }
-export async function checkout(s: Session, hash: string) {
+export async function checkout(
+  s: Session,
+  hash: string,
+  locale = "en-US",
+  expected?: unknown,
+) {
+  const de = locale === "de-DE" || locale === "de-AT";
   await ready();
   function verify(p: Project) {
     ensure(
@@ -54,7 +69,7 @@ export async function checkout(s: Session, hash: string) {
         p.rights &&
         p.kept &&
         version(p.draft) === hash &&
-        !requirements(p.draft).length,
+        !projectRequirements(p).length,
       "Review the saved film and verify your recovery email.",
       409,
     );
@@ -69,6 +84,31 @@ export async function checkout(s: Session, hash: string) {
       "Watch the final preview first.",
       409,
     );
+    if (paid(p)) return;
+    const existing = p.orders.find((o) => o.status === "pending");
+    ensure(
+      !live ||
+        (!(existing ? existing.catalog === "2026" : proposedPricing) &&
+          !p.demo),
+      "This package is available in test checkout only.",
+      409,
+    );
+    const q = existing ?? quote(p.draft);
+    const amount = existing ? existing.amount : q.amount - funded(p);
+    // A second family member could change the remaining amount while this
+    // customer was reading the review. Never issue a different checkout.
+    if (expected !== undefined || proposedPricing || funded(p) > 0) {
+      ensure(
+        !!expected &&
+          typeof expected === "object" &&
+          "amount" in expected &&
+          "currency" in expected &&
+          expected.amount === amount &&
+          expected.currency === (q.currency ?? "usd"),
+        "The balance has changed. Refresh your draft and review the price.",
+        409,
+      );
+    }
   }
   const existing = await update(
     s.pid,
@@ -95,7 +135,7 @@ export async function checkout(s: Session, hash: string) {
         const exports = p.jobs.filter((j) => j.order === prev.id);
         if (!exports.some((j) => j.hash === hash)) {
           ensure(
-            exports.length <= offers[prev.tier].revisions &&
+            exports.length <= orderTerms(prev).revisions &&
               exports.every((j) => j.status === "ready"),
             "No further revised export is available.",
             409,
@@ -118,6 +158,7 @@ export async function checkout(s: Session, hash: string) {
     : await client.checkout.sessions.create(
         {
           mode: "payment",
+          locale: de ? "de" : "en",
           client_reference_id: o.id,
           metadata: { order: o.id },
           payment_intent_data: { metadata: { order: o.id } },
@@ -125,14 +166,19 @@ export async function checkout(s: Session, hash: string) {
             {
               quantity: 1,
               price_data: {
-                currency: "usd",
+                currency: o.currency ?? "usd",
                 unit_amount: o.amount,
-                product_data: { name: brand + " · " + offers[o.tier].name },
+                product_data: {
+                  name:
+                    brand +
+                    " · " +
+                    planName(orderTerms(o).name, de ? "de-DE" : "en-US"),
+                },
               },
             },
           ],
-          success_url: origin + "/studio#delivery",
-          cancel_url: origin + "/studio#review",
+          success_url: origin + (de ? "/de" : "") + "/studio#delivery",
+          cancel_url: origin + (de ? "/de" : "") + "/studio#review",
         },
         { idempotencyKey: o.id },
       );
@@ -227,53 +273,40 @@ export async function cancelCheckout(p: Project, id: string) {
   const o = p.orders.find((o) => o.id === id && o.status === "pending");
   ensure(o);
   if (!local && o.session) await stripe().checkout.sessions.expire(o.session);
-  await transition(p.id, id, "expired", o.amount, "usd");
+  await transition(p.id, id, "expired", o.amount, o.currency ?? "usd");
+}
+export function metaEvent(journey:string,o:Order){
+ const item=conversion(o);
+ return {
+  event_name:item.name,event_time:Math.floor(o.paid!/1000),event_id:item.id,
+  action_source:"website",event_source_url:origin+"/",
+  // Use a consented anonymous browser key rather than email, name, or project ID.
+  user_data:{external_id:[digest("meta:"+journey)]},
+  custom_data:{currency:item.currency,value:item.value},
+ };
 }
 export async function metaPurchase(p: Project, o: Order) {
-  const { META_TOKEN, META_PIXEL_ID, META_VERSION } = process.env;
-  if (
-    !live ||
-    p.demo ||
-    !p.consent ||
-    !campaigns.includes(p.campaign) ||
-    !p.email ||
-    !o.paid ||
-    !META_TOKEN ||
-    !META_PIXEL_ID ||
-    !META_VERSION ||
-    process.env.ENABLE_META !== "1"
-  )
-    return;
-  const res = await fetch(
-    "https://graph.facebook.com/" +
-      META_VERSION +
-      "/" +
-      META_PIXEL_ID +
-      "/events",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + META_TOKEN,
-      },
-      signal: AbortSignal.timeout(6500),
-      body: JSON.stringify({
-        data: [
-          {
-            event_name: "Purchase",
-            event_time: Math.floor(o.paid / 1000),
-            event_id: o.event,
-            action_source: "website",
-            event_source_url: origin + "/60th-birthday-video",
-            user_data: { em: [digest(p.email.trim().toLowerCase())] },
-            custom_data: { currency: "USD", value: o.amount / 100 },
-          },
-        ],
-      }),
-    },
-  );
-  if (res.ok && (await res.json()).events_received === 1)
-    await update(p.id, (v) => {
-      v.orders.find((x) => x.id === o.id)!.metaSent = true;
-    });
+ const {META_TOKEN,META_PIXEL_ID,META_VERSION}=process.env;
+ if(!live||!eligible(p,o)||!META_TOKEN||!META_PIXEL_ID||!META_VERSION||
+   !/^[0-9]{5,30}$/.test(META_PIXEL_ID)||!/^v\d+\.\d+$/.test(META_VERSION)||
+   process.env.ENABLE_META!=="1"||process.env.VERIFIED_BRAND!=="1"||
+   !origin.startsWith("https://")||o.metaSent||(o.metaNext??0)>Date.now())return;
+ // Lease a single attempt across workers. Retrying an interrupted request reuses
+ // the same opaque event ID as the optional public-browser receipt.
+ const item=await update(p.id,v=>{
+  const current=v.orders.find(x=>x.id===o.id);
+  if(!current||current.metaSent||!eligible(v,current)||(current.metaNext??0)>Date.now())return;
+  current.metaNext=Date.now()+300000;
+  return metaEvent(v.journey!,current);
+ });
+ if(!item)return;
+ const res=await fetch("https://graph.facebook.com/"+META_VERSION+"/"+META_PIXEL_ID+"/events",{
+   method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+META_TOKEN},
+   redirect:"error",signal:AbortSignal.timeout(6500),
+   body:JSON.stringify({data:[item]})
+ });
+ if(res.ok&&(await res.json()).events_received===1)await update(p.id,v=>{
+  const saved=v.orders.find(x=>x.id===o.id);
+  if(saved)saved.metaSent=true;
+ });
 }

@@ -49,8 +49,12 @@ export async function GET(req: NextRequest) {
       id = q.get("id") || "",
       download = q.has("download");
     ensure(id);
-    const { p, s } = await auth(q.has("gift") ? "gift" : "owner");
-    const type = allowedFile(p, s, id, download);
+    const { p, s } = await auth(
+      q.has("gift") ? "gift" : "owner",
+      false,
+      q.get("sample") || "",
+    );
+    const type = allowedFile(p, s, id, download, q.get("book") === "1");
     const name = "family-film." + (type === "text/vtt" ? "vtt" : "mp4");
     const headers = new Headers({
       "Content-Type": type,

@@ -1,6 +1,8 @@
 # Sunday Reel
 
-Private family films from one photo and a true detail. US English, USD and a 60th birthday are the defaults. The only initial paid offer is the $69 Family documentary. Nothing in this repository requires buying a domain or deploying to try it.
+Private family films and interactive memory books from real family stories. English and German are available. The default offer remains the $69 Family documentary.
+
+See the [implementation report](SUNDAY_REEL_IMPLEMENTATION.md) for review links, test results, deployment checks and limitations. The [example library](docs/example-library.md) lists the original photographs, all film files and captions. See [language settings](docs/locale.md), [edition switches](docs/catalog.md), [family and gift controls](docs/family.md) and [measurement](docs/measurement.md) for configuration.
 
 ## Local run
 
@@ -35,9 +37,12 @@ The SHA-256 values used for this review were `6E742170D309016E5891A994E1CE1559C7
 
 Use a private browser window. Choose authorized photos or the clearly fictional sample, add a name and memory, play and keep the opening. The sample option offers more photos in the storyboard. Add seven more pictures for Family. Give at least one middle photo a memory and write the closing message. Approve each scene, review the full cut, verify a test email such as buyer@example.test with the simulated link, then choose test payment. The local adapter sends no mail. Recovery from a different session writes a one-time link in .private/mail, accessible to the local operator only. No shared passwords or real accounts are seeded.
 
-Once a film is delivered, download the MP4, create a gift link and print the QR card. Test in a different browser profile on the same computer. A loopback QR will not open on a separate phone. Replacing the link invalidates the old grant. Delete the project in the studio to test cleanup. The hosted setup and limitations are in [the delivery report](docs/delivery.md).
+Once a film is delivered, download the MP4, create a gift link and print the QR card. Test in a different browser profile on the same computer. A loopback QR will not open on a separate phone. Replacing the link invalidates the old grant. Delete the project in the studio to test cleanup. See the [current handover](SUNDAY_REEL_IMPLEMENTATION.md) for hosted setup and limitations.
 
 ## Verification
+
+- `npm run gallery` generates missing story assets and `npm run test:gallery` verifies streams and captions. Run `node --import tsx tests/solo.ts --german` for the full German purchase and book test.
+- `node scripts/layout-audit.mjs` checks every local sitemap URL and ten private entry pages at eight widths. `node scripts/compare-design.mjs` uses existing local captures to produce desktop and mobile comparisons.
 
 - `npm run sample` regenerates public/long-way.mp4 and public/long-way.vtt. [Rights, assets and generation prompts](docs/media-rights.md)
 - `npm run test` runs unit, structured-output, Stripe signature and embedded Postgres migration tests. The embedded database has test roles and a simulated storage schema.

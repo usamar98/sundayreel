@@ -23,7 +23,7 @@ import {
 } from "../lib/db";
 import { event, purge, update, usage } from "../lib/projects";
 import { load, put, remove } from "../lib/store";
-import { offers } from "../lib/catalog";
+import { activeTerms } from "../lib/catalog";
 import type { Project, Job, Session } from "../lib/model";
 import { metaPurchase } from "../lib/commerce";
 const work = local ? path.join(root, "work") : path.join(tmpdir(), "reel-work");
@@ -58,8 +58,9 @@ async function processNext(pid: string) {
   const signal = AbortSignal.timeout(900000);
   const output = token(),
     vtt = token();
+  const terms = activeTerms(p);
   const vertical =
-    j.kind === "final" && offers[j.snapshot.tier].vertical
+    j.kind === "final" && terms.vertical
       ? token()
       : undefined;
   function current(project: Project) {
@@ -75,7 +76,7 @@ async function processNext(pid: string) {
     if (local && process.env.TEST_RENDER_FAILURE === "1" && j.kind === "final")
       throw Error("Fixture failure");
     for (const s of j.snapshot.scenes) {
-      for (const id of [s.photo, s.pair, s.voice]) {
+      for (const id of [s.photo, s.pair, s.voice,s.clip]) {
         if (!id || files.has(id)) continue;
         const a = p.assets.find((a) => a.id === id && !a.guest);
         ensure(a);
@@ -89,7 +90,7 @@ async function processNext(pid: string) {
       dir,
       files,
       signal,
-      height: j.kind === "final" ? offers[j.snapshot.tier].height : 360,
+      height: j.kind === "final" ? terms.height : 360,
       progress: async (n: number) => {
         await update(pid, (project) => {
           const active = current(project);
@@ -125,6 +126,7 @@ async function processNext(pid: string) {
       return { project, order };
     });
     committed = true;
+    if(j.kind==="opening")await event(done.project,"preview_ready",{ms:Date.now()-j.created},j.id);
     if (done.order) {
       await change<Record<string, unknown>, void>(
         "ledger",
@@ -146,7 +148,10 @@ async function processNext(pid: string) {
         const job = current(project);
         job.status = job.attempts < 3 ? "queued" : "failed";
       }).catch(() => {});
-      await event(p, "technical_failure");
+      if(j.attempts>=3){
+        await event(p, "technical_failure",{},j.id);
+        await usage(p,"render_failure",1,"failed attempts",0,j.attempts-1);
+      }
     }
   } finally {
     await rm(dir, { recursive: true, force: true });

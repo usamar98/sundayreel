@@ -1,12 +1,18 @@
+import { serverLocale } from "@/lib/server-locale";
 import "../studio/studio.css";
 import "./search.css";
 import { Header, PrivacyChoice } from "./interactive";
 import { Logo } from "../ui";
-export default function Public({ children }: { children: React.ReactNode }) {
+export default async function Public({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const { t, href } = await serverLocale();
   return (
     <>
       <a className="skip" href="#main">
-        Skip to content
+        {t("Skip to content")}
       </a>
       <Header />
       <main id="main">{children}</main>
@@ -14,12 +20,18 @@ export default function Public({ children }: { children: React.ReactNode }) {
         <div className="wrap">
           <Logo />
           <nav>
-            <a href="/birthday-video-maker">Birthday video maker</a>
-            <a href="/60th-birthday-video">60th birthday film</a>
-            <a href="/tools/birthday-video-planner">Film planner</a>
-            <a href="/guides/what-to-say-in-a-birthday-video">Message ideas</a>
-            <a href="/help">Help</a>
-            <a href="/privacy">Privacy</a>
+            <a href={href("/birthday-video-maker")}>
+              {t("Birthday video maker")}
+            </a>
+            <a href={href("/60th-birthday-video")}>{t("60th birthday film")}</a>
+            <a href={href("/tools/birthday-video-planner")}>
+              {t("Film planner")}
+            </a>
+            <a href={href("/guides/what-to-say-in-a-birthday-video")}>
+              {t("Message ideas")}
+            </a>
+            <a href={href("/help")}>{t("Help")}</a>
+            <a href={href("/privacy")}>{t("Privacy")}</a>
           </nav>
           <PrivacyChoice />
         </div>

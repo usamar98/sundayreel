@@ -1,0 +1,13 @@
+.albumStage{min-height:100svh;background:radial-gradient(ellipse at 49% 31%,#fffaf1 0%,#efe7da 55%,#dcd2c0 100%);color:#302719;padding-bottom:34px}
+.albumStage:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.038;z-index:1;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 175 175' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23g)' d='M0 0h175v175H0z'/%3E%3C/svg%3E");background-size:175px}
+.albumWrap{width:min(94vw,1120px);margin:auto}
+.albumTop{min-height:100px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+.albumTabs{display:flex;border:1px solid #dacbb7;background:#e6ddcb;border-radius:60px;padding:4px}
+.albumTabs button,.albumLanguage select{cursor:pointer;background:none;color:#6b5d46;font:600 14px var(--font-sans,inherit);font-size:14px;border:0;min-height:40px;padding:8px 17px;border-radius:50px}
+.albumTabs button[aria-pressed=true]{color:#853113;background:#fffaf1;box-shadow:0 2px 5px #6348231f}
+.albumLanguage{display:flex;justify-self:end;align-items:center;gap:6px}
+.albumLanguage select{padding:0 4px;color:#302719}
+.albumEnd{display:grid;justify-items:center;gap:10px;margin:30px 0 0;font-size:14px;color:#6b5d46}
+.albumEnd a{font-weight:700;color:#853113}
+.albumStage .rb-reader{min-height:clamp(430px,47vw,548px)}
+@media(max-width:735px){.albumTop{grid-template-columns:auto 1fr;gap:8px;padding:14px 0 23px}.albumTabs{grid-row:2;grid-column:1/-1;justify-self:center}.albumTabs button{padding:6px 12px;font-size:13px}.albumLanguage{grid-column:2;grid-row:1}.albumTop .brand{font-size:23px}.albumLanguage select{font-size:13px}.albumTop .sun{width:32px}}

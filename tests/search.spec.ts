@@ -1,3 +1,4 @@
+import sitemapEntries from "../app/sitemap";
 import { test, expect } from "@playwright/test";
 import { routes } from "../lib/search";
 import {
@@ -75,7 +76,8 @@ test("crawler sees canonical content, JSON-LD, paths and downloadable assets", a
     expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(
       200,
     );
-  expect(sitemap.match(/<loc>/g)?.length).toBe(9);
+  expect(sitemap.match(/<loc>/g)?.length).toBe(sitemapEntries().length);
+  expect(sitemapEntries().length).toBeGreaterThanOrEqual(Object.keys(routes).length*2);
   expect(sitemap).not.toMatch(/\/studio|\/gift|\/api\/|\/resume|\/contribute/);
   expect(robots).toContain("OAI-SearchBot");
   expect(robots).toContain("GPTBot");

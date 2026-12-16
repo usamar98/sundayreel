@@ -1,32 +1,66 @@
-import { campaigns } from "./catalog";
+import { englishPath, uiLanguage, germanPaths, privatePaths } from "./locales";
+import { translator } from "./translations";
+import {
+  attribution,
+  isVisibleEvent,
+  safeVisitor,
+  type EventKey,
+} from "./measurement";
+export const sampleMode = () =>
+  typeof window !== "undefined" &&
+  englishPath(location.pathname) === "/studio" &&
+  new URLSearchParams(location.search).get("sample") === "1";
+export function sampleKey() {
+  if (!sampleMode()) return "";
+  const key = new URLSearchParams(location.search).get("template");
+  return key && /^[a-z-]{1,64}$/.test(key) ? key : "1";
+}
+// A tab may outlive its cookie when another invitation is opened. This marker
+// can only reject stale posts. It cannot grant access to any media or project.
+const rooms = new Map<string, string>();
 export async function api<T = Record<string, never>>(
   action: string,
   body: object = {},
 ): Promise<T> {
+  const { locale, t } = translator(uiLanguage());
+  const scope = "scope" in body ? body.scope : null;
+  const room = scope === "invite" || scope === "gift" ? "sr-room-" + scope : "";
+  const binding =
+    room && action !== "open" ? (rooms.get(room) ?? browserValue(room)) : null;
   const r = await fetch("/api/" + action, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    headers: {
+      "Content-Type": "application/json",
+      "X-Reel-Locale": locale,
+      "X-Reel-Sample": sampleKey(),
+    },
+    body: JSON.stringify(binding ? { ...body, binding } : body),
     cache: "no-store",
   }).catch(() => {
-    throw Error("Connection interrupted. Check your internet and try again.");
+    throw Error(
+      t("Connection interrupted. Check your internet and try again."),
+    );
   });
   const j = await r
     .json()
     .catch(() => ({ error: "Could not connect. Please retry." }));
-  if (!r.ok) throw Error(j.error || "Please try again.");
+  if (!r.ok) throw Error(t(j.error || "Please try again."));
+  if (action === "open" && room && typeof j.binding === "string") {
+    rooms.set(room, j.binding);
+    browserValue(room, j.binding);
+  }
   return j;
 }
 export const media = (id: string, download = false, gift = false) =>
   "/api/media?id=" +
   encodeURIComponent(id) +
   (download ? "&download=1" : "") +
-  (gift ? "&gift=1" : "");
+  (gift ? "&gift=1" : sampleMode() ? "&sample=" + sampleKey() : "");
 // Private browsing and some in-app browsers deny Web Storage. Editing still works with the session cookie.
 export function browserValue(key: string, value?: string | null) {
   try {
     const storage =
-      key === "sr-measure" || key.startsWith("sr-erase")
+      key === "sr-measure" || key === "sr-visitor" || key.startsWith("sr-erase")
         ? localStorage
         : sessionStorage;
     if (value === null) storage.removeItem(key);
@@ -36,23 +70,86 @@ export function browserValue(key: string, value?: string | null) {
     return null;
   }
 }
+export function allowsMeasurement() {
+  return (
+    navigator.doNotTrack !== "1" &&
+    !(navigator as Navigator & { globalPrivacyControl?: boolean })
+      .globalPrivacyControl
+  );
+}
 export function tracking() {
-  const consent =
-    browserValue("sr-measure") === "yes" && navigator.doNotTrack !== "1";
-  const campaign = browserValue("sr-campaign") || "";
+  const consent = browserValue("sr-measure") === "yes" && allowsMeasurement();
+  if (!consent) return { consent: false, campaign: "" };
+  const visitor =
+    safeVisitor(browserValue("sr-visitor")) ??
+    (typeof globalThis.crypto?.randomUUID === "function"
+      ? (browserValue("sr-visitor", crypto.randomUUID()) ?? undefined)
+      : undefined);
+  let previous: unknown;
+  try {
+    previous = JSON.parse(browserValue("sr-utm") || "{}");
+  } catch {
+    previous = {};
+  }
+  const utm = attribution(previous);
   return {
-    consent,
-    campaign: consent && campaigns.includes(campaign) ? campaign : "",
+    consent: true,
+    campaign: utm.content || utm.campaign || "",
+    visitor,
+    attribution: utm,
   };
 }
-export function measure(name: string, ms?: number, demo = false) {
+let measured = "";
+export function trackPublicPage() {
+  if (!tracking().consent) return;
+  const path = englishPath(location.pathname);
+  if (
+    !Object.hasOwn(germanPaths, path) ||
+    privatePaths.includes(path) ||
+    measured === path
+  )
+    return;
+  measured = path;
+  const q = new URLSearchParams(location.search);
+  const safe = attribution({
+    source: q.get("utm_source"),
+    medium: q.get("utm_medium"),
+    campaign: q.get("utm_campaign"),
+    content: q.get("utm_content"),
+  });
+  if (Object.values(safe).some(Boolean))
+    browserValue("sr-utm", JSON.stringify(safe));
+  measure("public_visit");
+  if (path !== "/" && path !== "/privacy" && path !== "/help")
+    measure("view_content");
+}
+export function setMeasurement(yes: boolean) {
+  browserValue("sr-measure", yes && allowsMeasurement() ? "yes" : "no");
+  if (!tracking().consent) {
+    measured = "";
+    browserValue("sr-visitor", null);
+    browserValue("sr-utm", null);
+    browserValue("sr-campaign", null);
+    if (process.env.NEXT_PUBLIC_PIXELS === "1")
+      void import("./pixels").then((m) => m.stop()).catch(() => {});
+  } else trackPublicPage();
   const prefs = tracking();
-  if (prefs.consent)
-    void api("event", {
-      ...prefs,
-      name,
-      ms,
-      demo,
-      path: location.pathname,
-    }).catch(() => {});
+  void api("consent", { ...prefs, yes: prefs.consent }).catch(() => {});
+  return prefs.consent;
+}
+export function measure(name: EventKey) {
+  const prefs = tracking();
+  const path = englishPath(location.pathname);
+  if (
+    !prefs.consent ||
+    !isVisibleEvent(name) ||
+    !Object.hasOwn(germanPaths, path) ||
+    privatePaths.includes(path)
+  )
+    return;
+  void api("event", { ...prefs, name, path: location.pathname }).catch(
+    () => {},
+  );
+  if (process.env.NEXT_PUBLIC_PIXELS === "1")
+    void import("./pixels").then((m) => m.dispatch(name)).catch(() => {});
 }

@@ -1,4 +1,5 @@
 "use client";
+import { LanguageSwitch, useLocale } from "@/app/locale";
 import { useEffect, useState, useRef } from "react";
 import {
   Play,
@@ -11,8 +12,15 @@ import {
   FolderOpen,
   ArrowUpRight,
 } from "lucide-react";
-import { campaigns, sampleTitle, clock, samplePath } from "@/lib/catalog";
-import { measure, browserValue, tracking } from "@/lib/client";
+import { films, storyData, type Story } from "@/lib/films";
+import { clock, samplePath } from "@/lib/catalog";
+import {
+  measure,
+  allowsMeasurement,
+  trackPublicPage,
+  setMeasurement,
+  tracking,
+} from "@/lib/client";
 import { Logo } from "../ui";
 const links = [
   ["/#how", "How it works"],
@@ -21,36 +29,41 @@ const links = [
   ["/help", "Help"],
 ];
 export function Header() {
+  const { t, href: url } = useLocale();
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    const q = new URLSearchParams(location.search).get("utm_content") || "";
-    if (campaigns.includes(q)) browserValue("sr-campaign", q);
-    measure("public_visit");
+    trackPublicPage();
   }, []);
   return (
     <header className="mast wrap">
       <Logo />
       <nav className={open ? "show" : ""}>
         {links.map(([href, label]) => (
-          <a key={href} href={href} onClick={() => setOpen(false)}>
-            {label}
+          <a key={href} href={url(href)} onClick={() => setOpen(false)}>
+            {t(label)}
           </a>
         ))}
-        <a className="mobileOnly" href="/studio#resume">
-          My films
+        <a className="mobileOnly" href={url("/studio#resume")}>
+          {t("My films")}
         </a>
+        <span className="mobileOnly">
+          <LanguageSwitch />
+        </span>
       </nav>
       <div className="headActions">
-        <a className="plain my" href="/studio#resume">
+        <span className="desktopLanguage">
+          <LanguageSwitch />
+        </span>
+        <a className="plain my" href={url("/studio#resume")}>
           <FolderOpen size={18} />
-          My films
+          {t("My films")}
         </a>
-        <a className="btn dark small" href="/studio">
-          Start a film <ArrowUpRight size={17} />
+        <a className="btn dark small" href={url("/studio")}>
+          {t("Start a film")} <ArrowUpRight size={17} />
         </a>
         <button
           className="mobileOnly icon"
-          aria-label="Toggle menu"
+          aria-label={t("Toggle menu")}
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
@@ -61,9 +74,13 @@ export function Header() {
   );
 }
 export function PrivacyChoice() {
+  const { t } = useLocale();
   const [yes, set] = useState(false);
   useEffect(() => {
-    set(browserValue("sr-measure") === "yes");
+    const refresh = () => set(tracking().consent);
+    refresh();
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
   }, []);
   return (
     <label className="check">
@@ -71,28 +88,23 @@ export function PrivacyChoice() {
         type="checkbox"
         checked={yes}
         onChange={(e) => {
-          set(e.target.checked);
-          browserValue("sr-measure", e.target.checked ? "yes" : "no");
-          if (e.target.checked) measure("public_visit");
-          void fetch("/api/consent", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ yes: tracking().consent }),
-          });
+          set(setMeasurement(e.target.checked && allowsMeasurement()));
         }}
       />{" "}
-      Allow optional analytics and ad measurement
+      {t("Allow optional analytics and ad measurement")}
     </label>
   );
 }
 export function Print() {
+  const { t } = useLocale();
   return (
     <button className="btn dark" onClick={() => window.print()}>
-      Print this page
+      {t("Print this page")}
     </button>
   );
 }
-export function PlayLink() {
+export function PlayLink({ other = false }: { other?: boolean }) {
+  const { t } = useLocale();
   return (
     <button
       className="plain watch"
@@ -108,11 +120,22 @@ export function PlayLink() {
       <span className="ring">
         <Play size={12} fill="currentColor" />
       </span>{" "}
-      Watch Dad’s film
+      {other ? t("Watch example", "Beispiel ansehen") : t("Watch Dad’s film")}
     </button>
   );
 }
-export function Player({ full = false }: { full?: boolean }) {
+export function Player({
+  full = false,
+  film = films[0],
+  picker,
+}: {
+  full?: boolean;
+  film?: Story;
+  picker?: React.ReactNode;
+}) {
+  const { t, de } = useLocale();
+  const data = storyData(film, de),
+    dad = film.slug === "the-long-way-home";
   const video = useRef<HTMLVideoElement>(null);
   const [playing, play] = useState(false),
     [seconds, time] = useState(0),
@@ -129,7 +152,7 @@ export function Player({ full = false }: { full?: boolean }) {
       const target = Number(location.hash.slice(2));
       if (
         location.hash.startsWith("#t") &&
-        [0, 5, 9].includes(target) &&
+        [0, 5, dad ? 9 : 10].includes(target) &&
         video.current
       ) {
         start(true);
@@ -140,7 +163,7 @@ export function Player({ full = false }: { full?: boolean }) {
     seek();
     window.addEventListener("hashchange", seek);
     return () => window.removeEventListener("hashchange", seek);
-  }, []);
+  }, [dad]);
   return (
     <div
       className={"cinema " + (full ? "wide " : "") + (started ? "started" : "")}
@@ -148,10 +171,12 @@ export function Player({ full = false }: { full?: boolean }) {
     >
       <video
         ref={video}
-        src="/long-way.mp4"
-        poster="/stills/cover-720.webp"
+        src={data.video}
+        poster={data.poster}
         preload="none"
-        aria-label={sampleTitle + " • fictional opening with AI narration"}
+        aria-label={
+          data.title + " · " + t("Fictional example", "Fiktives Beispiel")
+        }
         playsInline
         onClick={toggle}
         controls={started}
@@ -163,41 +188,51 @@ export function Player({ full = false }: { full?: boolean }) {
         }}
         onPause={() => play(false)}
         onEnded={() => {
+          measure("sample_complete");
           start(false);
           play(false);
           time(0);
         }}
       >
         <track
-          src="/long-way.vtt"
+          src={data.captions}
           kind="captions"
-          srcLang="en"
-          label="English"
+          srcLang={data.lang}
+          label={de ? "Deutsch" : "English"}
         />
       </video>
       {!started && (
         <>
           <picture>
-            <source
-              media="(max-width: 680px)"
-              srcSet="/stills/cover-720.webp"
-            />
+            <source media="(max-width: 680px)" srcSet={data.poster} />
             <img
-              alt="A father and daughter laughing in a car at sunset"
+              alt={
+                dad
+                  ? t(
+                      "A father and daughter laughing in a car at sunset",
+                      "Vater und Tochter lachen im Auto bei Sonnenuntergang",
+                    )
+                  : data.description
+              }
               fetchPriority="high"
               width="1536"
               height="1024"
-              src="/stills/cover-1536.webp"
+              src={dad ? "/stills/cover-1536.webp" : data.poster}
             />
           </picture>
           <div className="shade" />
           <span className="tag">
             <i />
-            Fictional example · AI voice
+            {dad && !de
+              ? "Fictional example · AI voice"
+              : t(
+                  "Fictional example · AI photos",
+                  "Fiktives Beispiel · KI-Fotos",
+                )}
           </span>
           <button
-            title="Watch Dad’s film"
-            aria-label="Play The Long Way Home"
+            title={data.title}
+            aria-label={(de ? "Abspielen · " : "Play ") + data.title}
             onClick={toggle}
             className="coverPlay"
           >
@@ -207,20 +242,20 @@ export function Player({ full = false }: { full?: boolean }) {
           </button>
           <div className="playerFoot">
             <div className="filmName">
-              <h2>{sampleTitle}</h2>
-              <p>For Dad’s 60th birthday</p>
+              <h2>{data.title}</h2>
+              <p>{data.label}</p>
             </div>
             <div className="transport">
               <button
                 className="icon"
-                aria-label="Start example"
+                aria-label={t("Start example", "Beispiel starten")}
                 onClick={toggle}
               >
                 <Play size={16} fill="currentColor" />
               </button>
               <span>{clock(seconds)}</span>
               <input
-                aria-label="Seek example"
+                aria-label={t("Seek example", "Wiedergabeposition")}
                 value={seconds}
                 onChange={(e) => {
                   if (video.current) {
@@ -236,7 +271,11 @@ export function Player({ full = false }: { full?: boolean }) {
               <span>00:15</span>
               <button
                 className="icon"
-                aria-label={silent ? "Turn sound on" : "Mute"}
+                aria-label={
+                  silent
+                    ? t("Turn sound on", "Ton einschalten")
+                    : t("Mute", "Stummschalten")
+                }
                 onClick={() => {
                   video.current!.muted = !silent;
                   mute(!silent);
@@ -245,7 +284,7 @@ export function Player({ full = false }: { full?: boolean }) {
                 {silent ? <VolumeX size={19} /> : <Volume2 size={19} />}
               </button>
               <button
-                aria-label="Full screen"
+                aria-label={t("Full screen", "Vollbild")}
                 className="icon"
                 onClick={() => {
                   const v = video.current! as HTMLVideoElement & {
@@ -263,9 +302,10 @@ export function Player({ full = false }: { full?: boolean }) {
           </div>
         </>
       )}
+      {!started && picker}
       {error && (
-        <a className="fallback" href="/long-way.mp4">
-          Open the sample MP4
+        <a className="fallback" href={data.video}>
+          {t("Open the sample MP4", "Beispiel als MP4 öffnen")}
         </a>
       )}
     </div>

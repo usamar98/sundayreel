@@ -44,7 +44,7 @@ function remote() {
   }));
 }
 function sqlite() {
-  ensure(local, "Set up private hosting first.", 503);
+  ensure(local, "Private storage is unavailable. Please try again later.", 503);
   if (!db) {
     mkdirSync(root, { recursive: true });
     db = new DatabaseSync(path.join(root, "reel.sqlite"));

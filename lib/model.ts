@@ -1,5 +1,6 @@
 import type { Asset, Draft } from "./timeline";
-import type { Tier } from "./catalog";
+import type { Attribution } from "./measurement";
+import type { Tier,Terms,Currency,Market } from "./catalog";
 export type Job = {
   id: string;
   hash: string;
@@ -23,6 +24,11 @@ export type Order = {
   hash: string;
   amount: number;
   tier: Tier;
+  catalog?: "original" | "2026";
+  terms?: Terms;
+  market?: Market;
+  currency?: Currency;
+  funded?: number;
   status: "pending" | "failed" | "paid" | "refunded" | "expired";
   created: number;
   approval: Draft;
@@ -31,13 +37,22 @@ export type Order = {
   intent?: string;
   paid?: number;
   delivered?: number;
+  measured?:boolean;
   metaSent?: boolean;
+  metaNext?:number;
+  pixelClaimed?:number;
 };
 export type Contribution = {
   id: string;
   text: string;
   photo?: string;
   voice?: string;
+  clip?: string;
+  chapter?: string;
+  late?: boolean;
+  epilogue?: boolean;
+  giftJob?: string;
+  submission?: string;
   kind: "memory" | "thanks";
   state: "pending" | "approved" | "bonus";
   at: number;
@@ -52,11 +67,28 @@ export type Grant = {
   download: boolean;
   job?: string;
   played?: number;
+  recipient?: string;
+  closing?: string;
+  cover?: string;
+  share?: boolean;
+  due?: number;
+  chapters?: string[];
+  claims?: {chapter:string; actor:string; until:number}[];
+  funding?: boolean;
+};
+export type Fund = {
+  id: string;
+  amount: number;
+  currency: string;
+  state: "pending" | "cleared" | "refunded" | "cancelled";
+  at: number;
 };
 export type Ticket = {
   id: string;
   asset: string;
   session: string;
+  actor?: string;
+  clip?: boolean;
   expires: number;
   bytes: number;
 };
@@ -75,10 +107,13 @@ export type Project = {
   previewed?: number;
   grants: Grant[];
   queue: Contribution[];
+  funds?: Fund[];
   jobs: Job[];
   orders: Order[];
   tickets: Ticket[];
   consent: boolean;
+  journey?:string;
+  attribution?:Attribution;
   campaign: string;
   demo: boolean;
   rights?: number;
@@ -95,16 +130,21 @@ export type Studio = Pick<
   | "draft"
   | "kept"
   | "queue"
+  | "funds"
   | "demo"
   | "rights"
 > & {
   local: boolean;
   ai: boolean;
   narrator: boolean;
+  fundingEnabled: boolean;
+  funded: number;
+  hasFunding: boolean;
+  colorization: boolean;
   canUndo: boolean;
-  jobs: (Omit<Job, "snapshot" | "attemptId"> & { burn: boolean })[];
-  orders: Omit<Order, "approval" | "session" | "intent" | "event">[];
-  grants: Omit<Grant, "hash" | "pin">[];
+  jobs: (Omit<Job, "snapshot" | "attemptId"> & { burn: boolean; coverOptions?:string[]; deliveryRecipient?:string })[];
+  orders: Omit<Order, "approval" | "session" | "intent" | "event"|"metaNext"|"pixelClaimed"|"measured">[];
+  grants: (Omit<Grant, "hash" | "pin">&{protectedByPin:boolean})[];
   hash: string;
   openingHash: string;
 };
@@ -114,8 +154,12 @@ export type Session = {
   until: number;
   scope: "owner" | "gift" | "invite";
   grant?: string;
+  actor?: string;
 };
 export type EventRow = {
+  journey?:string;
+  attribution?:Attribution;
+  currency?:string;
   event: string;
   at: number;
   scope: string;

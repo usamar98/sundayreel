@@ -1,3 +1,9 @@
+import {
+  localizedPath,
+  alternates,
+  privatePaths,
+  type Locale,
+} from "./locales";
 import type { Metadata } from "next";
 import { brand, origin, sampleTitle, samplePath, main, price } from "./catalog";
 type PageInfo = {
@@ -64,29 +70,81 @@ export const routes: Record<string, PageInfo> = {
     "Privacy",
   ),
 };
+const germanRoutes: Record<string, PageInfo> = {
+  "/": entry(
+    "Persönlicher Familienfilm zum Geburtstag",
+    "Mach aus einem Foto und einer Erinnerung einen privaten Geburtstagsfilm. Schau dir ein Beispiel an und probiere die ersten 15 Sekunden kostenlos aus.",
+    "Startseite",
+  ),
+  "/60th-birthday-video": entry(
+    "Video zum 60. Geburtstag für Mama oder Papa",
+    "Gestalte aus Familienfotos und Sprachnachrichten ein Geschenk zum 60. Geburtstag. Die ersten 15 Sekunden kannst du kostenlos ansehen.",
+    "Video zum 60. Geburtstag",
+  ),
+  "/birthday-video-maker": entry(
+    "Geburtstagsvideo mit Fotos und Sprachnachrichten erstellen",
+    "Beginne mit einem Foto. Erzähl die Geschichte selbst oder sammle Grüße von der Familie. Nach der Vorschau entscheidest du, wen du einlädst.",
+    "Geburtstagsvideo erstellen",
+  ),
+  [samplePath]: entry(
+    "Der lange Heimweg | Ein Geburtstagsfilm in 15 Sekunden",
+    "Sieh dir das Filmgeschenk einer Tochter an ihren Vater an. Die fiktive Geschichte zeigt, wie aus einer Erinnerung und einem Satz ein Film wird.",
+    "Der lange Heimweg",
+  ),
+  "/pricing": entry(
+    "Preise und Änderungen für deinen Familienfilm",
+    "Sieh dir die ersten 15 Sekunden kostenlos an. Zum Familienfilm gehören ein privater Geschenklink und der Film zum Herunterladen. Kein Abo.",
+    "Preise",
+  ),
+  "/tools/birthday-video-planner": entry(
+    "Kostenloser Planer für die Länge deines Geburtstagsvideos",
+    "Berechne die Filmlänge mit Fotos und Sprachaufnahmen. Drucke deinen Plan aus oder nimm ihn direkt mit ins Studio. Ganz ohne Anmeldung.",
+    "Film planen",
+  ),
+  "/guides/what-to-say-in-a-birthday-video": entry(
+    "Was sage ich im Geburtstagsvideo? Sechs Beispiele",
+    "Sechs kurze Ideen vom lustigen Gruß unter Geschwistern bis zum leisen Danke an deine Eltern. Finde eigene Worte für eine kleine Erinnerung.",
+    "Geburtstagsgrüße",
+  ),
+  "/help": entry(
+    "Hilfe zu Aufnahme, Wiedergabe und Download",
+    "Finde deinen Entwurf wieder, prüfe den Ton, ergänze späte Grüße und teste die Wiedergabe ohne Internet vor der Feier.",
+    "Hilfe",
+  ),
+  "/privacy": entry(
+    "Datenschutz, Speicherfristen und Löschung",
+    "Erfahre, wer deine Familienfotos sehen darf, wann dein Entwurf abläuft und wie du einen Geschenklink sperrst oder deinen Film löschst.",
+    "Datenschutz",
+  ),
+};
+export function pageInfo(path: string, locale: Locale) {
+  return (locale.startsWith("de") ? germanRoutes : routes)[path];
+}
 export const indexing =
   process.env.VERCEL_ENV !== "preview" && process.env.REEL_STAGE !== "staging";
-export function meta(path: string): Metadata {
-  const v = routes[path],
+export function meta(path: string, locale: Locale = "en-US"): Metadata {
+  const v = pageInfo(path, locale),
     title = v.title + " | " + brand;
   return {
     title,
     description: v.description,
-    alternates: { canonical: origin + path },
+    alternates: alternates(path, locale),
     robots: { index: indexing, follow: indexing },
     openGraph: {
-      url: origin + path,
+      url: origin + localizedPath(path, locale),
       title,
       siteName: brand,
       description: v.description,
-      locale: "en_US",
+      locale: locale.replace("-", "_"),
       type: "website",
       images: [
         {
           url: origin + "/stills/share.jpg",
           width: 1200,
           height: 630,
-          alt: "A fictional father and daughter in the car after practice",
+          alt: locale.startsWith("de")
+            ? "Vater und Tochter auf der Heimfahrt nach dem Training, fiktives Beispiel"
+            : "A fictional father and daughter in the car after practice",
         },
       ],
     },
@@ -98,11 +156,19 @@ export function meta(path: string): Metadata {
     },
   };
 }
-export function schema(path: string) {
-  const v = routes[path];
+export function schema(path: string, locale: Locale = "en-US") {
+  const v = pageInfo(path, locale),
+    de = locale.startsWith("de"),
+    url = origin + localizedPath(path, locale),
+    home = origin + localizedPath("/", locale);
   const data: object[] = [];
   if (path === "/") {
-    data.push({ "@type": "WebSite", name: brand, url: origin + "/" });
+    data.push({
+      "@type": "WebSite",
+      name: brand,
+      url: home,
+      inLanguage: locale,
+    });
     if (process.env.VERIFIED_BRAND === "1")
       data.push({
         "@type": "Organization",
@@ -114,44 +180,49 @@ export function schema(path: string) {
     data.push({
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Home", item: origin + "/" },
+        {
+          "@type": "ListItem",
+          position: 1,
+          name: de ? "Startseite" : "Home",
+          item: home,
+        },
         {
           "@type": "ListItem",
           position: 2,
           name: v.label,
-          item: origin + path,
+          item: url,
         },
       ],
     });
   if (path === samplePath)
     data.push({
       "@type": "VideoObject",
-      name: sampleTitle,
+      name: v.label,
       description: v.description,
       thumbnailUrl: [origin + "/stills/cover-1536.webp"],
       uploadDate: "2026-12-16T18:25:00Z",
       duration: "PT15S",
-      contentUrl: origin + "/long-way.mp4",
-      inLanguage: "en-US",
-      hasPart: ["After practice", "The question", "Dad’s answer"].map(
-        (name, i) => ({
-          "@type": "Clip",
-          name,
-          startOffset: [0, 5, 9][i],
-          endOffset: [5, 9, 15][i],
-          url: origin + path + "#t" + [0, 5, 9][i],
-        }),
-      ),
+      contentUrl:
+        origin + (de ? "/films/the-long-way-home.de.mp4" : "/long-way.mp4"),
+      inLanguage: locale,
+      hasPart: (de
+        ? ["Nach dem Training", "Die Frage", "Papas Antwort"]
+        : ["After practice", "The question", "Dad’s answer"]
+      ).map((name, i) => ({
+        "@type": "Clip",
+        name,
+        startOffset: [0, 5, 9][i],
+        endOffset: [5, 9, 15][i],
+        url: url + "#t" + [0, 5, 9][i],
+      })),
     });
   return { "@context": "https://schema.org", "@graph": data };
 }
 export function robotsFor(open: boolean, training: boolean) {
   const disallow = [
     "/api/",
-    "/studio",
-    "/resume",
-    "/contribute",
-    "/gift",
+    ...privatePaths,
+    ...privatePaths.map((p) => localizedPath(p, "de-DE")),
     "/storage/",
     "/checkout",
     "/preview",

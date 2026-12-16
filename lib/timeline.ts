@@ -1,5 +1,16 @@
+import { bookSchema, validBook } from "./book";
 import { z } from "zod";
-import { offers, enabled, limits, occasions, type Tier } from "./catalog";
+import {
+  activeTerms,
+  offers,
+  enabled,
+  availableMarkets,
+  limits,
+  occasions,
+  type Tier,
+  type Terms,
+} from "./catalog";
+import type { Order } from "./model";
 const id = z.string().regex(/^[\w-]{1,80}$/);
 const words = z
   .string()
@@ -10,6 +21,7 @@ export const sceneSchema = z.object({
   id,
   photo: id,
   pair: id.optional(),
+  clip: id.optional(),
   voice: id.optional(),
   muted: z.boolean(),
   trim: z.number().min(0).max(60),
@@ -30,9 +42,18 @@ export const sceneSchema = z.object({
   ]),
   color: z.boolean(),
   date: z.string().max(20),
+  milestone: z.string().max(80).optional(),
+  place: z.string().max(100).optional(),
   chapter: z.enum(["Opening", "Memories", "Dedication"]),
 });
 export const draftSchema = z.object({
+  language: z.enum(["en", "de"]).optional(),
+  book: bookSchema.optional(),
+  template: z
+    .string()
+    .regex(/^[a-z-]{1,64}$/)
+    .optional(),
+  openingText: words.optional(),
   name: z.string().trim().max(48),
   occasion: z.enum(
     Object.keys(occasions) as [
@@ -41,7 +62,17 @@ export const draftSchema = z.object({
     ],
   ),
   tier: z.enum(["short", "family", "extended"]),
-  tone: z.enum(["Warm", "Funny", "Understated"]),
+  market: z.enum(["US", "CA", "DE", "AT"]).optional(),
+  tone: z.enum([
+    "Warm",
+    "Funny",
+    "Understated",
+    "Emotional",
+    "Nostalgic",
+    "Romantic",
+    "Heartfelt",
+    "Celebratory",
+  ]),
   sources: z
     .array(
       z.object({
@@ -68,11 +99,13 @@ export type Scene = z.infer<typeof sceneSchema>;
 export type Source = Draft["sources"][number];
 export type Asset = {
   id: string;
-  kind: "photo" | "audio" | "narrator";
+  kind: "photo" | "audio" | "narrator" | "video";
+  actor?: string;
   seconds: number;
   format: string;
   original?: string;
   guest?: boolean;
+  restoration?: { base: string; hash: string; approved: boolean };
 };
 export const uid = () => crypto.randomUUID() as string;
 export function empty(): Draft {
@@ -171,10 +204,15 @@ export const details = (d: Draft) => ({
   notes: d.scenes.filter((s) => s.voice && !s.muted).length,
   seconds: timeline(d).at(-1)?.end || 0,
 });
-export function requirements(d: Draft, tiers: Tier[] = enabled) {
-  const o = offers[d.tier],
-    { photos, notes, seconds } = details(d);
+export function requirements(
+  d: Draft,
+  tiers: Tier[] = enabled,
+  o: Terms = offers[d.tier],
+) {
+  const { photos, notes, seconds } = details(d);
   const issues: string[] = [];
+  if (o.book && d.book && (!d.book.approved || !validBook(d)))
+    issues.push("Review and approve the memory book.");
   if (!tiers.includes(d.tier)) issues.push("Choose an available edition.");
   if (!d.name || !d.scenes[0]?.line)
     issues.push("Add a name and a detail to your opening.");
@@ -188,7 +226,9 @@ export function requirements(d: Draft, tiers: Tier[] = enabled) {
     issues.push("Check the transcript for every spoken scene or mute it.");
   if (notes > o.notes) issues.push(`Use up to ${o.notes} voice notes.`);
   if (seconds < o.from || seconds > o.to)
-    issues.push(`Adjust the pace to ${o.from}–${o.to} seconds.`);
+    issues.push(
+      `Adjust the pace to ${o.from === o.to ? o.to : o.from + "–" + o.to} seconds.`,
+    );
   if (!d.scenes.at(-1)?.line || d.scenes.at(-1)?.chapter !== "Dedication")
     issues.push("Add a closing message to the last scene.");
   if (!d.scenes.slice(1, -1).some((s) => s.line))
@@ -199,15 +239,86 @@ export function requirements(d: Draft, tiers: Tier[] = enabled) {
     issues.push("Check the different years before you finish.");
   return issues;
 }
+type PricedDraft = {
+  draft: Draft;
+  assets: Asset[];
+  orders: Pick<Order, "status" | "terms" | "tier" | "market">[];
+};
+export function selectionAllowed(p: PricedDraft, d: Draft, hasFunding = false) {
+  const prior = p.orders.find(
+    (order) => order.status === "paid" || order.status === "pending",
+  );
+  const market = d.market ?? "US";
+  if (prior) return d.tier === prior.tier && market === (prior.market ?? "US");
+  if (
+    hasFunding &&
+    (p.draft.tier !== d.tier || (p.draft.market ?? "US") !== market)
+  )
+    return false;
+  return enabled.includes(d.tier) && availableMarkets(d.tier).includes(market);
+}
+export function projectRequirements(p: PricedDraft, d: Draft = p.draft) {
+  const terms = activeTerms({ draft: d, orders: p.orders });
+  const issues = requirements(d, selectionAllowed(p, d) ? [d.tier] : [], terms);
+  const photos = new Set(d.scenes.flatMap((s) => [s.photo, s.pair]));
+  const restored = p.assets.filter((a) => a.restoration && photos.has(a.id));
+  if (
+    new Set(restored.map((a) => a.restoration!.base)).size > terms.restorations
+  )
+    issues.push(
+      "Restore some originals or choose an edition with more restorations.",
+    );
+  return issues;
+}
+
+// A user-triggered pacing suggestion can never change a locked scene,
+// shorten an audible recording or move the opening.
+export function fitPace(d: Draft, terms: Terms) {
+  const total = details(d).seconds;
+  const goal = Math.min(terms.to, Math.max(terms.from, total));
+  if (goal === total) return;
+  const scenes = d.scenes.map((s) => ({ ...s }));
+  const eligible = scenes.slice(1).filter((s) => !s.locked);
+  let left = goal - total;
+  for (const s of eligible)
+    s.hold = Math.max(s.hold, s.muted ? 0 : Math.ceil(s.audioLength));
+  while (left) {
+    const start = left;
+    for (const s of eligible) {
+      if (!left) break;
+      if (
+        left > 0
+          ? s.hold === 60
+          : s.hold <= Math.max(3, s.muted ? 0 : Math.ceil(s.audioLength))
+      )
+        continue;
+      s.hold += Math.sign(left);
+      left -= Math.sign(left);
+    }
+    if (start === left) return;
+  }
+  return {
+    ...d,
+    scenes: scenes.map((s, i) =>
+      s.hold === d.scenes[i].hold ? s : { ...s, approved: false },
+    ),
+  };
+}
 export function validate(
   d: Draft,
   assets: Asset[],
   previous?: Draft,
   unlock?: string,
+  available: Tier[] = enabled,
 ) {
-  const valid = (v?: string) => assets.find((a) => a.id === v && !a.guest);
+  const valid = (v?: string) =>
+    assets.find(
+      (a) =>
+        a.id === v && !a.guest && (!a.restoration || a.restoration.approved),
+    );
   if (
-    !enabled.includes(d.tier) ||
+    !validBook(d) ||
+    !available.includes(d.tier) ||
     new Set(d.scenes.map((s) => s.id)).size !== d.scenes.length ||
     new Set(d.sources.map((s) => s.id)).size !== d.sources.length
   )
@@ -216,7 +327,7 @@ export function validate(
     if (
       valid(m.photo)?.kind !== "photo" ||
       (m.paper && valid(m.paper)?.kind !== "photo") ||
-      (m.voice && !valid(m.voice))
+      (m.voice && !["audio", "narrator"].includes(valid(m.voice)?.kind ?? ""))
     )
       return false;
   for (const [i, s] of d.scenes.entries()) {
@@ -226,13 +337,14 @@ export function validate(
       !valid(s.photo) ||
       valid(s.photo)?.kind !== "photo" ||
       src.photo !== s.photo ||
+      (s.clip && valid(s.clip)?.kind !== "video") ||
       (s.pair && valid(s.pair)?.kind !== "photo")
     )
       return false;
     if (
       s.voice &&
       (!valid(s.voice) ||
-        valid(s.voice)?.kind === "photo" ||
+        !["audio", "narrator"].includes(valid(s.voice)?.kind ?? "") ||
         s.trim + s.audioLength > (valid(s.voice)?.seconds || 0) + 0.01 ||
         s.audioLength < 0.1 ||
         (!i && s.audioLength > limits.opening))
@@ -245,7 +357,7 @@ export function validate(
       old.locked &&
       old.id !== unlock &&
       (!curr ||
-        Object.keys(old).some(
+        Object.keys({ ...old, ...curr }).some(
           (key) =>
             key !== "approved" &&
             old[key as keyof Scene] !== curr[key as keyof Scene],
@@ -259,7 +371,7 @@ export function safeSuggestion(
   source: Source,
   candidate: { source: string; line: string },
 ) {
-  const quotes = source.text.match(/[“"][^”"]+[”"]/g) || [];
+  const quotes = source.text.match(/[“"„][^”"“]+[”“"]/g) || [];
   return candidate.source === source.id &&
     candidate.line.trim() &&
     source.text.includes(candidate.line) &&

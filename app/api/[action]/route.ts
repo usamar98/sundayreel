@@ -1,3 +1,4 @@
+import { isLocale } from "@/lib/locales";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { auth, mail, verify } from "@/lib/auth";
@@ -14,22 +15,46 @@ import {
 } from "@/lib/projects";
 import { cancelCheckout, checkout, ready, webhook } from "@/lib/commerce";
 import { ticket, complete, localUpload } from "@/lib/uploads";
-import { draftSchema, requirements, validate } from "@/lib/timeline";
-import { origin, campaigns } from "@/lib/catalog";
+import {
+  draftSchema,
+  projectRequirements,
+  selectionAllowed,
+  validate,
+} from "@/lib/timeline";
+import { hasFunding } from "@/lib/funding";
+import { origin } from "@/lib/catalog";
+import { isVisibleEvent } from "@/lib/measurement";
+import {
+  readConsent,
+  saveConsent,
+  publicPath,
+  claimConversions,
+} from "@/lib/measurement-server";
+import { live } from "@/lib/projects";
 import { generate } from "@/lib/ai";
-import { extra } from "@/lib/extra";
+import { extra, grantBinding } from "@/lib/extra";
+import { restoration } from "@/lib/restoration";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ action: string }> };
+import { trustedSite } from "@/lib/origins";
 function originCheck(req: NextRequest) {
-  const source = req.headers.get("origin"),
-    host = req.headers.get("host");
   ensure(
-    local
-      ? !!host &&
-          /^(127\.0\.0\.1|localhost):\d+$/.test(host) &&
-          source === "http://" + host
-      : source === origin && origin.startsWith("https://"),
+    trustedSite(
+      req.headers.get("origin"),
+      req.headers.get("host"),
+      local,
+      origin,
+      process.env.VERCEL
+        ? [
+            process.env.VERCEL_PROJECT_PRODUCTION_URL,
+            process.env.VERCEL_URL,
+            process.env.VERCEL_BRANCH_URL,
+          ]
+        : [],
+    ),
+    "Check the site address and reload this page.",
+    403,
   );
 }
 const scope = (v: unknown) =>
@@ -38,7 +63,11 @@ export async function PUT(req: NextRequest, { params }: Ctx) {
   try {
     originCheck(req);
     ensure((await params).action === "upload");
-    const { s, p } = await auth(scope(req.headers.get("X-Scope")));
+    const { s, p } = await auth(
+      scope(req.headers.get("X-Scope")),
+      false,
+      req.headers.get("x-reel-sample") || "",
+    );
     await localUpload(p, s, req.headers.get("X-Upload") || "", req);
     return Response.json({ ok: true });
   } catch {
@@ -77,43 +106,25 @@ async function handle(req: NextRequest, action: string) {
       req.headers.get("x-real-ip") ||
       "unknown";
   if (action !== "state") await limit("api" + ip, local ? 1000 : 240);
-  const campaign = campaigns.includes(str(b.campaign)) ? str(b.campaign) : "";
+  const prefs = readConsent(req.headers, b);
   if (action === "event") {
-    if (
-      b.consent === true &&
-      [
-        "public_visit",
-        "sample_play",
-        "start",
-        "preview_ready",
-        "preview_played",
-        "technical_failure",
-      ].includes(str(b.name))
-    ) {
-      const paths = [
-        "/",
-        "/60th-birthday-video",
-        "/birthday-video-maker",
-        "/examples/the-long-way-home",
-        "/pricing",
-        "/privacy",
-        "/tools/birthday-video-planner",
-        "/help",
-        "/guides/what-to-say-in-a-birthday-video",
-      ];
-      await event(
-        { consent: true, demo: b.demo === true, campaign },
-        str(b.name),
-        {
-          ms:
-            typeof b.ms === "number"
-              ? Math.max(0, Math.min(3600000, Math.round(b.ms)))
-              : undefined,
-          path: paths.includes(str(b.path)) ? str(b.path) : undefined,
-        },
-      );
+    const name = str(b.name),
+      path = publicPath(b.path);
+    if (prefs.consent && path && isVisibleEvent(name)) {
+      await event({ ...prefs, demo: false }, name, { path });
     }
     return {};
+  }
+  if (action === "conversions") {
+    if (!live || !prefs.consent || !prefs.journey || !publicPath(b.path))
+      return [];
+    const session = await auth().catch(() => null);
+    if (!session) return [];
+    return update(
+      session.p.id,
+      (p) => claimConversions(p, prefs.journey),
+      session.s,
+    );
   }
   if (action === "verify") {
     await limit("verify" + ip, 20);
@@ -130,39 +141,52 @@ async function handle(req: NextRequest, action: string) {
       await update(
         session.p.id,
         (p) => {
-          p.consent = b.yes === true;
-          if (!p.consent) p.campaign = "";
+          saveConsent(p, readConsent(req.headers, { ...b, consent: b.yes }));
         },
         session.s,
       );
     return {};
   }
   const sc = scope(b.scope);
-  const { s, p } = await auth(sc, action === "state");
-  if (action === "ticket") return ticket(s, Number(b.bytes), b.rights === true);
+  const { s, p } = await auth(
+    sc,
+    action === "state",
+    req.headers.get("x-reel-sample") || "",
+    async (draft) => {
+      await limit("new" + ip, local ? 1000 : 25, day);
+      saveConsent(draft, prefs);
+    },
+  );
+  if (sc !== "owner" && b.binding !== undefined)
+    ensure(
+      s.grant && b.binding === grantBinding(s.grant),
+      "Open your private link again.",
+      403,
+    );
+  if (action === "ticket")
+    return ticket(s, Number(b.bytes), b.rights === true, b.clip === true);
   if (action === "complete") return complete(p, s, id);
   if (sc !== "owner") return extra(action, b, p, s);
   const mutate = <R>(fn: (project: typeof p) => R) => update(p.id, fn, s);
   switch (action) {
     case "state": {
-      if (!p.revision && !p.assets.length) {
-        await limit("new" + ip, local ? 120 : 25, day);
-        p.consent = b.consent === true;
-        p.campaign = p.consent ? campaign : "";
-        p.demo = b.demo === true;
-        await mutate((v) => {
-          v.consent = p.consent;
-          v.campaign = p.campaign;
-          v.demo = p.demo;
-        });
-      }
-      return studio(p);
+      const current =
+        typeof b.consent === "boolean" && p.consent !== prefs.consent
+          ? await mutate((v) => {
+              saveConsent(v, prefs);
+              return v;
+            })
+          : p;
+      if (!current.revision) await event(current, "start", {}, current.id);
+      return studio(current);
     }
     case "demo":
       return mutate((p) => {
         p.demo = true;
         return {};
       });
+    case "restore":
+      return restoration(p, s, b);
     case "ai":
       return generate(p, s, b);
     case "save": {
@@ -174,7 +198,12 @@ async function handle(req: NextRequest, action: string) {
           409,
         );
         ensure(
-          validate(d, v.assets, v.draft, str(b.unlock)),
+          selectionAllowed(v, d, hasFunding(v)),
+          "Cancel pending checkout or settle group contributions before changing your package or billing region.",
+          409,
+        );
+        ensure(
+          validate(d, v.assets, v.draft, str(b.unlock), [d.tier]),
           "Check your photos, recording length and locked scenes.",
           422,
         );
@@ -185,13 +214,25 @@ async function handle(req: NextRequest, action: string) {
         return v;
       });
       if (d.scenes.some((a, i) => a.approved && !p.draft.scenes[i]?.approved))
-        await event(updated, "chapter_approved");
+        await event(
+          updated,
+          "chapter_approved",
+          {},
+          updated.id + "-" + updated.revision,
+        );
+      if (d.scenes.some((s) => s.line))
+        await event(updated, "memory_added", {}, updated.id);
       return studio(updated);
     }
     case "undo":
       return mutate((p) => {
         const last = p.history.pop();
         ensure(last, "Nothing to undo.", 409);
+        ensure(
+          selectionAllowed(p, last, hasFunding(p)),
+          "The previous draft has different purchase terms.",
+          409,
+        );
         p.draft = last;
         p.revision++;
         return studio(p);
@@ -205,8 +246,8 @@ async function handle(req: NextRequest, action: string) {
       const kind = b.full === true ? "proof" : "opening";
       if (kind === "proof")
         ensure(
-          p.kept && requirements(p.draft).length === 0,
-          requirements(p.draft)[0] || "Keep your opening first.",
+          p.kept && projectRequirements(p).length === 0,
+          projectRequirements(p)[0] || "Keep your opening first.",
           422,
         );
       const hash = version(p.draft, kind === "opening");
@@ -217,12 +258,20 @@ async function handle(req: NextRequest, action: string) {
         return { id: schedule(p, kind).id };
       });
     }
-    case "played":
-      return mutate((p) => {
-        ensure(p.draft.scenes.length);
-        p.previewed = Date.now();
-        return {};
+    case "played": {
+      const updated = await mutate((v) => {
+        ensure(v.draft.scenes.length);
+        v.previewed = Date.now();
+        return v;
       });
+      await event(
+        updated,
+        "preview_played",
+        { ms: typeof b.ms === "number" ? b.ms : undefined },
+        updated.id,
+      );
+      return {};
+    }
     case "keep":
       return mutate((p) => {
         ensure(
@@ -233,10 +282,17 @@ async function handle(req: NextRequest, action: string) {
         p.kept = true;
         return studio(p);
       });
-    case "mail":
-      return mail(p, str(b.email), b.recover === true);
-    case "reviewed":
-      return mutate((p) => {
+    case "mail": {
+      const locale = req.headers.get("x-reel-locale");
+      return mail(
+        p,
+        str(b.email),
+        b.recover === true,
+        isLocale(locale) ? locale : "en-US",
+      );
+    }
+    case "reviewed": {
+      const updated = await mutate((p) => {
         const j = p.jobs.find(
           (j) =>
             j.id === id &&
@@ -246,20 +302,23 @@ async function handle(req: NextRequest, action: string) {
         );
         ensure(j && p.email);
         j.reviewedAt = Date.now();
-        return {};
+        return p;
       });
+      await event(updated, "storyboard_completed", {}, id);
+      return {};
+    }
     case "checkout":
-      return checkout(s, str(b.hash));
+      return checkout(s, str(b.hash), str(b.locale), b.expected);
     case "pay": {
       ensure(local);
       const order = p.orders.find((o) => o.id === id);
-      ensure(order && order.status !== "expired");
+      ensure(order && ["pending", "paid"].includes(order.status));
       await transition(
         p.id,
         id,
         b.failed === true ? "failed" : "paid",
         order.amount,
-        "usd",
+        order.currency ?? "usd",
       );
       return {};
     }

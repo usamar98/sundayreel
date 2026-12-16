@@ -18,6 +18,7 @@ test("personal preview, review, checkout, watch and delete", async ({
   page,
   browser,
 }) => {
+  test.setTimeout(330000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("response", async (res) => {
@@ -50,9 +51,14 @@ test("personal preview, review, checkout, watch and delete", async ({
     .first()
     .setInputFiles("public/stills/0.webp");
   await expect(page.getByAltText("Your opening")).toBeVisible();
-  await page.locator("textarea").first().fill(lines[0]);
+  const memory = "We kept an orange ticket in the glovebox " + Date.now() + ".";
+  await page.locator("textarea").first().fill(memory);
   await btn("Preview my film free").click();
-  await expect(page.getByLabel("Opening line")).toBeVisible();
+  await expect(page.getByLabel("Opening line")).toHaveValue(memory);
+  await page.getByText("Crop & color").click();
+  await expect(page.getByLabel("Zoom")).toBeEnabled();
+  await page.getByLabel("Zoom").press("ArrowRight");
+  await expect(page.getByLabel("Zoom")).toHaveValue("1.05");
   await page
     .getByLabel("Opening line")
     .fill("The old wagon was our Saturday bus.");
@@ -61,6 +67,7 @@ test("personal preview, review, checkout, watch and delete", async ({
   await expect(page.getByLabel("Opening line")).toHaveValue(
     "The old wagon was our Saturday bus.",
   );
+  await expect(page.getByLabel("Zoom")).toHaveValue("1.05");
   await btn("Render these changes").click();
   await expect(page.locator("video")).toBeVisible({ timeout: 30000 });
   await page.locator("video").evaluate((v) => (v as HTMLVideoElement).play());
@@ -77,6 +84,28 @@ test("personal preview, review, checkout, watch and delete", async ({
       lines.slice(1).map((_, i) => "public/stills/" + (i + 1) + ".webp"),
     );
   await expect(page.locator(".thumb")).toHaveCount(8, { timeout: 50000 });
+  const coach = page.getByText("Guide me through my memories");
+  await coach.click();
+  await page.getByLabel("Interview tone").selectOption("Nostalgic");
+  await page.getByLabel("Photo for this answer").selectOption({ index: 1 });
+  const answer = "On Sundays Dad always said “you pick the road.”";
+  await page
+    .getByLabel("What happened immediately after this photograph?")
+    .fill(answer);
+  await btn("Use this answer").click();
+  await expect(page.locator(".thumb")).toHaveCount(8);
+  await expect(page.getByText("Saved privately")).toBeVisible();
+  await page.locator(".thumb").nth(1).click();
+  await expect(page.getByLabel("Scene words")).toHaveValue(answer);
+  await btn("Undo answer").click();
+  await expect(page.getByLabel("Scene words")).toHaveValue("");
+  await coach.click();
+  await page.getByText("Timing, date & comparison").click();
+  await page.getByLabel("Year or approximate date").fill("Around 1996");
+  await page.getByLabel("Milestone title").fill("Driving lesson");
+  await page.getByLabel("Location", { exact: true }).fill("Portland");
+  await expect(page.locator(".thumb").nth(1)).toContainText("Driving lesson");
+  await page.locator(".thumb").first().click();
   await expect(btn("Approve scene")).toBeEnabled();
   await btn("Approve scene").click();
   for (let i = 1; i < 8; i++) {
@@ -84,6 +113,22 @@ test("personal preview, review, checkout, watch and delete", async ({
     await btn("Approve scene").click();
   }
   await capture(page, "storyboard");
+  const book = page.locator(".bookEdit");
+  await book.locator("summary").first().click();
+  await expect(book.locator(".rb-reader .rb-spread")).toBeVisible();
+  await book.getByText(/Around 1996.*Driving lesson/).click();
+  await expect(book.locator(".rb-kicker")).toContainText("Portland");
+  await book.locator(".rb-nav>button").first().click();
+  await book.locator("details summary").first().click();
+  await book
+    .getByLabel("Personal note")
+    .first()
+    .fill("One ticket for the two of us. <script>neverRun()</script>");
+  await book.getByLabel("Handwritten caption").first().fill("That Saturday");
+  await book.getByText("Approve memory book").click();
+  await expect(page.getByText("Saved privately")).toBeVisible();
+  await expect(book.getByText("Book approved")).toBeVisible();
+  await book.locator("summary").first().click();
   await btn("Watch full storyboard").click();
   await page
     .getByLabel("Recovery email")
@@ -100,6 +145,7 @@ test("personal preview, review, checkout, watch and delete", async ({
   await btn("Pay $69 in test mode").click();
   const download = page.getByRole("link", { name: "Download MP4" });
   await expect(download).toBeVisible({ timeout: 100000 });
+  await page.getByText(/Allow film and offline book downloads/).click();
   await btn("Create private gift link").click();
   await expect(page.locator(".giftCard img")).toBeVisible();
   await capture(page, "delivery");
@@ -117,6 +163,42 @@ test("personal preview, review, checkout, watch and delete", async ({
   await expect(receiver.getByText(/Record a private thank-you/)).toBeVisible();
   await expect(receiver.getByText("$69")).toHaveCount(0);
   await capture(receiver, "gift");
+  await btnFor(receiver, "Read your memory book").click();
+  await expect(receiver.locator(".rb-copy")).toContainText(
+    "One ticket for the two of us.",
+  );
+  const exportWait = receiver.waitForEvent("download", { timeout: 60000 });
+  await btnFor(receiver, "Download offline book").click();
+  const file = path.resolve(".private/fixture-book.html");
+  await (await exportWait).saveAs(file);
+  const html = await readFile(file, "utf8");
+  expect(html.includes("/api/media")).toBe(false);
+  expect(html.includes(link)).toBe(false);
+  expect(html.includes("<script>neverRun()")).toBe(false);
+  const offline = await browser.newPage();
+  await offline.context().setOffline(true);
+  await offline.goto(pathToFileURL(file).href);
+  await expect(offline.locator(".rb-copy")).toContainText("One ticket");
+  await offline.getByText("View cover").click();
+  await expect(offline.locator(".rb-cover h2")).toContainText("Dad");
+  await expect
+    .poll(() =>
+      offline
+        .locator(".rb-cover img")
+        .evaluate((el: HTMLImageElement) => el.naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await offline.getByText("Open the book →").click();
+  await offline.getByText(/Play film/).click();
+  await expect
+    .poll(() =>
+      offline.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime),
+    )
+    .toBeGreaterThan(0.1);
+  await offline.keyboard.press("ArrowRight");
+  await expect(offline.locator(".rb-folio").first()).toHaveText("3");
+  await offline.close();
+  await btnFor(receiver, "Close memory book").click();
   const note = Buffer.alloc(48044);
   note.write("RIFF");
   note.writeUInt32LE(48036, 4);
@@ -132,7 +214,7 @@ test("personal preview, review, checkout, watch and delete", async ({
   note.writeUInt32LE(48000, 40);
   await receiver.getByText(/I’m 18/).click();
   await receiver
-    .locator("input[type=file]")
+    .locator("input[type=file][accept*=audio]")
     .setInputFiles({ name: "thanks.wav", mimeType: "audio/wav", buffer: note });
   await btnFor(receiver, "Send thank-you").click();
   await btnFor(receiver, "Delete my thank-you note").click();

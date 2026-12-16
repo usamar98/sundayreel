@@ -1,81 +1,98 @@
 import { list } from "../lib/db";
 import type { EventRow, Usage } from "../lib/model";
-import { campaigns, main, analyticsEvents } from "../lib/catalog";
-type Ledger = {
-  amount: number;
-  status: string;
-  delivered?: number;
-  scope: string;
-  campaign: string;
-  tier: string;
-  at: number;
-};
+import { campaigns } from "../lib/catalog";
+import { original } from "../lib/pricing";
+import { summarize, type Ledger } from "../lib/metrics";
+const arg = (name: string) =>
+  process.argv.find((a) => a.startsWith("--" + name + "="))?.split("=")[1];
 async function report() {
-  const arg = process.argv.find((a) => a.startsWith("--spend="))?.split("=")[1];
-  const spend = arg ? Number(arg) : null;
+  const billed: Record<string, number> = {};
+  for (const input of process.argv
+    .slice(2)
+    .filter((v) => v.startsWith("--usd-"))) {
+    const parts = /^--usd-([a-z_]+)=(\d+(?:\.\d+)?)$/.exec(input);
+    if (!parts || parts[1] in billed)
+      throw Error(
+        "Provide a single USD invoice amount for each unpriced operation.",
+      );
+    billed[parts[1]] = Number(parts[2]);
+  }
+  const familyTest = arg("experiment") === "family";
+  const scope = arg("scope") ?? "paid",
+    campaign = arg("campaign"),
+    spend = arg("spend") ? Number(arg("spend")) : null;
+  if (
+    !["paid", "test", "demo"].includes(scope) ||
+    (campaign && !campaigns.includes(campaign))
+  )
+    throw Error("Unknown report scope or campaign.");
   if (spend !== null && (!Number.isFinite(spend) || spend < 0))
-    throw Error("Supply a nonnegative ad spend in USD.");
-  const start = Date.parse(process.env.EXPERIMENT_START || "1970-01-01");
-  const match = <T extends { scope: string; campaign: string; at: number }>({
-    data,
-  }: {
-    data: T;
-  }) =>
-    data.scope === "paid" &&
-    campaigns.includes(data.campaign) &&
-    data.at >= start;
-  const ledger = (await list<Ledger>("ledger"))
-    .filter(match)
-    .map((r) => r.data)
-    .filter((v) => v.tier === "family" && v.amount === main.dollars * 100);
-  const usage = (await list<Usage>("usage")).filter(match).map((r) => r.data);
-  const events = (await list<EventRow>("event"))
-    .filter(match)
-    .map((r) => r.data);
-  const receipts = ledger.reduce((a, b) => a + b.amount / 100, 0),
-    refunds = ledger.filter((v) => v.status === "refunded"),
-    delivered = ledger.filter((v) => v.status === "paid" && v.delivered);
-  const unknown = Array.from(
-    new Set(usage.filter((u) => u.cost === null).map((u) => u.kind)),
+    throw Error("Supply nonnegative ad spend in USD.");
+  // Event and usage rows expire after 90 days. Never compare them with a longer order history.
+  const retention = Date.now() - 90 * 86400000;
+  const start = Math.max(
+    retention,
+    Date.parse(process.env.EXPERIMENT_START || "1970-01-01"),
   );
-  const known = usage.reduce((sum, u) => sum + (u.cost || 0), 0);
-  const preview = usage.filter((u) => u.kind === "opening");
-  const total =
-    spend !== null && !unknown.length && (!ledger.length || usage.length)
-      ? receipts - refunds.length * main.dollars - spend - known
-      : null;
-  const divide = (amount: number | null) =>
-    amount === null || !ledger.length ? null : amount / ledger.length;
+  if (!Number.isFinite(start)) throw Error("Check EXPERIMENT_START.");
+  const rows = async <
+    T extends { scope: string; campaign: string; at: number },
+  >(
+    kind: string,
+  ) =>
+    (await list<T>(kind))
+      .map((r) => r.data)
+      .filter(
+        (r) =>
+          r.scope === scope &&
+          (!familyTest || campaigns.includes(r.campaign)) &&
+          (!campaign || r.campaign === campaign) &&
+          r.at >= start,
+      );
+  const [orders, usage, events] = await Promise.all([
+    rows<Ledger>("ledger"),
+    rows<Usage>("usage"),
+    rows<EventRow>("event"),
+  ]);
+  const ledger = familyTest
+    ? orders.filter(
+        (o) =>
+          o.tier === "family" &&
+          o.amount === original.family.dollars * 100 &&
+          (o.currency ?? "usd") === "usd" &&
+          (o.catalog ?? "original") === "original",
+      )
+    : orders;
+  const summary = summarize(ledger, usage, events, spend, billed);
+  const compatibility = familyTest
+    ? {
+        experiment: "US Family",
+        spend,
+        grossReceipts: summary.revenueByCurrency.USD?.gross ?? 0,
+        knownCosts: summary.knownCostsUSD,
+        actualCosts: summary.actualCostsUSD,
+        previewCostPerPaidBuyer: summary.previewCostPerPaidBuyerUSD,
+        costPerPurchase: summary.costPerPurchaseUSD,
+        afterAdvertising: summary.afterAdvertisingUSD,
+        decision:
+          scope === "paid" &&
+          summary.deliveredOrders >= 2 &&
+          summary.afterAdvertisingUSD !== null &&
+          summary.afterAdvertisingUSD > 0
+            ? "Review seven-day results before releasing funds"
+            : "Hold remaining budget",
+      }
+    : {};
   console.log(
     JSON.stringify(
       {
-        scope:
-          "Consented US experiment, live Family sales only. Null means unknown.",
-        spend,
-        grossReceipts: receipts,
-        paidOrders: ledger.length,
-        deliveredOrders: delivered.length,
-        refunds: refunds.length,
-        knownCosts: known,
-        unknownCosts: unknown,
-        actualCosts: unknown.length ? null : known,
-        previewCostPerPaidBuyer: divide(
-          preview.some((u) => u.cost === null) || !preview.length
-            ? null
-            : preview.reduce((n, u) => n + u.cost!, 0),
-        ),
-        costPerPurchase: divide(spend),
-        afterAdvertising: total,
-        decision:
-          delivered.length >= 2 && total !== null && total > 0
-            ? "Review seven-day results before releasing funds"
-            : "Hold remaining budget",
-        events: Object.fromEntries(
-          analyticsEvents.map((name) => [
-            name,
-            events.filter((v) => v.event === name).length,
-          ]),
-        ),
+        scope,
+        campaign: campaign ?? "all",
+        from: new Date(start).toISOString(),
+        coverage:
+          "Consenting browser journeys only. Operations and receipts are separate. Null means unknown. No FX rates or tax assumptions applied.",
+        ...summary,
+        ...compatibility,
       },
       null,
       2,

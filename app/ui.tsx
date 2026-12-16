@@ -1,3 +1,5 @@
+"use client";
+import { useLocale } from "./locale";
 import { ArrowRight } from "lucide-react";
 import { brand } from "@/lib/catalog";
 export function Sun() {
@@ -23,8 +25,9 @@ export function Sun() {
   );
 }
 export function Logo() {
+  const { href } = useLocale();
   return (
-    <a className="brand" href="/">
+    <a className="brand" href={href("/")}>
       <Sun />
       {brand}
     </a>
@@ -37,9 +40,10 @@ export function Start({
   path?: string;
   label?: string;
 }) {
+  const { t, href } = useLocale();
   return (
-    <a className="btn" href={path}>
-      {label}
+    <a className="btn" href={href(path)}>
+      {t(label)}
       <ArrowRight size={19} />
     </a>
   );

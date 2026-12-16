@@ -1,0 +1,133 @@
+.filmPicker {
+  position: absolute;
+  right: 4%;
+  top: 5%;
+  z-index: 3;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 650;
+  padding: 9px 14px;
+  border-radius: 32px;
+  background: #211e19b8;
+  color: white;
+  cursor: pointer;
+}
+.filmPicker select {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  cursor: pointer;
+}
+.filmPicker:focus-within {
+  outline: 3px solid white;
+  outline-offset: 2px;
+}
+.bookLinks,
+.filmChapters {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--copper);
+  margin-top: 22px;
+}
+.filmChapters {
+  justify-content: flex-start;
+  margin: 20px 0 32px;
+  color: var(--ink);
+}
+.filmChapters button {
+  min-height: 40px;
+}
+.filmChapters button[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 7px;
+  color: var(--copper);
+}
+.featureFilm {
+  align-items: center;
+  gap: 5%;
+  margin-top: 35px;
+}
+.featureFilm .cinema {
+  aspect-ratio: 1;
+  width: 100%;
+}
+.featureFilm article h2 {
+  margin: 0 0 16px;
+}
+.reelIndex {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px 24px;
+  margin: 58px 0;
+}
+.reelIndex img {
+  width: 100%;
+  aspect-ratio: 1.55;
+  object-fit: cover;
+  border-radius: 14px;
+  margin-bottom: 13px;
+}
+.reelIndex small {
+  color: var(--muted);
+}
+.reelIndex h3 {
+  margin-top: 9px;
+}
+.featureFilm > * {
+  min-width: 0;
+}
+.featureFilm .filmName h2 {
+  font-size: clamp(23px, 3vw, 39px);
+}
+.featureFilm .transport {
+  display: none;
+}
+@media (max-width: 799px) {
+  .filmPicker {
+    font-size: 11px;
+    top: 10px;
+    right: 11px;
+    padding: 6px 11px;
+  }
+  .bookLinks {
+    font-size: 12px;
+    gap: 8px 14px;
+  }
+  .reelIndex {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px 14px;
+  }
+  .reelIndex h3 {
+    font-size: 25px;
+  }
+  .featureFilm {
+    gap: 24px;
+  }
+  .filmChapters {
+    gap: 0 16px;
+  }
+  .filmChapters button {
+    font-size: 13px;
+  }
+  .featureFilm .filmName h2 {
+    font-size: 30px;
+  }
+}
+@media (max-width: 370px) {
+  .filmPicker {
+    font-size: 10px;
+  }
+  .hero .cinema:has(.filmPicker) .tag {
+    font-size: 7px;
+    max-width: 50%;
+  }
+  .reelIndex {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,12 +1,12 @@
+import { serverLocale } from "@/lib/server-locale";
 import { Start } from "../ui";
+import { Plans } from "./plans";
 import { Planner, Practice } from "./planner";
 import { Player } from "./interactive";
 import {
   claims,
-  enabled,
   limits,
   main,
-  offers,
   price,
   sampleLines,
   samplePath,
@@ -43,7 +43,7 @@ const scripts = [
     "Grandpa, you gave me the first pancake even when it looked like a shoe. I’m making breakfast this time. Happy birthday.",
   ],
 ];
-function Q({
+async function Q({
   id,
   title,
   children,
@@ -52,367 +52,382 @@ function Q({
   title: string;
   children: React.ReactNode;
 }) {
+  const { t } = await serverLocale();
   return (
     <details id={id} open>
       <summary>{title}</summary>
       <p>
         {children}{" "}
-        <a aria-label={"Link to " + title} href={"#" + id}>
+        <a aria-label={t("Link to ") + title} href={"#" + id}>
           #
         </a>
       </p>
     </details>
   );
 }
-function PlannerPage() {
+async function PlannerPage() {
+  const { t, href } = await serverLocale();
   return (
     <>
-      <div className="eyebrow">Free tool · No signup</div>
+      <div className="eyebrow">{t("Free tool · No signup")}</div>
       <h1>
-        How long will your <em>birthday film</em> be?
+        {t("How long will your")} <em>{t("birthday film")}</em> {t("be?")}
       </h1>
       <p className="intro">
-        Count each photo once. A voice playing over a picture takes whichever is
-        longer, the picture hold or the recording. A separate message adds its
-        full duration.
+        {t(
+          "Count each photo once. A voice playing over a picture takes whichever is longer, the picture hold or the recording. A separate message adds its full duration.",
+        )}
       </p>
       <Planner />
       <div className="copy">
-        <h2 id="two-minutes">How many photos for two minutes?</h2>
+        <h2 id="two-minutes">{t("How many photos for two minutes?")}</h2>
         <p>
-          Try 12 photos. Give the first and last 15 seconds each. Hold ten
-          middle pictures for six seconds each. That’s 90 seconds. Extend two
-          middle pictures to 12 seconds for voices and add one separate
-          18-second message. You now have 120 seconds.
+          {t(
+            "Try 12 photos. Give the first and last 15 seconds each. Hold ten middle pictures for six seconds each. That’s 90 seconds. Extend two middle pictures to 12 seconds for voices and add one separate 18-second message. You now have 120 seconds.",
+          )}
         </p>
         <p>
-          The calculator starts with six seconds per middle photo and rounds
-          each recording up to a full second, just like the export timeline. The
-          first and last holds replace the ordinary six seconds. A zero hold
-          returns that picture to the middle. Separate messages can reuse a
-          photo. Only a summary moves to the studio. Set your actual scene times
-          there.
+          {t(
+            "The calculator starts with six seconds per middle photo and rounds each recording up to a full second, just like the export timeline. The first and last holds replace the ordinary six seconds. A zero hold returns that picture to the middle. Separate messages can reuse a photo. Only a summary moves to the studio. Set your actual scene times there.",
+          )}
         </p>
-        <a href={guide} className="inlineLink">
-          Get ideas for the recordings →
+        <a href={href(guide)} className="inlineLink">
+          {t("Get ideas for the recordings →")}
         </a>
       </div>
     </>
   );
 }
-function Example() {
+async function Example() {
+  const { t, de, href, locale } = await serverLocale();
   return (
     <>
-      <div className="eyebrow">Fictional example · 15 seconds</div>
-      <h1>{sampleTitle}</h1>
+      <div className="eyebrow">{t("Fictional example · 15 seconds")}</div>
+      <h1>{t(sampleTitle)}</h1>
       <Player full />
       <p className="mt-4">
-        An opening from a daughter to her dad for his 60th. A synthetic narrator
-        reads her words over an original piano and cello score. The photographs
-        and animated drive are fictional.{" "}
-        <a href="/long-way.vtt">Download English captions</a>
+        {t(
+          "An opening from a daughter to her dad for his 60th. A synthetic narrator reads her words over an original piano and cello score. The photographs and animated drive are fictional.",
+        )}{" "}
+        <a href={de ? "/films/the-long-way-home.de.vtt" : "/long-way.vtt"}>
+          {t("Download English captions")}
+        </a>
       </p>
       <div className="row">
-        <Start label="Use this story structure" path="/studio?occasion=sixty" />
-        <a href="/studio?sample=1">Try editing a copy</a>
+        <Start
+          label={t("Use this story structure")}
+          path="/studio?occasion=sixty&template=the-long-way-home"
+        />
+        <a href={href("/studio?sample=1")}>{t("Try editing a copy")}</a>
+      </div>
+      <div className="row mt-4">
+        <a className="inlineLink" href={href("/examples")}>
+          {de ? "Alle Beispiele" : "All examples"}
+        </a>
+        <a className="inlineLink" href={href("/examples/the-saturday-bus")}>
+          {de ? "Den ganzen Film ansehen · 1:32" : "Watch a full film · 1:32"}
+        </a>
       </div>
       <div className="two mt-14">
         <article>
           <img
             className="feature"
             src="/stills/duffel.webp"
-            alt="A worn canvas sports bag on a car seat"
+            alt={t("A worn canvas sports bag on a car seat")}
           />
-          <h3>The original memory</h3>
+          <h3>{t("The original memory")}</h3>
           <p>
-            Dad took the long way home after practice. Years later his daughter
-            asked why. His exact answer was {sampleLines[2]}
+            {t(
+              "Dad took the long way home after practice. Years later his daughter asked why. His exact answer was",
+            )}{" "}
+            {t(sampleLines[2])}
           </p>
         </article>
         <article>
-          <h2>Timed transcript</h2>
+          <h2>{t("Timed transcript")}</h2>
           {sampleLines.map((l, i) => (
             <div className="listRow" key={l}>
               <a href={"#t" + [0, 5, 9][i]}>{clock([0, 5, 9][i])}</a>
-              <p>{l}</p>
+              <p>{t(l)}</p>
             </div>
           ))}
           <p className="mt-4">
-            The daughter pauses after the question. Her dad’s answer stays on
-            screen for six seconds, long enough for the last piano notes to
-            fade.
+            {t(
+              "The daughter pauses after the question. Her dad’s answer stays on screen for six seconds, long enough for the last piano notes to fade.",
+            )}
           </p>
         </article>
       </div>
-      <h2>How the film continues</h2>
+      <h2>{t("How the film continues")}</h2>
       <p>
-        Begin with one detail, bring in photographs and voices that explain it,
-        and end with a message for the person watching. The full{" "}
-        {main.name.toLowerCase()} runs {main.from}–{main.to} seconds for{" "}
-        {price()}.
+        {t(
+          "Begin with one detail, bring in photographs and voices that explain it, and end with a message for the person watching. The full",
+        )}{" "}
+        {de ? t(main.name) : main.name.toLowerCase()} {t("runs")} {main.from}–
+        {main.to} {t("seconds for")} {price("family", "US", locale)}.
       </p>
-      <a className="inlineLink" href={planner}>
-        Plan the three chapters →
+      <a className="inlineLink" href={href(planner)}>
+        {t("Plan the three chapters →")}
       </a>
     </>
   );
 }
-function Maker() {
+async function Maker() {
+  const { t, de, href, locale } = await serverLocale();
   return (
     <>
       <h1>
-        Make a birthday video <em>from pictures.</em>
+        {t("Make a birthday video")} <em>{t("from pictures.")}</em>
       </h1>
       <p className="intro">
-        Start alone with a photograph and one memory. Record a voice note, type
-        a caption or invite family after your free 15-second preview. The{" "}
-        {main.name.toLowerCase()} costs {price()} once.
+        {t(
+          "Start alone with a photograph and one memory. Record a voice note, type a caption or invite family after your free 15-second preview. The",
+        )}{" "}
+        {de ? t(main.name) : main.name.toLowerCase()} {t("costs")}{" "}
+        {price("family", "US", locale)} {t("once.")}
       </p>
       <div className="two">
         <article>
           <img
             className="feature"
             src="/stills/1.webp"
-            alt="Illustration of a father teaching his daughter to cycle"
+            alt={t("Illustration of a father teaching his daughter to cycle")}
           />
-          <h3>Just you</h3>
+          <h3>{t("Just you")}</h3>
           <p>
-            Choose the moments you remember firsthand. Hold a first bike ride on
-            screen while you tell them what it felt like when they let go.
+            {t(
+              "Choose the moments you remember firsthand. Hold a first bike ride on screen while you tell them what it felt like when they let go.",
+            )}
           </p>
-          <Start label="Start a solo film" path="/studio?occasion=birthday" />
+          <Start
+            label={t("Start a solo film")}
+            path="/studio?occasion=birthday"
+          />
         </article>
         <article>
           <img
             className="feature"
             src="/stills/6.webp"
-            alt="Two siblings sitting side by side"
+            alt={t("Two siblings sitting side by side")}
           />
-          <h3>With the family</h3>
+          <h3>{t("With the family")}</h3>
           <p>
-            Ask everyone the same small question by private link. Review each
-            reply yourself. If a sibling forgets, finish without them.
+            {t(
+              "Ask everyone the same small question by private link. Review each reply yourself. If a sibling forgets, finish without them.",
+            )}
           </p>
           <Start
-            label="Plan a group film"
+            label={t("Plan a group film")}
             path="/studio?occasion=birthday&group=1"
           />
         </article>
       </div>
-      <h2>Start with an occasion</h2>
+      <h2>{t("Start with an occasion")}</h2>
       <div className="row">
-        <a href="/60th-birthday-video">A parent’s 60th</a>
-        <a href="/studio?occasion=anniversary">Anniversary</a>
-        <a href="/studio?occasion=retirement">Retirement</a>
-        <a href="/studio?occasion=family">Family story</a>
+        <a href={href("/60th-birthday-video")}>{t("A parent’s 60th")}</a>
+        <a href={href("/studio?occasion=anniversary")}>{t("Anniversary")}</a>
+        <a href={href("/studio?occasion=retirement")}>{t("Retirement")}</a>
+        <a href={href("/studio?occasion=family")}>{t("Family story")}</a>
       </div>
-      <a className="inlineLink" href={samplePath}>
-        Watch the fictional birthday example →
+      <a className="inlineLink" href={href(samplePath)}>
+        {t("Watch the fictional birthday example →")}
       </a>
     </>
   );
 }
-function Pricing() {
+async function Pricing() {
+  const { t, href } = await serverLocale();
   return (
     <>
       <h1>
-        One film. <em>One payment.</em>
+        {t("One film.")} <em>{t("One payment.")}</em>
       </h1>
-      <p className="intro">
-        The {main.name.toLowerCase()} is {price()} USD, paid once. There’s no
-        subscription. Your first {claims.opening} seconds with one photo and one
-        memory are free. No card or signup required.
-      </p>
-      <div className="offerList">
-        {enabled.map((k) => {
-          const o = offers[k];
-          return (
-            <article className="sheet stack" key={k}>
-              <h3>{o.name}</h3>
-              <strong className="price">{price(k)}</strong>
-              <p>
-                {o.min}–{o.max} photos · {o.from}–{o.to} seconds · Up to{" "}
-                {o.notes} voice {o.notes === 1 ? "note" : "notes"}
-              </p>
-              <p>
-                {o.height}p {claims.format} download with captions.{" "}
-                {o.gift && "Private reveal and printable QR gift card. "}
-                {o.vertical && "A vertical 30-second cut. "}
-                {o.revisions} revised export{o.revisions === 1 ? "" : "s"}.
-              </p>
-              <Start path={"/studio?edition=" + k} />
-            </article>
-          );
-        })}
-      </div>
-      <Q id="revisions" title="When does an edit count as a revision?">
-        Before paying, fix as many lines as you need. After delivery, exporting
-        a changed cut uses a revision. A technical retry uses none. Keep the
-        original download.
+      <Plans />
+      <Q id="revisions" title={t("When does an edit count as a revision?")}>
+        {t(
+          "Before paying, fix as many lines as you need. After delivery, exporting a changed cut uses a revision. A technical retry uses none. Keep the original download.",
+        )}
       </Q>
-      <Q id="before" title="What do I review before checkout?">
-        Review a low-resolution version of the entire storyboard. Add enough
-        photos for your edition, a middle memory and a personal closing line.
-        Verify your email to recover the film later.
+      <Q id="before" title={t("What do I review before checkout?")}>
+        {t(
+          "Review a low-resolution version of the entire storyboard. Add enough photos for your edition, a middle memory and a personal closing line. Verify your email to recover the film later.",
+        )}
       </Q>
-      <h2>See a free opening</h2>
+      <h2>{t("See a free opening")}</h2>
       <Player full />
-      <a href={samplePath} className="inlineLink">
-        Read the transcript →
+      <a href={href(samplePath)} className="inlineLink">
+        {t("Read the transcript →")}
       </a>
     </>
   );
 }
-function Help() {
+async function Help() {
+  const { t } = await serverLocale();
   return (
     <>
-      <h1>Film help</h1>
+      <h1>{t("Film help")}</h1>
       <p className="intro">
-        Return to your film on the original browser, or request a link using the
-        email you verified. An unverified draft stays on its original browser
-        for {limits.guestDays} days.
+        {t(
+          "Return to your film on the original browser, or request a link using the email you verified. An unverified draft stays on its original browser for",
+        )}{" "}
+        {limits.guestDays} {t("days.")}
       </p>
-      <Start label="Find my film" path="/studio#resume" />
-      <h2>Before the party</h2>
-      <Q id="offline" title="Can I play it without Wi-Fi?">
-        Yes. Download the finished MP4 before the party and test it on the
-        screen you’ll use. Opening the private streaming link requires internet
-        access.
+      <Start label={t("Find my film")} path="/studio#resume" />
+      <h2>{t("Before the party")}</h2>
+      <Q id="offline" title={t("Can I play it without Wi-Fi?")}>
+        {t(
+          "Yes. Download the finished MP4 before the party and test it on the screen you’ll use. Opening the private streaming link requires internet access.",
+        )}
       </Q>
-      <Q id="audio" title="Can I use my own voice or go without narration?">
-        {claims.voice}. Choose Record or upload an audio file. If a browser
-        denies microphone access, type the memory instead. Mute recordings and
-        switch off music for a silent film. The interface and captions are
-        designed for {claims.language}.
+      <Q
+        id="audio"
+        title={t("Can I use my own voice or go without narration?")}
+      >
+        {t(claims.voice)}
+        {t(
+          ". Choose Record or upload an audio file. If a browser denies microphone access, type the memory instead. Mute recordings and switch off music for a silent film. The interface and captions are designed for",
+        )}{" "}
+        {t("English and German")}.
       </Q>
-      <Q id="photos" title="Why won’t a photo upload?">
-        Try one file at a time, under 20 MB. If a phone’s HEIC file fails,
-        export a JPEG. Use JPG, WebP or PNG for a handwritten note.
+      <Q id="photos" title={t("Why won’t a photo upload?")}>
+        {t(
+          "Try one file at a time, under 20 MB. If a phone’s HEIC file fails, export a JPEG. Use JPG, WebP or PNG for a handwritten note.",
+        )}
       </Q>
-      <Q id="late" title="What if a message comes in late?">
-        Review it in the storyboard. Add the words as a private bonus or use an
-        included revision to make another cut. An invitation never holds up the
-        first export.
+      <Q id="late" title={t("What if a message comes in late?")}>
+        {t(
+          "Review it in the storyboard. Add the words as a private bonus or use an included revision to make another cut. An invitation never holds up the first export.",
+        )}
       </Q>
-      <Q id="stalled" title="The player stopped. What can I do?">
-        Reload the private link for a fresh connection. Open it directly in
-        Safari or Chrome if you came from an in-app browser. Ask the organizer
-        for the latest link and PIN. Check the scheduled reveal time.
+      <Q id="stalled" title={t("The player stopped. What can I do?")}>
+        {t(
+          "Reload the private link for a fresh connection. Open it directly in Safari or Chrome if you came from an in-app browser. Ask the organizer for the latest link and PIN. Check the scheduled reveal time.",
+        )}
       </Q>
-      <Q id="retry" title="My export failed. Do I pay again?">
-        No. Use Retry in My films. The worker uses the same paid order. If a
-        payment is pending, wait for confirmation before retrying.
+      <Q id="retry" title={t("My export failed. Do I pay again?")}>
+        {t(
+          "No. Use Retry in My films. The worker uses the same paid order. If a payment is pending, wait for confirmation before retrying.",
+        )}
       </Q>
       <Contact />
     </>
   );
 }
-function Contact() {
+async function Contact() {
+  const { t, href } = await serverLocale();
   return (
     <>
-      <h3>Need more help?</h3>
+      <h3>{t("Need more help?")}</h3>
       <p>
         {support ? (
           <a href={"mailto:" + support}>{support}</a>
         ) : (
-          "This local edition has no monitored support inbox. Contact the person running this installation."
+          t(
+            "This local edition has no monitored support inbox. Contact the person running this installation.",
+          )
         )}{" "}
-        Keep private photos and gift links out of support messages.{" "}
-        <a href="/privacy">Storage and access</a>
+        {t("Keep private photos and gift links out of support messages.")}{" "}
+        <a href={href("/privacy")}>{t("Storage and access")}</a>
       </p>
     </>
   );
 }
-function Privacy() {
+async function Privacy() {
+  const { t } = await serverLocale();
   return (
     <>
       <h1>
-        Who can see <em>your film?</em>
+        {t("Who can see")} <em>{t("your film?")}</em>
       </h1>
       <p className="intro">
-        Your draft is private to your browser session and verified organizer. A
-        contributor can answer a question but can’t browse the film. Anyone with
-        the current gift link and any required PIN can watch after release.
+        {t(
+          "Your draft is private to your browser session and verified organizer. A contributor can answer a question but can’t browse the film. Anyone with the current gift link and any required PIN can watch after release.",
+        )}
       </p>
-      <Q id="delete" title="How do I permanently remove a film?">
-        Open My films, select Delete project (or Start over) and confirm. This
-        removes active storage, transcripts, revisions and links, and cancels
-        queued work. If storage is offline, deletion retries in the worker. We
-        keep transaction amounts, dates, payment references and refund status
-        for accounting. Provider backups may remain until their own rotation
-        completes.
+      <Q id="delete" title={t("How do I permanently remove a film?")}>
+        {t(
+          "Open My films, select Delete project (or Start over) and confirm. This removes active storage, transcripts, revisions and links, and cancels queued work. If storage is offline, deletion retries in the worker. We keep transaction amounts, dates, payment references and refund status for accounting. Provider backups may remain until their own rotation completes.",
+        )}
       </Q>
-      <Q id="retention" title="How long are files kept?">
-        Unverified drafts expire {limits.guestDays} days after creation.
-        Verifying your email gives you {limits.savedDays} days from
-        verification. Choose 30 or {limits.paidDays} days from payment at
-        checkout. Access ends at expiry. The worker cleans up expired media on
-        its next maintenance pass. Download what you want to keep before then.
+      <Q id="retention" title={t("How long are files kept?")}>
+        {t("Unverified drafts expire")} {limits.guestDays}{" "}
+        {t("days after creation. Verifying your email gives you")}{" "}
+        {limits.savedDays} {t("days from verification. Choose 30 or")}{" "}
+        {limits.paidDays}{" "}
+        {t(
+          "days from payment at checkout. Access ends at expiry. The worker cleans up expired media on its next maintenance pass. Download what you want to keep before then.",
+        )}
       </Q>
-      <Q id="revoke" title="What happens when I replace or revoke a link?">
-        New requests using that grant stop. Previously signed cloud media
-        requests can remain valid for {limits.linkSeconds} seconds. Buffered
-        video may continue. A downloaded or recorded copy cannot be recalled.
-        Send the PIN separately.
+      <Q id="revoke" title={t("What happens when I replace or revoke a link?")}>
+        {t(
+          "New requests using that grant stop. Previously signed cloud media requests can remain valid for",
+        )}{" "}
+        {limits.linkSeconds}{" "}
+        {t(
+          "seconds. Buffered video may continue. A downloaded or recorded copy cannot be recalled. Send the PIN separately.",
+        )}
       </Q>
-      <h3>Consent and processing</h3>
+      <h3>{t("Consent and processing")}</h3>
       <p>
-        Only adults should organize films. Get permission for every photo, voice
-        and guest contribution, including a guardian’s permission for children.
-        Keep originals private. Public examples are fictional. We don’t train on
-        or advertise with your media.
+        {t(
+          "Only adults should organize films. Get permission for every photo, voice and guest contribution, including a guardian’s permission for children. Keep originals private. Public examples are fictional. We don’t train on or advertise with your media.",
+        )}
       </p>
       <p>
-        When enabled, optional suggestions send only the selected text, page or
-        recording to OpenAI. Licensed AI speech sends the selected line to
-        ElevenLabs. Check the result before approval. You can type every line
-        yourself.
+        {t(
+          "When enabled, optional suggestions send only the selected text, page or recording to OpenAI. Licensed AI speech sends the selected line to ElevenLabs. Check the result before approval. You can type every line yourself.",
+        )}
       </p>
-      <h3>Measurement choices</h3>
+      <h3>{t("Measurement choices")}</h3>
       <p>
-        Essential cookies keep private sessions working. The optional control in
-        the footer allows campaign and conversion measurement. When advertising
-        measurement is configured, this includes a hashed organizer email and
-        purchase value sent to Meta for eligible sales. No family content or
-        recipient identifier is included. Turn it off here to stop future
-        measurement. Operational usage and payment records are separate.
+        {t(
+          "Essential cookies keep private sessions working. If you opt in below, we measure visits and purchases with a random browser identifier. When configured, Meta, Google, Snapchat and TikTok may receive public interactions, purchase values and currency. We keep your photos, words, recordings, email and private links out of ad measurement. Turn it off below to stop future measurement. Payment and operating records are separate.",
+          "Notwendige Cookies sichern deine private Sitzung. Wenn du unten zustimmst, messen wir Besuche und Käufe mit einer zufälligen Browserkennung. Je nach Einrichtung können Meta, Google, Snapchat und TikTok öffentliche Interaktionen, Kaufbeträge und Währungen erhalten. Fotos, Texte, Aufnahmen, E-Mail-Adressen und private Links bleiben von der Werbemessung ausgeschlossen. Du kannst sie unten jederzeit ausschalten. Zahlungs- und Betriebsdaten werden getrennt geführt.",
+        )}
       </p>
-      <Start label="Open my film" path="/studio#resume" />
+      <Start label={t("Open my film")} path="/studio#resume" />
       <Contact />
     </>
   );
 }
-function Guide() {
+async function Guide() {
+  const { t, de } = await serverLocale();
   return (
     <>
       <h1>
-        What to say in a <em>birthday video.</em>
+        {t("What to say in a")} <em>{t("birthday video.")}</em>
       </h1>
       <p className="intro">
-        Describe a small thing they did, say what it meant and wish them a happy
-        birthday. Read the words once, put the phone at eye level and tell it
-        again without reading.
+        {t(
+          "Describe a small thing they did, say what it meant and wish them a happy birthday. Read the words once, put the phone at eye level and tell it again without reading.",
+        )}
       </p>
       <div className="copy">
-        <h2>Six short example scripts</h2>
+        <h2>{t("Six short example scripts")}</h2>
         <p>
-          These examples are fictional. Swap the objects, places and actions for
-          things you actually remember.
+          {t(
+            "These examples are fictional. Swap the objects, places and actions for things you actually remember.",
+          )}
         </p>
         {scripts.map(([title, text]) => (
           <article key={title}>
-            <h3>{title}</h3>
-            <p>“{text}”</p>
+            <h3>{t(title)}</h3>
+            <p>
+              {de ? "„" : "“"}
+              {t(text)}
+              {de ? "“" : "”"}
+            </p>
           </article>
         ))}
-        <h2>Trade praise for a picture</h2>
+        <h2>{t("Trade praise for a picture")}</h2>
         <p>
-          “You’re always there for me” could come from anyone. “You sat in the
-          rain until the last inning” gives them a particular afternoon back.
+          {t(
+            "“You’re always there for me” could come from anyone. “You sat in the rain until the last inning” gives them a particular afternoon back.",
+          )}
         </p>
         <Practice />
         <Start
-          label="Make your own birthday film"
+          label={t("Make your own birthday film")}
           path="/studio?occasion=birthday"
         />
       </div>

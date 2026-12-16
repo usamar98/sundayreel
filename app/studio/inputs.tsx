@@ -1,29 +1,87 @@
 "use client";
+import { uiLanguage } from "@/lib/locales";
+import { translator } from "@/lib/translations";
+import { useLocale } from "@/app/locale";
 import { useEffect, useState, useRef } from "react";
 import { Mic, Square, Upload, ImagePlus, Play, Pause } from "lucide-react";
-import { api, media } from "@/lib/client";
+import { api, media, sampleKey } from "@/lib/client";
 import { limits, clock } from "@/lib/catalog";
 import { timeline, type Asset, type Draft } from "@/lib/timeline";
 export const rightsCopy =
   "I’m 18 or older and have permission to use these images and voices, including guardian permission for children.";
 export type Who = "owner" | "gift" | "invite";
-export async function sendFile(file: File, scope: Who = "owner") {
+// Keep progress local to this browser tab and never expose filenames or private URLs.
+const progress = new EventTarget();
+function announce(value: number | null) {
+  progress.dispatchEvent(new CustomEvent("transfer", { detail: value }));
+}
+export function UploadMeter() {
+  const { t } = useLocale();
+  const [value, set] = useState<number | null>(null);
+  useEffect(() => {
+    const change = (event: Event) =>
+      set((event as CustomEvent<number | null>).detail);
+    progress.addEventListener("transfer", change);
+    return () => progress.removeEventListener("transfer", change);
+  }, []);
+  if (value === null) return null;
+  return (
+    <div className="transferProgress" role="status">
+      {value === 100
+        ? t("Checking your file…", "Datei wird geprüft …")
+        : t("Uploading", "Hochladen") + " · " + value + "%"}
+      <progress
+        max={100}
+        value={value === 100 ? undefined : value}
+        aria-label={t("Upload progress", "Fortschritt beim Hochladen")}
+      />
+    </div>
+  );
+}
+export async function sendFile(file: File, scope: Who = "owner", clip = false) {
+  const { t } = translator(uiLanguage());
   if (file.size > limits.maxBytes)
-    throw Error("Please choose a file under 20 MB.");
+    throw Error(t("Please choose a file under 20 MB."));
   const { id, url } = await api<{ id: string; url?: string }>("ticket", {
     bytes: file.size,
+    clip,
     scope,
     rights: true,
   });
-  const r = await fetch(url || "/api/upload", {
-    method: "PUT",
-    headers: url
-      ? { "Content-Type": file.type || "application/octet-stream" }
-      : { "X-Upload": id, "X-Scope": scope },
-    body: file,
-  });
-  if (!r.ok) throw Error("Upload interrupted. Retry this file.");
-  return api<Asset>("complete", { id, scope });
+  announce(0);
+  try {
+    const sent = await new Promise<boolean>((finish) => {
+      const request = new XMLHttpRequest();
+      request.open("PUT", url || "/api/upload");
+      request.timeout = 180000;
+      if (url)
+        request.setRequestHeader(
+          "Content-Type",
+          file.type || "application/octet-stream",
+        );
+      else {
+        request.setRequestHeader("X-Upload", id);
+        request.setRequestHeader("X-Scope", scope);
+        request.setRequestHeader("X-Reel-Sample", sampleKey());
+      }
+      request.upload.onprogress = (e) => {
+        if (e.lengthComputable && e.total > 0)
+          announce(Math.min(99, Math.floor((e.loaded / e.total) * 100)));
+      };
+      request.onload = () =>
+        finish(request.status >= 200 && request.status < 300);
+      request.onerror =
+        request.ontimeout =
+        request.onabort =
+          () => finish(false);
+      request.send(file);
+    }).catch(() => false);
+    if (!sent) throw Error(t("Upload interrupted. Retry this file."));
+    announce(100);
+    return await api<Asset>("complete", { id, scope });
+  } finally {
+    announce(null);
+  }
 }
 export function Photos({
   add,
@@ -36,10 +94,11 @@ export function Photos({
   disabled?: boolean;
   label?: string;
 }) {
+  const { t } = useLocale();
   return (
     <label className={"picker " + (disabled ? "inactive" : "")}>
       <ImagePlus size={23} />
-      {label}
+      {t(label)}
       <input
         type="file"
         accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
@@ -92,19 +151,24 @@ async function wav(blob: Blob) {
 export function Voice({
   disabled = false,
   onFile,
+  onRecording,
   label = "Record",
   max = 60,
 }: {
   disabled?: boolean;
   onFile: (f: File) => void;
+  onRecording?: (active: boolean) => void;
   label?: string;
   max?: number;
 }) {
+  const { t } = useLocale();
   const rec = useRef<MediaRecorder | null>(null);
+  const attempt = useRef(0);
   const [recording, set] = useState(false),
     [warning, warn] = useState("");
   useEffect(
     () => () => {
+      attempt.current++;
       if (rec.current) {
         rec.current.onstop = null;
         rec.current.stream.getTracks().forEach((t) => t.stop());
@@ -118,9 +182,15 @@ export function Voice({
       return;
     }
     let stream: MediaStream | undefined;
+    const generation = ++attempt.current;
     try {
       warn("");
+      onRecording?.(true);
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (attempt.current !== generation) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       const m = new MediaRecorder(stream);
       rec.current = m;
       const chunks: Blob[] = [];
@@ -135,15 +205,19 @@ export function Voice({
         set(false);
         m.stream.getTracks().forEach((t) => t.stop());
         try {
-          onFile(await wav(new Blob(chunks, { type: m.mimeType })));
+          const result = await wav(new Blob(chunks, { type: m.mimeType }));
+          if (attempt.current === generation) onFile(result);
         } catch {
           warn("The recording was too short. Try again or upload a file.");
+        } finally {
+          if (attempt.current === generation) onRecording?.(false);
         }
       };
       m.start();
       set(true);
     } catch {
       stream?.getTracks().forEach((t) => t.stop());
+      if (attempt.current === generation) onRecording?.(false);
       warn("Microphone unavailable. You can still type or upload a recording.");
     }
   }
@@ -158,12 +232,12 @@ export function Voice({
           {recording ? (
             <>
               <Square size={16} fill="currentColor" />
-              Stop recording
+              {t("Stop recording")}
             </>
           ) : (
             <>
               <Mic size={17} />
-              {label}
+              {t(label)}
             </>
           )}
         </button>
@@ -171,9 +245,9 @@ export function Voice({
           className={"picker mini " + (disabled || recording ? "inactive" : "")}
         >
           <Upload size={16} />
-          Upload audio
+          {t("Upload audio")}
           <input
-            aria-label="Upload audio"
+            aria-label={t("Upload audio")}
             type="file"
             disabled={disabled || recording}
             accept="audio/*,.m4a,.webm"
@@ -185,22 +259,26 @@ export function Voice({
           />
         </label>
       </div>
-      {warning && <p role="status">{warning}</p>}
+      {warning && <p role="status">{t(warning)}</p>}
     </div>
   );
 }
 export function Movie({
+  language = "en",
   output,
   vtt,
   burn,
   gift = false,
   played,
+  finished,
 }: {
+  language?: "en" | "de";
   output: string;
   vtt?: string;
   burn?: boolean;
   gift?: boolean;
   played?: () => void;
+  finished?: () => void;
 }) {
   return (
     <video
@@ -212,12 +290,13 @@ export function Movie({
       preload="metadata"
       src={media(output, false, gift)}
       onPlaying={played}
+      onEnded={finished}
     >
       {vtt && (
         <track
           kind="captions"
-          label="English"
-          srcLang="en"
+          label={language === "de" ? "Deutsch" : "English"}
+          srcLang={language}
           default={!burn}
           src={media(vtt, false, gift)}
         />
@@ -234,6 +313,7 @@ export function BrowserCut({
   played: () => void;
   activity?: (v: boolean) => void;
 }) {
+  const { t: translate } = useLocale();
   const [t, setT] = useState(0),
     [on, toggle] = useState(false);
   const audio = useRef<HTMLAudioElement>(null);
@@ -277,7 +357,7 @@ export function BrowserCut({
   return (
     <div className="browserCut">
       <button
-        aria-label={on ? "Pause preview" : "Play preview"}
+        aria-label={on ? translate("Pause preview") : translate("Play preview")}
         onClick={() => {
           if (!on) {
             if (t >= end) setT(0);
@@ -352,7 +432,7 @@ export function BrowserCut({
       <div className="row">
         <span>{clock(t)}</span>
         <input
-          aria-label="Preview position"
+          aria-label={translate("Preview position")}
           type="range"
           min={0}
           step={0.1}

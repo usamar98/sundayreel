@@ -1,9 +1,14 @@
-import { limits } from "./catalog";
+import { limits, activeTerms, assetCapacity } from "./catalog";
 import { cloud, day, ensure, limit, local, token, set } from "./db";
 import { bucket, processAsset, put, remove } from "./store";
-import { update, event, usage } from "./projects";
+import { update, event, usage, grantFor } from "./projects";
 import type { Project, Session } from "./model";
-export async function ticket(s: Session, size: number, rights: boolean) {
+export async function ticket(
+  s: Session,
+  size: number,
+  rights: boolean,
+  clip = false,
+) {
   ensure(rights, "Confirm your rights and permissions first.", 422);
   ensure(
     Number.isSafeInteger(size) && size >= 30 && size <= limits.maxBytes,
@@ -16,8 +21,18 @@ export async function ticket(s: Session, size: number, rights: boolean) {
   await update(
     s.pid,
     (p) => {
+      if (s.scope === "gift")
+        ensure(activeTerms(p).replies && grantFor(p, s).played);
+      if (s.scope === "invite")
+        ensure(
+          activeTerms(p).contributions >
+            p.queue.filter((c) => c.kind === "memory").length,
+          "This invitation has reached its limit.",
+          409,
+        );
       ensure(
-        p.assets.length + p.tickets.length < limits.maxAssets,
+        p.assets.filter((a) => !a.restoration).length + p.tickets.length <
+          assetCapacity(activeTerms(p), s.scope === "gift"),
         "Project upload limit reached.",
         429,
       );
@@ -28,6 +43,8 @@ export async function ticket(s: Session, size: number, rights: boolean) {
         bytes: size,
         expires: Date.now() + 2 * 3600000,
         session: s.grant || "owner",
+        actor: s.actor,
+        clip,
       });
     },
     s,
@@ -45,7 +62,8 @@ function check(p: Project, s: Session, id: string) {
     (t) =>
       t.id === id &&
       t.expires > Date.now() &&
-      t.session === (s.grant || "owner"),
+      t.session === (s.grant || "owner") &&
+      t.actor === s.actor,
   );
   ensure(t);
   return t;
@@ -76,17 +94,24 @@ export async function localUpload(
   }
 }
 export async function complete(p: Project, s: Session, id: string) {
+  const old = p.assets.find(
+    (a) =>
+      a.original === id &&
+      a.actor === s.actor &&
+      !!a.guest === (s.scope !== "owner"),
+  );
+  if (old) return { ...old, original: undefined, actor: undefined };
   const t = check(p, s, id);
-  const old = p.assets.find((a) => a.original === id);
-  if (old) return { ...old, original: undefined };
   try {
     const asset = await processAsset(
       t.id,
       t.asset,
       t.bytes,
       s.scope !== "owner",
+      t.clip,
     );
-    ensure(s.scope !== "gift" || asset.kind === "audio");
+    asset.actor = s.actor;
+    ensure(s.scope !== "gift" || ["audio", "video"].includes(asset.kind));
     const result = await update(
       p.id,
       (p) => {
@@ -97,9 +122,12 @@ export async function complete(p: Project, s: Session, id: string) {
       },
       s,
     );
-    if (result.assets.length === 1) await event(result, "first_upload");
+    if (s.scope === "owner" && asset.kind === "photo") {
+      await event(result, "photo_uploaded", {}, asset.id);
+      await event(result, "first_upload", {}, result.id);
+    }
     await usage(result, "upload", t.bytes, "bytes");
-    return { ...asset, original: undefined };
+    return { ...asset, original: undefined, actor: undefined };
   } catch (e) {
     const discard = await update(p.id, (project) => {
       if (project.assets.some((a) => a.id === t.asset)) return false;

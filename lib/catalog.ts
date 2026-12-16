@@ -1,55 +1,13 @@
-export const offers = {
-  short: {
-    name: "Short film",
-    dollars: 39,
-    min: 4,
-    max: 8,
-    from: 45,
-    to: 60,
-    notes: 1,
-    height: 720,
-    revisions: 0,
-    gift: false,
-    vertical: false,
-  },
-  family: {
-    name: "Family documentary",
-    dollars: 69,
-    min: 8,
-    max: 15,
-    from: 90,
-    to: 150,
-    notes: 5,
-    height: 1080,
-    revisions: 1,
-    gift: true,
-    vertical: false,
-  },
-  extended: {
-    name: "Extended edition",
-    dollars: 99,
-    min: 15,
-    max: 30,
-    from: 180,
-    to: 300,
-    notes: 10,
-    height: 1080,
-    revisions: 2,
-    gift: true,
-    vertical: true,
-  },
-} as const;
-export type Tier = keyof typeof offers;
-export const enabled: Tier[] = [
-  "family",
-  ...(process.env.NEXT_PUBLIC_SHORT === "1" ? ["short" as const] : []),
-  ...(process.env.NEXT_PUBLIC_EXTENDED === "1" ? ["extended" as const] : []),
-];
-export const main = offers.family;
-export const price = (tier: Tier = "family") => "$" + offers[tier].dollars;
+import type { Terms } from "./pricing";
+export * from "./pricing";
 export const brand = process.env.NEXT_PUBLIC_BRAND || "Sunday Reel";
 export const origin = (
-  process.env.NEXT_PUBLIC_ORIGIN || "http://127.0.0.1:3210"
+  process.env.NEXT_PUBLIC_ORIGIN ||
+  (process.env.VERCEL &&
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL)
+    ? "https://" +
+      (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL)
+    : "http://127.0.0.1:3210")
 ).replace(/\/+$/, "");
 export const support = process.env.NEXT_PUBLIC_SUPPORT || "";
 export const limits = {
@@ -63,8 +21,14 @@ export const limits = {
   freeRenders: 12,
   linkSeconds: 120,
 };
+// Leave room for family submissions alongside a full-length edition.
+// Only a recipient grant may use the additional reply slots.
+export function assetCapacity(terms: Terms, reply = false) {
+  const room = terms.max + terms.notes + terms.contributions;
+  return Math.max(limits.maxAssets, room) + (reply && terms.replies ? 3 : 0);
+}
 export const claims = {
-  language: "US English",
+  language: "English and German",
   format: "H.264 MP4",
   voice: "Your own voice or captions only",
   privacy: "Private by default",
@@ -77,6 +41,10 @@ export const occasions = {
   anniversary: "Anniversary",
   retirement: "Retirement",
   family: "Family story",
+  wedding: "Wedding",
+  memorial: "In memory",
+  friendship: "Friendship",
+  pet: "Pet tribute",
 };
 export type Occasion = keyof typeof occasions;
 export const sampleLines = [
@@ -92,19 +60,4 @@ export const clock = (seconds: number) =>
   [Math.floor(seconds / 60), Math.floor(seconds % 60)]
     .map((v) => String(v).padStart(2, "0"))
     .join(":");
-export const campaigns = ["long-way", "one-organizer", "party"];
-export const analyticsEvents = [
-  "public_visit",
-  "sample_play",
-  "start",
-  "first_upload",
-  "preview_ready",
-  "preview_played",
-  "chapter_approved",
-  "checkout",
-  "payment",
-  "delivery",
-  "first_playback",
-  "refund",
-  "technical_failure",
-];
+export { campaigns, analyticsEvents } from "./measurement";

@@ -1,3 +1,4 @@
+import {footage} from "./footage";
 import sharp from "sharp";
 import {
   createCanvas,
@@ -276,9 +277,10 @@ export async function* frames({
           ? 0.26
           : 0.48;
   for (const [i, s] of cuts.entries()) {
+    const clip=s.clip?footage(files.get(s.clip)!,w,h,s.length,signal):undefined;
     const before = overlap(i),
       after = overlap(i + 1);
-    for (
+    try{for (
       let frame = Math.round(s.start * fps);
       frame < Math.round(s.end * fps);
       frame++
@@ -306,6 +308,10 @@ export async function* frames({
         ctx.drawImage(blend, 0, 0);
         ctx.globalAlpha = 1;
       }
+      if(clip){
+        const decoded=await clip.next();
+        if(!decoded.done)ctx.putImageData(decoded.value,0,0);
+      }
       if (title && t < 4.6)
         drawLayer(title, ease((t - 0.12) / 0.77) * ease((4.6 - t) / 0.95), 0);
       if (now.caption)
@@ -326,6 +332,7 @@ export async function* frames({
       }
       yield canvas.data();
     }
+    }finally{await clip?.return(undefined)}
     if (progress) await progress(i + 1);
     if (next) {
       prev = now;

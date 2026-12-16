@@ -65,6 +65,7 @@ export async function processAsset(
   id: string,
   size: number,
   guest: boolean,
+  clip = false,
 ): Promise<Asset> {
   const bytes = await load(key);
   ensure(
@@ -75,6 +76,24 @@ export async function processAsset(
   const type = await fileTypeFromBuffer(bytes);
   ensure(type, "Use a JPG, PNG, WebP, HEIC or a short audio recording.", 422);
   try {
+    if (clip) {
+      ensure(
+        ["mp4", "m4v", "mov", "webm"].includes(type.ext),
+        "Use a video in MP4, MOV or WebM format, up to 4K.",
+        422,
+      );
+      const { normalizeClip } = await import("./clip-media");
+      const { video, seconds } = await normalizeClip(bytes);
+      await put(id, video, "video/mp4");
+      return {
+        id,
+        original: key,
+        kind: "video",
+        seconds,
+        format: "video/mp4",
+        guest,
+      };
+    }
     if (["jpg", "png", "webp", "heic", "heif"].includes(type.ext)) {
       let input: Buffer = bytes;
       if (type.ext === "heic" || type.ext === "heif") {
@@ -123,6 +142,11 @@ export async function processAsset(
       { duration: true, skipCovers: true },
     );
     const seconds = data.format.duration;
+    ensure(
+      !data.format.trackInfo?.some((track) => !!track.video),
+      "Please use Upload video for clips.",
+      422,
+    );
     ensure(
       seconds &&
         seconds >= 0.1 &&

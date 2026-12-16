@@ -1,4 +1,22 @@
-import { limits, offers, analyticsEvents } from "./catalog";
+import { bookPhotos, projectBook } from "./book";
+import {
+  activeTerms,
+  catalogVersion,
+  limits,
+  offers,
+  quote,
+  analyticsEvents,
+} from "./catalog";
+import {
+  applyFunding,
+  funded,
+  fundingEnabled,
+  hasFunding,
+  refundFunding,
+} from "./funding";
+import { colorizationEnabled } from "./restore-policy";
+import { attribution, campaigns, type EventKey } from "./measurement";
+import { publicPath } from "./measurement-server";
 import {
   change,
   get,
@@ -35,6 +53,8 @@ export const version = (d: Draft, opening = false) =>
   digest(
     JSON.stringify({
       renderVersion: 2,
+      book: opening ? undefined : d.book,
+      language: d.language,
       tone: d.tone,
       name: d.name,
       tier: d.tier,
@@ -58,6 +78,10 @@ export const version = (d: Draft, opening = false) =>
           s.y,
           s.rotation,
           s.color,
+          ...(s.clip ? [s.clip] : []),
+          ...(!opening && (s.date || s.milestone || s.place)
+            ? [{ date: s.date, title: s.milestone, place: s.place }]
+            : []),
         ]),
     }),
   );
@@ -119,12 +143,23 @@ export function studio(p: Project): Studio {
     expires,
     email,
     revision,
-    assets: assets.map((a) => ({ ...a, original: undefined })),
+    assets: assets
+      .filter((a) => !a.guest || submitted(p, a.id))
+      .map((a) => ({ ...a, original: undefined, actor: undefined })),
     draft,
     kept,
-    queue,
+    queue: queue.map((c) => ({ ...c, submission: undefined })),
     demo,
     rights,
+    funds: p.funds?.map((f) =>
+      f.state === "pending" && f.at + 900000 <= Date.now()
+        ? { ...f, state: "cancelled" }
+        : f,
+    ),
+    funded: funded(p),
+    hasFunding: hasFunding(p),
+    fundingEnabled: fundingEnabled(),
+    colorization: colorizationEnabled(),
     canUndo: p.history.length > 0,
     local,
     ai,
@@ -139,6 +174,9 @@ export function studio(p: Project): Studio {
     orders: p.orders.map((o) => ({
       ...o,
       event: undefined,
+      measured: undefined,
+      pixelClaimed: undefined,
+      metaNext: undefined,
       session: undefined,
       intent: undefined,
       approval: undefined,
@@ -146,10 +184,23 @@ export function studio(p: Project): Studio {
     jobs: p.jobs.map((j) => ({
       ...j,
       burn: j.snapshot.captions === "burn",
+      coverOptions:
+        j.kind === "final" && j.status === "ready"
+          ? Array.from(new Set(j.snapshot.scenes.map((s) => s.photo)))
+          : undefined,
+      deliveryRecipient: j.kind === "final" ? j.snapshot.name : undefined,
       snapshot: undefined,
       attemptId: undefined,
     })),
-    grants: p.grants.map((g) => ({ ...g, pin: undefined, hash: undefined })),
+    grants: p.grants.map((g) => ({
+      ...g,
+      pin: undefined,
+      protectedByPin: !!g.pin,
+      hash: undefined,
+      claims: g.claims
+        ?.filter((c) => c.until > Date.now())
+        .map((c) => ({ ...c, actor: "" })),
+    })),
   };
 }
 export async function update<R>(
@@ -165,19 +216,37 @@ export async function update<R>(
   });
 }
 export async function event(
-  p: Pick<Project, "consent" | "campaign" | "demo">,
-  name: string,
-  extra: Partial<EventRow> = {},
+  p: Pick<Project, "consent" | "campaign" | "demo" | "journey" | "attribution">,
+  name: EventKey,
+  extra: Pick<EventRow, "ms" | "path" | "value" | "currency"> = {},
   id = uid(),
 ) {
   if (!p.consent || !analyticsEvents.includes(name)) return;
-  await set("event", id, {
+  const row: EventRow = {
     event: name,
     at: Date.now(),
     scope: scope(p),
-    campaign: p.campaign,
-    ...extra,
-  });
+    campaign: campaigns.includes(p.campaign) ? p.campaign : "",
+    journey:
+      p.journey && /^[a-f0-9]{64}$/.test(p.journey) ? p.journey : undefined,
+    attribution: attribution(p.attribution),
+    path: publicPath(extra.path),
+    ms: Number.isFinite(extra.ms)
+      ? Math.max(0, Math.min(3600000, Math.round(extra.ms!)))
+      : undefined,
+    value: Number.isFinite(extra.value) ? extra.value : undefined,
+    currency:
+      extra.currency && ["usd", "cad", "eur"].includes(extra.currency)
+        ? extra.currency
+        : undefined,
+  };
+  // Retried receipts keep their original timestamp. Measurement outages must
+  // never turn a successful checkout, upload or render into a customer error.
+  await change<EventRow, void>(
+    "event",
+    digest("event:" + name + ":" + id),
+    (v) => [v ?? row, undefined],
+  ).catch(() => {});
 }
 export async function usage(
   p: Project,
@@ -252,12 +321,18 @@ export function settle(
 ) {
   const o = p.orders.find((o) => o.id === id);
   ensure(
-    o && amount === o.amount && currency === "usd",
+    o && amount === o.amount && currency === (o.currency ?? "usd"),
     "Order mismatch.",
     400,
   );
   if (
     o.status === "refunded" ||
+    (status === "paid" &&
+      (o.status === "expired" ||
+        p.orders.some(
+          (other) =>
+            other.id !== id && ["pending", "paid"].includes(other.status),
+        ))) ||
     o.status === status ||
     (o.status === "paid" && status !== "refunded")
   )
@@ -270,6 +345,7 @@ export function settle(
     schedule(p, "final", o.approval, id);
   }
   if (status === "refunded") {
+    refundFunding(p);
     p.grants = p.grants.filter((g) => g.kind !== "gift");
     for (const j of p.jobs) if (j.order === id) j.status = "cancelled";
   }
@@ -299,12 +375,18 @@ export async function transition(
       scope: scope(p),
       campaign: p.consent ? p.campaign : "",
       tier: o.tier,
+      market: o.market ?? "US",
+      catalog: o.catalog ?? "original",
+      language: p.consent ? (o.approval.language ?? "en") : undefined,
+      occasion: p.consent ? o.approval.occasion : undefined,
+      attribution: p.consent ? attribution(p.attribution) : undefined,
+      funded: o.funded ?? 0,
       delivered: o.delivered,
     });
     await event(
       p,
       status === "paid" ? "payment" : "refund",
-      { value: amount / 100 },
+      { value: amount / 100, currency },
       status + o.event,
     );
     if (status === "paid")
@@ -316,17 +398,50 @@ export function grantFor(p: Project, s: Session): Grant {
   ensure(grant);
   return grant;
 }
+function submitted(p: Project, id: string) {
+  return p.queue.some((c) => [c.voice, c.photo, c.clip].includes(id));
+}
 export function allowedFile(
   p: Project,
   s: Session,
   id: string,
   download: boolean,
+  book = false,
 ) {
   authorized(p, s);
   ensure(s.scope !== "invite");
   if (s.scope === "owner") {
     const a = p.assets.find((a) => a.id === id);
-    if (a) return a.format;
+    if (a && (!a.guest || submitted(p, id))) return a.format;
+  } else if (s.scope === "gift" && book) {
+    const g = grantFor(p, s);
+    const order = paid(p);
+    const j = p.jobs.find(
+      (j) =>
+        j.id === g.job &&
+        j.kind === "final" &&
+        j.status === "ready" &&
+        j.order === order?.id,
+    );
+    if (order && j && (!download || (g.download && activeTerms(p).offline))) {
+      const a = p.assets.find((a) => a.id === id);
+      const approved = p.queue.some(
+        (c) =>
+          c.state === "bonus" &&
+          [c.voice, c.photo, c.clip].includes(id) &&
+          (c.kind === "memory" || (c.epilogue && c.giftJob === j.id)),
+      );
+      if (
+        a &&
+        (approved ||
+          (id === g.cover && !a.guest && a.kind === "photo") ||
+          (!a.guest &&
+            activeTerms(p).book &&
+            ["photo", "video"].includes(a.kind) &&
+            bookPhotos(projectBook(j.snapshot)).has(id)))
+      )
+        return a.format;
+    }
   }
   const job = p.jobs.find(
     (j) => j.status === "ready" && [j.output, j.vertical, j.vtt].includes(id),
@@ -338,7 +453,7 @@ export function allowedFile(
       job.kind === "final" && job.id === g.job && (!download || g.download),
     );
   }
-  if (job.kind === "final") ensure(paid(p)?.id === job.order);
+  if (job.kind === "final") ensure(job.order && paid(p)?.id === job.order);
   return job.vtt === id ? "text/vtt" : "video/mp4";
 }
 export function newOrder(p: Project): Order {
@@ -352,11 +467,18 @@ export function newOrder(p: Project): Order {
     "Complete or cancel your existing checkout first.",
     409,
   );
+  const q = quote(p.draft);
   const o: Order = {
     id: uid(),
     hash,
     status: "pending",
-    amount: offers[p.draft.tier].dollars * 100,
+    amount: applyFunding(p, q.amount, q.currency),
+    funded: funded(p),
+    currency: q.currency,
+    market: q.market,
+    catalog: catalogVersion,
+    measured: !!p.consent && !p.demo && !!p.journey,
+    terms: structuredClone(offers[p.draft.tier]),
     tier: p.draft.tier,
     created: Date.now(),
     approval: structuredClone(p.draft),

@@ -1,0 +1,102 @@
+import { alternates, type Locale, localizedPath } from "@/lib/locales";
+import { origin } from "@/lib/catalog";
+import { indexing } from "@/lib/search";
+export function publication(
+  path: string,
+  title: string,
+  description: string,
+  locale: Locale,
+  poster: string,
+) {
+  const urls = alternates(path, locale);
+  return {
+    title: title + " | Sunday Reel",
+    description,
+    alternates: urls,
+    robots: { index: indexing, follow: indexing },
+    openGraph: {
+      title,
+      description,
+      url: urls.canonical,
+      locale: locale.replace("-", "_"),
+      images: [{ url: origin + poster, alt: title }],
+    },
+    twitter: {
+      card: "summary_large_image" as const,
+      title,
+      description,
+      images: [origin + poster],
+    },
+  };
+}
+export function Trail({
+  locale,
+  path,
+  label,
+  extra = [],
+  schemaOnly = false,
+}: {
+  locale: Locale;
+  path: string;
+  label: string;
+  extra?: object[];
+  schemaOnly?: boolean;
+}) {
+  const de = locale.startsWith("de"),
+    home = de ? "Startseite" : "Home",
+    url = localizedPath(path, locale),
+    parent = path.startsWith("/examples/");
+  const crumbs = [
+    { name: home, url: localizedPath("/", locale) },
+    ...(parent
+      ? [
+          {
+            name: de ? "Beispiele" : "Examples",
+            url: localizedPath("/examples", locale),
+          },
+        ]
+      : []),
+    { name: label, url },
+  ];
+  const data = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: crumbs.map((c, i) => ({
+          "@type": "ListItem",
+          position: i + 1,
+          name: c.name,
+          item: origin + c.url,
+        })),
+      },
+      ...extra,
+    ],
+  };
+  return (
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(data).replaceAll("<", "\\u003c"),
+        }}
+      />
+      {!schemaOnly && (
+        <nav
+          className="wrap crumb"
+          aria-label={de ? "Seitenpfad" : "Breadcrumb"}
+        >
+          {crumbs.map((c, i) =>
+            i === crumbs.length - 1 ? (
+              c.name
+            ) : (
+              <span key={c.url}>
+                <a href={c.url}>{c.name}</a> /{" "}
+              </span>
+            ),
+          )}
+        </nav>
+      )}
+    </>
+  );
+}
