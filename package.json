@@ -1,10 +1,13 @@
 {
-  "name": "familydocumentary",
+  "name": "scenesofus",
   "version": "1.0.0",
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
     "dev": "next dev --webpack -H 127.0.0.1 -p 3210",
     "build": "next build --webpack",
+    "brand:assets": "tsx scripts/brand-assets.ts",
+    "test:brand": "tsx --test tests/brand.test.ts",
+    "test:layout": "node scripts/layout-audit.mjs",
     "start": "next start -H 127.0.0.1 -p 3210",
     "lint": "eslint app lib tests worker scripts",
     "typecheck": "tsc --noEmit",
@@ -22,7 +25,7 @@
     "report": "tsx --env-file-if-exists=.env.local scripts/report.ts"
   },
   "license": "UNLICENSED",
-  "description": "Sunday Reel private documentary maker",
+  "description": "Scenes of Us private documentary maker",
   "dependencies": {
     "@ffmpeg-installer/ffmpeg": "1.1.0",
     "@ffprobe-installer/ffprobe": "2.1.2",

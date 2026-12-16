@@ -1,3 +1,5 @@
+import { filmName, brand } from "../lib/brand";
+import { inspect } from "../worker/render";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { request } from "@playwright/test";
 import { append, requirements, type Asset } from "../lib/timeline";
@@ -142,6 +144,7 @@ async function run() {
   const { url } = await call<{ url: string }>("mail", {
     email: "solo-" + p.id + "@example.test",
   });
+  assert.equal(new URL(url).origin, base);
   const guest = c;
   c = await context();
   await call("verify", { secret: new URL(url).hash.slice(1) });
@@ -161,6 +164,10 @@ async function run() {
   const source = "/api/media?id=" + final.output;
   const download = await c.get(source + "&download=1");
   assert(download.ok());
+  assert.equal(
+    download.headers()["content-disposition"],
+    `attachment; filename="${filmName}"`,
+  );
   await mkdir("docs/qa", { recursive: true });
   const name = german
     ? ".private/fixture-de"
@@ -168,6 +175,7 @@ async function run() {
       ? ".private/the-saturday-bus"
       : ".private/fixture";
   await writeFile(name + ".mp4", await download.body());
+  assert.equal((await inspect(name + ".mp4")).format.tags?.title, brand);
   await writeFile(
     name + ".vtt",
     await (await c.get("/api/media?id=" + final.vtt)).body(),

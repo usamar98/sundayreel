@@ -1,5 +1,5 @@
 import { alternates, type Locale, localizedPath } from "@/lib/locales";
-import { origin } from "@/lib/catalog";
+import { brand, origin } from "@/lib/catalog";
 import { indexing } from "@/lib/search";
 export function publication(
   path: string,
@@ -8,22 +8,25 @@ export function publication(
   locale: Locale,
   poster: string,
 ) {
+  const displayTitle = title + " | " + brand;
   const urls = alternates(path, locale);
   return {
-    title: title + " | Sunday Reel",
+    title: displayTitle,
     description,
     alternates: urls,
     robots: { index: indexing, follow: indexing },
     openGraph: {
-      title,
+      type: "website",
+      siteName: brand,
+      title: displayTitle,
       description,
       url: urls.canonical,
       locale: locale.replace("-", "_"),
-      images: [{ url: origin + poster, alt: title }],
+      images: [{ url: origin + poster, alt: displayTitle }],
     },
     twitter: {
       card: "summary_large_image" as const,
-      title,
+      title: displayTitle,
       description,
       images: [origin + poster],
     },

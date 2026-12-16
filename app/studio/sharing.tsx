@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { api, media } from "@/lib/client";
 import { append } from "@/lib/timeline";
-import { activeTerms } from "@/lib/catalog";
+import { activeTerms, brand } from "@/lib/catalog";
 import type { Studio, Contribution } from "@/lib/model";
 import type { Tools } from "./board";
 import { Sun } from "../ui";
@@ -18,8 +18,15 @@ function localDateInput(at?: number) {
     .slice(0, 16);
 }
 
-function LinkBox({ url }: { url: string }) {
+function LinkBox({ url, gift = false }: { url: string; gift?: boolean }) {
   const { t } = useLocale();
+  const subject = gift
+    ? t("A private film for you", "Ein privater Film für dich")
+    : t(
+        "Add a memory to our family film",
+        "Eine Erinnerung für unseren Familienfilm",
+      );
+  const message = subject + " · " + brand;
   const [copied, copy] = useState(false);
   async function copyUrl() {
     try {
@@ -53,7 +60,7 @@ function LinkBox({ url }: { url: string }) {
             className="plain"
             onClick={async () => {
               try {
-                await navigator.share({ title: "Sunday Reel", url });
+                await navigator.share({ title: brand, text: message, url });
               } catch (e) {
                 if ((e as Error).name !== "AbortError") await copyUrl();
               }
@@ -63,7 +70,15 @@ function LinkBox({ url }: { url: string }) {
             {t("Share privately", "Privat teilen")}
           </button>
         )}
-        <a className="plain" href={"mailto:?body=" + encodeURIComponent(url)}>
+        <a
+          className="plain"
+          href={
+            "mailto:?subject=" +
+            encodeURIComponent(message) +
+            "&body=" +
+            encodeURIComponent(message + "\n\n" + url)
+          }
+        >
           {t("Email", "E-Mail")}
         </a>
       </div>
@@ -234,20 +249,23 @@ export function Share({
         }
         onClick={() =>
           run(async () => {
-            const { key } = await api<{ key: string }>("grant", {
-              kind: "gift",
-              id: j.id,
-              recipient,
-              cover,
-              message: message.trim() || defaultNote,
-              closing,
-              release: release ? new Date(release).getTime() : 0,
-              pin,
-              removePin,
-              download,
-              share,
-            });
-            const url = location.origin + href("/gift") + "#" + key;
+            const { key, origin } = await api<{ key: string; origin: string }>(
+              "grant",
+              {
+                kind: "gift",
+                id: j.id,
+                recipient,
+                cover,
+                message: message.trim() || defaultNote,
+                closing,
+                release: release ? new Date(release).getTime() : 0,
+                pin,
+                removePin,
+                download,
+                share,
+              },
+            );
+            const url = origin + href("/gift") + "#" + key;
             link(url);
             protect("");
             clearPin(false);
@@ -292,11 +310,12 @@ export function Share({
           </button>
           {url && (
             <>
-              <LinkBox key={url} url={url} />
+              <LinkBox key={url} url={url} gift />
               {terms.qr && qr && (
                 <>
                   <div className="giftCard">
                     <Sun />
+                    <strong>{brand}</strong>
                     <h3>{mine.message}</h3>
                     <p>
                       {t(
@@ -466,7 +485,10 @@ export function Guests({ d, p, run, edit, flush, refresh }: Tools) {
             onClick={() =>
               run(async () => {
                 await flush();
-                const { key } = await api<{ key: string }>("grant", {
+                const { key, origin } = await api<{
+                  key: string;
+                  origin: string;
+                }>("grant", {
                   kind: "invite",
                   message: question.trim() || defaultQuestion,
                   chapters: chapters
@@ -476,7 +498,7 @@ export function Guests({ d, p, run, edit, flush, refresh }: Tools) {
                   due: d.deadline ? new Date(d.deadline).getTime() : undefined,
                   funding: p.fundingEnabled && funding,
                 });
-                link(location.origin + href("/contribute") + "#" + key);
+                link(origin + href("/contribute") + "#" + key);
                 await refresh();
               })
             }

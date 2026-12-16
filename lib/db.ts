@@ -3,12 +3,12 @@ import postgres from "postgres";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
-import { origin } from "./catalog";
+import { hostedOrigin } from "./domain";
 export const cloud = process.env.REEL_MODE === "cloud";
 export const local =
   !cloud &&
   !process.env.VERCEL &&
-  ["127.0.0.1", "localhost"].includes(new URL(origin).hostname);
+  ["127.0.0.1", "localhost"].includes(new URL(hostedOrigin(process.env)).hostname);
 export const root = path.resolve(process.env.REEL_DATA || ".private");
 export const token = () => randomBytes(32).toString("base64url");
 export const digest = (s: string) =>

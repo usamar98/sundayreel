@@ -1,3 +1,4 @@
+import { brand } from "../lib/brand";
 import { createCanvas, loadImage, GlobalFonts } from "@napi-rs/canvas";
 import { spawn } from "node:child_process";
 import { mkdir, writeFile, mkdtemp, rm, copyFile } from "node:fs/promises";
@@ -95,6 +96,12 @@ async function short(f: Story, de: boolean, format: string, dir: string) {
       "19",
       "-g",
       "48",
+      "-map_metadata",
+      "-1",
+      "-metadata",
+      "title=" + brand,
+      "-metadata",
+      "artist=" + brand,
       "-movflags",
       "+faststart",
       "-c:a",

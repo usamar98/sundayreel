@@ -1,3 +1,4 @@
+import { brand, bridgeSignal } from "./brand";
 import { api, tracking } from "./client";
 import { names, type EventKey } from "./measurement";
 import { englishPath, germanPaths, privatePaths } from "./locales";
@@ -33,7 +34,7 @@ function receive(e: MessageEvent) {
     !allowed() ||
     !frame ||
     e.source !== frame.contentWindow ||
-    e.data !== "sunday-reel:ready"
+    e.data !== bridgeSignal
   )
     return;
   ready = true;
@@ -72,7 +73,7 @@ export function dispatch(key: EventKey) {
       "reel-opt-in=1; Path=/measurement; SameSite=Strict; Secure";
     frame = document.createElement("iframe");
     frame.hidden = true;
-    frame.title = "Sunday Reel";
+    frame.title = brand;
     frame.setAttribute("sandbox", "allow-scripts");
     frame.referrerPolicy = "no-referrer";
     frame.src = "/measurement";

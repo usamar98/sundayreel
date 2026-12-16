@@ -1,3 +1,6 @@
+import { answers } from "./answers";
+import { brandConfig } from "./brand";
+import { planName, enabled, offers, proposedPricing, quote } from "./pricing";
 import {
   localizedPath,
   alternates,
@@ -16,11 +19,11 @@ const entry = (
   title: string,
   description: string,
   label: string,
-): PageInfo => ({ title, description, label, modified: "2026-12-16" });
+): PageInfo => ({ title, description, label, modified: "2026-12-17" });
 export const routes: Record<string, PageInfo> = {
   "/": entry(
-    "Family Documentary Maker for Birthday Gifts",
-    "Give them a birthday film only your family could make. Watch a fictional opening, then preview a private story from one photograph and a memory.",
+    "Personalized Family Documentary Films",
+    "Turn family photos, memories and voice messages into a personalized documentary film. Create a meaningful gift for birthdays, anniversaries and the people you love.",
     "Home",
   ),
   "/60th-birthday-video": entry(
@@ -72,8 +75,8 @@ export const routes: Record<string, PageInfo> = {
 };
 const germanRoutes: Record<string, PageInfo> = {
   "/": entry(
-    "Persönlicher Familienfilm zum Geburtstag",
-    "Mach aus einem Foto und einer Erinnerung einen privaten Geburtstagsfilm. Schau dir ein Beispiel an und probiere die ersten 15 Sekunden kostenlos aus.",
+    "Persönliche Dokumentarfilme für deine Familie",
+    "Mach aus Familienfotos, Erinnerungen und Sprachnachrichten einen persönlichen Film. Ein Geschenk zum Geburtstag, zum Hochzeitstag oder einfach für deine Liebsten.",
     "Startseite",
   ),
   "/60th-birthday-video": entry(
@@ -124,7 +127,7 @@ export const indexing =
   process.env.VERCEL_ENV !== "preview" && process.env.REEL_STAGE !== "staging";
 export function meta(path: string, locale: Locale = "en-US"): Metadata {
   const v = pageInfo(path, locale),
-    title = v.title + " | " + brand;
+    title = path === "/" ? brand + " | " + v.title : v.title + " | " + brand;
   return {
     title,
     description: v.description,
@@ -139,12 +142,15 @@ export function meta(path: string, locale: Locale = "en-US"): Metadata {
       type: "website",
       images: [
         {
-          url: origin + "/stills/share.jpg",
+          url: origin + brandConfig.social,
           width: 1200,
           height: 630,
-          alt: locale.startsWith("de")
-            ? "Vater und Tochter auf der Heimfahrt nach dem Training, fiktives Beispiel"
-            : "A fictional father and daughter in the car after practice",
+          alt:
+            brand +
+            " · " +
+            (locale.startsWith("de")
+              ? "Vater und Tochter auf der Heimfahrt nach dem Training, fiktives Beispiel"
+              : "A fictional father and daughter in the car after practice"),
         },
       ],
     },
@@ -152,8 +158,18 @@ export function meta(path: string, locale: Locale = "en-US"): Metadata {
       card: "summary_large_image",
       title,
       description: v.description,
-      images: [origin + "/stills/share.jpg"],
+      images: [origin + brandConfig.social],
     },
+  };
+}
+function sale(tier: (typeof enabled)[number], locale: Locale) {
+  const { amount, currency } = quote({ tier, market: "US" });
+  return {
+    "@type": "Offer",
+    url: origin + localizedPath("/pricing", locale),
+    price: (amount / 100).toFixed(2),
+    priceCurrency: currency.toUpperCase(),
+    seller: { "@id": origin + "/#organization" },
   };
 }
 export function schema(path: string, locale: Locale = "en-US") {
@@ -163,19 +179,36 @@ export function schema(path: string, locale: Locale = "en-US") {
     home = origin + localizedPath("/", locale);
   const data: object[] = [];
   if (path === "/") {
-    data.push({
-      "@type": "WebSite",
-      name: brand,
-      url: home,
-      inLanguage: locale,
-    });
-    if (process.env.VERIFIED_BRAND === "1")
-      data.push({
+    const publisher = { "@id": origin + "/#organization" };
+    data.push(
+      {
         "@type": "Organization",
-        "@id": origin + "/#organization",
+        ...publisher,
         name: brand,
         url: origin + "/",
-      });
+        logo: origin + brandConfig.logo,
+      },
+      {
+        "@type": "WebSite",
+        "@id": origin + "/#website",
+        name: brand,
+        url: origin + "/",
+        publisher,
+        inLanguage: ["en", "de"],
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": origin + "/#studio",
+        name: brand,
+        url: home,
+        publisher,
+        description: v.description,
+        applicationCategory: "MultimediaApplication",
+        operatingSystem: de ? "Webbrowser" : "Web browser",
+        inLanguage: ["en", "de"],
+        ...(!proposedPricing && { offers: sale("family", locale) }),
+      },
+    );
   } else
     data.push({
       "@type": "BreadcrumbList",
@@ -194,9 +227,44 @@ export function schema(path: string, locale: Locale = "en-US") {
         },
       ],
     });
+  if (path === "/pricing" && !proposedPricing) {
+    for (const tier of enabled) {
+      const name = planName(offers[tier].name, locale);
+      data.push({
+        "@type": "Product",
+        "@id": url + "#" + tier,
+        name: brand + " · " + name,
+        brand: { "@type": "Brand", name: brand },
+        image: origin + brandConfig.social,
+        description:
+          name +
+          " · " +
+          offers[tier].min +
+          "–" +
+          offers[tier].max +
+          (de ? " Fotos" : " photographs") +
+          " · " +
+          offers[tier].height +
+          "p MP4",
+        offers: sale(tier, locale),
+      });
+    }
+  }
+  if (path === "/help")
+    data.push({
+      "@type": "FAQPage",
+      url,
+      inLanguage: locale,
+      mainEntity: answers(locale).map(({ title, answer }) => ({
+        "@type": "Question",
+        name: title,
+        acceptedAnswer: { "@type": "Answer", text: answer },
+      })),
+    });
   if (path === samplePath)
     data.push({
       "@type": "VideoObject",
+      publisher: { "@id": origin + "/#organization" },
       name: v.label,
       description: v.description,
       thumbnailUrl: [origin + "/stills/cover-1536.webp"],
@@ -221,6 +289,7 @@ export function schema(path: string, locale: Locale = "en-US") {
 export function robotsFor(open: boolean, training: boolean) {
   const disallow = [
     "/api/",
+    "/measurement",
     ...privatePaths,
     ...privatePaths.map((p) => localizedPath(p, "de-DE")),
     "/storage/",

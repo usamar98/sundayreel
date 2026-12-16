@@ -1,4 +1,4 @@
-# Sunday Reel implementation and verification
+# Scenes of Us implementation and verification
 
 17 December 2026 · Local review in the existing repository on `main` · Starting revision `45cbf5f`
 
@@ -184,7 +184,7 @@ The default local adapter requires no service credentials. [Configuration refere
 
 | Use | Names |
 | --- | --- |
-| Brand and address | `NEXT_PUBLIC_ORIGIN`, `NEXT_PUBLIC_BRAND`, `NEXT_PUBLIC_SUPPORT` |
+| Brand and address | `NEXT_PUBLIC_ORIGIN`, `NEXT_PUBLIC_SUPPORT` |
 | Original and review catalogs | `NEXT_PUBLIC_SHORT`, `NEXT_PUBLIC_EXTENDED`, `NEXT_PUBLIC_CATALOG`, `NEXT_PUBLIC_FAMILY_BOOK`, `NEXT_PUBLIC_FAMILY_CA_CENTS`, `NEXT_PUBLIC_FAMILY_DE_CENTS`, `NEXT_PUBLIC_FAMILY_AT_CENTS`, `NEXT_PUBLIC_ESSENTIAL_CA_CENTS`, `NEXT_PUBLIC_ESSENTIAL_DE_CENTS`, `NEXT_PUBLIC_ESSENTIAL_AT_CENTS`, `NEXT_PUBLIC_LEGACY_CA_CENTS`, `NEXT_PUBLIC_LEGACY_DE_CENTS`, `NEXT_PUBLIC_LEGACY_AT_CENTS` |
 | Optional image provider | `ENABLE_COLORIZATION`, `COLORIZATION_URL`, `COLORIZATION_TOKEN`, `COLORIZATION_RESERVE_CENTS` |
 | Application, local data and trust switches | `REEL_MODE`, `REEL_STAGE`, `REEL_DATA`, `ENABLE_GROUP_GIFTING`, `ALLOW_TRAINING`, `VERIFIED_BRAND` |
@@ -202,7 +202,7 @@ Use Node 22.14 or a compatible Node 22 patch, npm and installed Chrome. This run
 
 1. From the repository root install dependencies with `npm ci --include=dev` on a fresh checkout. The default local configuration creates a SQLite database and media vault in the private data directory. Do not share that directory, environment files or browser traces.
 2. Run `npm run worker` in one terminal. Run `npm run build` and then `npm run start` in another. For development use `npm run dev` with the development environment. The server and worker must share the same configuration and data root.
-3. Open [Sunday Reel](http://127.0.0.1:3210/). For a first test, try [an isolated copy](http://127.0.0.1:3210/studio?sample=1), confirm permission for the example, select the sample photo and play the opening. A private link on loopback works in another browser profile on the same computer. A separate phone cannot reach the computer via its own loopback address.
+3. Open [Scenes of Us](http://127.0.0.1:3210/). For a first test, try [an isolated copy](http://127.0.0.1:3210/studio?sample=1), confirm permission for the example, select the sample photo and play the opening. A private link on loopback works in another browser profile on the same computer. A separate phone cannot reach the computer via its own loopback address.
 4. To repeat payment and delivery tests, use an isolated local data directory, run `npm run seed` first for the downloadable MP4 fixture, then `npm run e2e`. The group payment cases require the local funding switch. The reviewed local instance uses that switch. Hosted collection is disabled. See [family setup](docs/family.md) and [the optional local narrator](README.md).
 5. To inspect proposed prices, use the separate review catalog described in [catalog settings](docs/catalog.md), a fresh local data folder and loopback port 3211. Then run `node scripts/review-pricing.mjs`. Keep the main review server on the current catalog. Rebuild after changing public configuration.
 

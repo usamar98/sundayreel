@@ -1,3 +1,4 @@
+import { hostedOrigin } from "./domain";
 import { ensure, Problem, token, digest, limit, get, set, day } from "./db";
 import { auth, issue } from "./auth";
 import { update, studio, grantFor, paid, event } from "./projects";
@@ -239,7 +240,7 @@ export async function extra(
       });
       await set("grant", hash, { pid: p.id, until: g.expires });
       if (kind === "invite") await event(p, "family_invite", {}, hash);
-      return { key };
+      return { key, origin: hostedOrigin(process.env) };
     }
     if (action === "revoke")
       return mutate((v) => {

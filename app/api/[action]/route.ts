@@ -22,7 +22,7 @@ import {
   validate,
 } from "@/lib/timeline";
 import { hasFunding } from "@/lib/funding";
-import { origin } from "@/lib/catalog";
+import { hostedOrigin, allowedDeployments } from "@/lib/domain";
 import { isVisibleEvent } from "@/lib/measurement";
 import {
   readConsent,
@@ -44,14 +44,8 @@ function originCheck(req: NextRequest) {
       req.headers.get("origin"),
       req.headers.get("host"),
       local,
-      origin,
-      process.env.VERCEL
-        ? [
-            process.env.VERCEL_PROJECT_PRODUCTION_URL,
-            process.env.VERCEL_URL,
-            process.env.VERCEL_BRANCH_URL,
-          ]
-        : [],
+      hostedOrigin(process.env),
+      allowedDeployments(process.env),
     ),
     "Check the site address and reload this page.",
     403,
@@ -308,7 +302,15 @@ async function handle(req: NextRequest, action: string) {
       return {};
     }
     case "checkout":
-      return checkout(s, str(b.hash), str(b.locale), b.expected);
+      // originCheck already matched this exact HTTPS host. Keep legacy owners
+      // on their cookie's domain when returning from Stripe.
+      return checkout(
+        s,
+        str(b.hash),
+        str(b.locale),
+        b.expected,
+        req.headers.get("origin")!,
+      );
     case "pay": {
       ensure(local);
       const order = p.orders.find((o) => o.id === id);

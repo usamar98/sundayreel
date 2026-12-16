@@ -6,7 +6,7 @@ Changes relative to the initial checkout at `45cbf5f`. The 106 additional assets
 
 - [`.env.example`](../.env.example)
 - [`README.md`](../README.md)
-- [`SUNDAY_REEL_IMPLEMENTATION.md`](../SUNDAY_REEL_IMPLEMENTATION.md)
+- [`SCENES_OF_US_IMPLEMENTATION.md`](../SCENES_OF_US_IMPLEMENTATION.md)
 - [`next.config.ts`](../next.config.ts)
 - [`package-lock.json`](../package-lock.json)
 - [`package.json`](../package.json)

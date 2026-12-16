@@ -1,15 +1,6 @@
 import type { Terms } from "./pricing";
 export * from "./pricing";
-export const brand = process.env.NEXT_PUBLIC_BRAND || "Sunday Reel";
-export const origin = (
-  process.env.NEXT_PUBLIC_ORIGIN ||
-  (process.env.VERCEL &&
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL)
-    ? "https://" +
-      (process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL)
-    : "http://127.0.0.1:3210")
-).replace(/\/+$/, "");
-export const support = process.env.NEXT_PUBLIC_SUPPORT || "";
+export { brand, canonicalOrigin as origin } from "./brand";
 export const limits = {
   guestDays: 7,
   savedDays: 30,

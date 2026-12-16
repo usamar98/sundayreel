@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
+import { brand } from "@/lib/brand";
 import { Reader } from "./book";
 import type { ReaderData } from "@/lib/book";
 import { api, browserValue, media } from "@/lib/client";
@@ -308,7 +309,18 @@ export default function PrivateLink({ scope }: { scope: "invite" | "gift" }) {
                         className="plain"
                         onClick={async () => {
                           try {
-                            if (navigator.share) await navigator.share({ url });
+                            if (navigator.share)
+                              await navigator.share({
+                                title: brand,
+                                text:
+                                  t(
+                                    "A private film for you",
+                                    "Ein privater Film für dich",
+                                  ) +
+                                  " · " +
+                                  brand,
+                                url,
+                              });
                             else {
                               await navigator.clipboard.writeText(url);
                               copy(true);

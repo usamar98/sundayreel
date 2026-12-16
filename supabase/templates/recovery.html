@@ -1,7 +1,7 @@
 {{ $german := printf "%s/de/fortsetzen?" .SiteURL }}
 {{ if and (ge (len .RedirectTo) (len $german)) (eq (slice .RedirectTo 0 (len $german)) $german) }}
 <div lang="de" style="font-family:system-ui,sans-serif;color:#24231d;max-width:34em">
-  <p>Sunday Reel</p>
+  <p style="color:#a43d20;font:bold 22px Georgia,serif">Scenes of Us</p>
   <h1 style="font-family:Georgia,serif">Dein Film wartet auf dich.</h1>
   <p>Bestätige deine E-Mail-Adresse, um deinen privaten Entwurf wieder zu öffnen. Dieser persönliche Link gilt 15 Minuten und kann nur einmal verwendet werden.</p>
   <p><a style="color:#a43d20" href="{{ .RedirectTo }}#token_hash={{ .TokenHash }}">Meinen Film öffnen</a></p>
@@ -9,7 +9,7 @@
 </div>
 {{ else }}
 <div lang="en" style="font-family:system-ui,sans-serif;color:#24231d;max-width:34em">
-  <p>Sunday Reel</p>
+  <p style="color:#a43d20;font:bold 22px Georgia,serif">Scenes of Us</p>
   <h1 style="font-family:Georgia,serif">Your film is waiting.</h1>
   <p>Confirm your email address to open your private draft. This personal link is valid for 15 minutes and can be used once.</p>
   <p><a style="color:#a43d20" href="{{ .RedirectTo }}#token_hash={{ .TokenHash }}">Open my film</a></p>

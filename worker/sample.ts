@@ -14,7 +14,7 @@ async function sample() {
       const photo = ["duffel", "meadow", "cover-1536"][i],
         voice = "narration" + i;
       files.set(photo, path.resolve("public/stills", photo + ".webp"));
-      files.set(voice, path.resolve("worker/assets/sunday", i + ".wav"));
+      files.set(voice, path.resolve("worker/assets/the-long-way-home", i + ".wav"));
       return append(draft, photo, line, {
         id: voice,
         kind: "narrator",

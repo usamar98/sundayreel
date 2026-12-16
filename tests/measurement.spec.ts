@@ -1,3 +1,4 @@
+import { brand, bridgeSignal } from "../lib/brand";
 import { test, expect } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -125,7 +126,7 @@ test("public measurement honors consent, strips private input and counts a book 
 test("the isolated ad frame dispatches only anonymous, deduplicated events", async ({
   page,
 }) => {
-  const origin = "https://sunday-reel.invalid";
+  const origin = "https://scenes-of-us.invalid";
   const frameSource = await readFile("public/measurement.js", "utf8");
   const config = browserConfig({
     META_BROWSER_PIXEL_ID: "112233445566",
@@ -135,7 +136,9 @@ test("the isolated ad frame dispatches only anonymous, deduplicated events", asy
     GOOGLE_ADS_ID: "AW-1122334455",
     GOOGLE_ADS_CONVERSION_LABEL: "abcde_6789",
   });
-  const ids = encodeURIComponent(JSON.stringify(config));
+  const ids = encodeURIComponent(
+    JSON.stringify({ ...config, brand, ready: bridgeSignal }),
+  );
   const fetched: string[] = [];
   const unexpected: string[] = [];
   const probe = "secret-scene-" + Date.now();
@@ -144,7 +147,10 @@ test("the isolated ad frame dispatches only anonymous, deduplicated events", asy
     if (u.origin === origin && u.pathname === "/") {
       return route.fulfill({
         contentType: "text/html",
-        body: '<script>window.bridgeReady=false;addEventListener("message",e=>{if(e.data==="sunday-reel:ready")window.bridgeReady=true})</script><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" src="/measurement"></iframe>',
+        body:
+          '<script>window.bridgeReady=false;addEventListener("message",e=>{if(e.data===' +
+          JSON.stringify(bridgeSignal) +
+          ')window.bridgeReady=true})</script><iframe sandbox="allow-scripts" referrerpolicy="no-referrer" src="/measurement"></iframe>',
       });
     }
     if (u.origin === origin && u.pathname === "/measurement")
@@ -270,6 +276,7 @@ test("the isolated ad frame dispatches only anonymous, deduplicated events", asy
         value: 64.9,
         transaction_id: id,
         send_to: config.ga,
+        items: [expect.objectContaining({ item_name: brand })],
       }),
     ],
     [

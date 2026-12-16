@@ -33,7 +33,7 @@ test("book selects real scenes, ignores hidden spreads and binds approval to an 
   assert.equal(validate(d, []), false);
 });
 test("a scene clip is decoded into the documentary, with the original caption preserved", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "sunday-video-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "scenes-of-us-video-"));
   try {
     const d = append(empty(), "photo", "Am Sonntag.");
     d.music = false;

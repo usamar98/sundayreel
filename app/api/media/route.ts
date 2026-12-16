@@ -1,3 +1,4 @@
+import { mediaName } from "@/lib/brand";
 import { NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
 import { allowedFile, usage } from "@/lib/projects";
@@ -55,7 +56,10 @@ export async function GET(req: NextRequest) {
       q.get("sample") || "",
     );
     const type = allowedFile(p, s, id, download, q.get("book") === "1");
-    const name = "family-film." + (type === "text/vtt" ? "vtt" : "mp4");
+    const name = mediaName(
+      type,
+      p.jobs.some((job) => job.vertical === id),
+    );
     const headers = new Headers({
       "Content-Type": type,
       "Cache-Control": "private, no-store",

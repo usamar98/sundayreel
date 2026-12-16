@@ -1,3 +1,4 @@
+import { brand } from "../lib/brand";
 import { spawn } from "node:child_process";
 import { writeFile, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -52,7 +53,7 @@ export async function inspect(file: string, cwd = process.cwd()) {
       channels?: number;
       nb_frames?: string;
     }[];
-    format: { duration: string; size: string };
+    format: { duration: string; size: string; tags?: Record<string, string> };
   };
 }
 export async function checkWorker() {
@@ -103,10 +104,10 @@ export async function render({
   const dialogue = new Int16Array(48000 * total);
   for (const [i, s] of cuts.entries()) {
     signal?.throwIfAborted();
-    const source=s.voice||s.clip;
+    const source = s.voice || s.clip;
     if (!source || s.muted) continue;
     const delay = delays?.[i] ?? 0;
-    const len = Math.min(s.length - delay, s.voice?s.audioLength:s.length);
+    const len = Math.min(s.length - delay, s.voice ? s.audioLength : s.length);
     if (len <= 0) throw Error("No time for voice");
     await run(
       ff,
@@ -118,7 +119,7 @@ export async function render({
         "-protocol_whitelist",
         "file,pipe",
         "-ss",
-        String(s.voice?s.trim:0),
+        String(s.voice ? s.trim : 0),
         "-t",
         String(len),
         "-i",
@@ -196,6 +197,12 @@ export async function render({
       "aac",
       "-b:a",
       "192k",
+      "-map_metadata",
+      "-1",
+      "-metadata",
+      "title=" + brand,
+      "-metadata",
+      "artist=" + brand,
       "-movflags",
       "+faststart",
       "-t",

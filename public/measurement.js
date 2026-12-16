@@ -201,7 +201,7 @@
             ? {
                 items: [
                   {
-                    item_name: "Sunday Reel",
+                    item_name: ids.brand,
                     quantity: 1,
                     ...(buy ? { price: e.value } : {}),
                   },
@@ -221,5 +221,5 @@
         }),
       );
   });
-  parent.postMessage("sunday-reel:ready", location.origin);
+  parent.postMessage(ids.ready, location.origin);
 })();

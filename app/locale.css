@@ -76,6 +76,10 @@ html:lang(de) .hero h1 {
   }
 }
 @media (max-width: 360px) {
+  html:lang(de) .mast:has(.headActions) .brand {
+    font-size: 21px;
+    gap: 5px;
+  }
   .studio .mast .row > .languageSwitch svg {
     display: none;
   }

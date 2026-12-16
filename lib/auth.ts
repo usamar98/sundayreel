@@ -15,7 +15,8 @@ import {
   root,
 } from "./db";
 import { authorized, project, update } from "./projects";
-import { origin, limits } from "./catalog";
+import { hostedOrigin } from "./domain";
+import { limits } from "./catalog";
 import { supa } from "./store";
 import type { Project, Session } from "./model";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -119,7 +120,7 @@ export async function mail(
     epoch: film.epoch,
   };
   await set("magic", id, pending);
-  const resume = origin + localizedPath("/resume", locale);
+  const resume = hostedOrigin(process.env) + localizedPath("/resume", locale);
   if (local) {
     const url = resume + "#" + secret;
     if (p.id === film.id) return { url };

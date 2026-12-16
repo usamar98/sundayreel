@@ -1,4 +1,4 @@
-# Sunday Reel local implementation
+# Scenes of Us local implementation
 
 For external integration work and the launch gates, see [the delivery report](docs/delivery.md).
 

@@ -951,7 +951,8 @@ footer .check {
   }
 }
 @media print {
-  header,
+  header:not(.mast),
+  .mast > :not(.brand),
   footer,
   .btn,
   button,

@@ -1,3 +1,4 @@
+import { previousHost } from "../lib/domain";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
@@ -21,7 +22,7 @@ test("an origin rejection on public studio state must not report a broken privat
 });
 import { trustedSite } from "../lib/origins";
 test("project alias works with fallback canonical while unrelated hosts remain blocked", () => {
-  const names = ["sundayreel.vercel.app", "build-123.example"];
+  const names = [previousHost, "build-123.example"];
   const accepts = (host: string, src = "https://" + host) =>
     trustedSite(src, host, false, "http://127.0.0.1:3210", names);
   assert.ok(accepts(names[0]));

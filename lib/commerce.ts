@@ -1,6 +1,7 @@
+import { hostedOrigin } from "./domain";
+import { mailboxes } from "./contact";
 import Stripe from "stripe";
 import {
-  origin,
   proposedPricing,
   quote,
   planName,
@@ -23,6 +24,7 @@ import {
 } from "./projects";
 import type { Order, Project, Session } from "./model";
 import { projectRequirements } from "./timeline";
+const origin = hostedOrigin(process.env);
 function stripe() {
   const k = process.env.STRIPE_SECRET_KEY;
   ensure(
@@ -47,7 +49,7 @@ export async function ready() {
     ensure(
       origin.startsWith("https://") &&
         process.env.SUPABASE_PUBLISHABLE_KEY &&
-        process.env.NEXT_PUBLIC_SUPPORT,
+        mailboxes().support,
       "Delivery is being configured.",
       503,
     );
@@ -60,6 +62,7 @@ export async function checkout(
   hash: string,
   locale = "en-US",
   expected?: unknown,
+  returnOrigin = origin,
 ) {
   const de = locale === "de-DE" || locale === "de-AT";
   await ready();
@@ -158,6 +161,7 @@ export async function checkout(
     : await client.checkout.sessions.create(
         {
           mode: "payment",
+          branding_settings: { display_name: brand },
           locale: de ? "de" : "en",
           client_reference_id: o.id,
           metadata: { order: o.id },
@@ -177,8 +181,8 @@ export async function checkout(
               },
             },
           ],
-          success_url: origin + (de ? "/de" : "") + "/studio#delivery",
-          cancel_url: origin + (de ? "/de" : "") + "/studio#review",
+          success_url: returnOrigin + (de ? "/de" : "") + "/studio#delivery",
+          cancel_url: returnOrigin + (de ? "/de" : "") + "/studio#review",
         },
         { idempotencyKey: o.id },
       );

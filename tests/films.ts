@@ -49,6 +49,7 @@ async function main() {
         assert(Math.abs(+report.format.duration - length) < 0.1);
         const vtt = await readFile(file.replace(".mp4", ".vtt"), "utf8");
         assert(vtt.startsWith("WEBVTT"));
+        assert.doesNotMatch(vtt + JSON.stringify(report), /sunday[\W_]*reels?/i, file);
         for (const [i, line] of story.lines.entries()) {
           assert(
             vtt.replace(/\s+/g, " ").includes(line.replace(/\s+/g, " ")),

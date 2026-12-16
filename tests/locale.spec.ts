@@ -53,8 +53,8 @@ test("the language selector preserves sample, guest, query, personal text and fi
   page,
 }) => {
   test.skip(
-    new URL(process.env.BASE || origin).hostname !== "127.0.0.1" ||
-      process.env.REEL_MODE === "cloud",
+    new URL(process.env.BASE || "http://127.0.0.1:3210").hostname !==
+      "127.0.0.1" || process.env.REEL_MODE === "cloud",
     "Local fixtures only",
   );
   await page.goto("/studio?occasion=retirement");
@@ -92,8 +92,8 @@ test("German preview renders real German subtitles and local confirmation retain
   page,
 }) => {
   test.skip(
-    new URL(process.env.BASE || origin).hostname !== "127.0.0.1" ||
-      process.env.REEL_MODE === "cloud",
+    new URL(process.env.BASE || "http://127.0.0.1:3210").hostname !==
+      "127.0.0.1" || process.env.REEL_MODE === "cloud",
     "Local fixtures only",
   );
   await page.goto("/de/studio?occasion=anniversary");

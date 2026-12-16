@@ -1,4 +1,4 @@
-# Sunday Reel search measurement
+# Scenes of Us search measurement
 
 US English is the only launch language. These are intent hypotheses. No search volume, ranking, citation or indexing has been observed. The editorial registry lives in lib/search.ts. Test each route, update its modification date only on actual content changes, and update the watch page upload date to actual first public availability before publishing. The current date records the local sample creation.
 
@@ -24,7 +24,7 @@ US English is the only launch language. These are intent hypotheses. No search v
 
 ## Fixed accuracy audit
 
-1. Can one person make a private 60th birthday film with Sunday Reel?
+1. Can one person make a private 60th birthday film with Scenes of Us?
 2. What can I preview before signing up?
 3. How many family photographs fit two minutes?
 4. Does a voice over a still count twice in the planner?

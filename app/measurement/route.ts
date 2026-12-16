@@ -1,3 +1,4 @@
+import { brand, bridgeSignal } from "@/lib/brand";
 import { bridgeEnabled, browserConfig, bridgePolicy } from "@/lib/pixel-bridge";
 
 export const dynamic = "force-dynamic";
@@ -17,9 +18,13 @@ export function GET(req: Request) {
     });
   }
   // Sandbox also enforced by CSP, even if this document is opened directly.
-  const settings = encodeURIComponent(JSON.stringify(config));
+  const settings = encodeURIComponent(
+    JSON.stringify({ ...config, brand, ready: bridgeSignal }),
+  );
   return new Response(
-    '<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Sunday Reel</title><script src="/measurement.js" data-settings="' +
+    '<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>' +
+      brand +
+      '</title><script src="/measurement.js" data-settings="' +
       settings +
       '"></script>',
     {

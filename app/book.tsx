@@ -1,4 +1,5 @@
 "use client";
+import { brand, bookName, filmName } from "@/lib/brand";
 import { useLocale } from "@/app/locale";
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
@@ -22,7 +23,7 @@ declare global {
 }
 const sources = ["photo", "pair", "film", "captions", "voice", "clip"] as const;
 function links(data: ReaderData, gift: boolean) {
-  const copy = structuredClone(data);
+  const copy = { ...structuredClone(data), filmName, brand };
   for (const page of copy.cover ? [copy.cover, ...copy.pages] : copy.pages)
     for (const k of sources) {
       const key = page[k];
@@ -71,13 +72,13 @@ async function offline(data: ReaderData) {
     ["Fraunces", "DM-Sans", "Caveat"].map((k) => source(k + ".txt")),
   );
   const safe = (x: unknown) => JSON.stringify(x).replaceAll("<", "\\u003c");
-  const html = `<!doctype html><html lang="${copy.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Sunday Reel</title><style>body{margin:0;background:#e6dac5}${css}</style><main class="rb-reader"></main><script type="application/json" id="licenses">${safe(notices)}</script><script>${await source("reader.js")}
+  const html = `<!doctype html><html lang="${copy.lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>${brand} | ${copy.lang === "de" ? "Erinnerungsbuch" : "Family Memory Book"}</title><style>body{margin:0;background:#e6dac5}${css}</style><main class="rb-reader"></main><footer style="padding:0 1em 1em;text-align:center;color:#574b3d;font:1.2em Georgia,serif">${brand}</footer><script type="application/json" id="licenses">${safe(notices)}</script><script>${await source("reader.js")}
 const data=${safe(copy)},files=${safe(embedded)};
 for(const p of data.cover?[data.cover,...data.pages]:data.pages)for(const key of ${safe(sources)})if(p[key])p[key]=files[p[key]];
 window.openReelBook(document.querySelector('main'),data);</script></html>`;
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
-  a.download = "Sunday-Reel.html";
+  a.download = bookName;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }

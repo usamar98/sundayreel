@@ -1,3 +1,7 @@
+import { brand, bookName, filmName } from "../lib/brand";
+import QRCode from "qrcode";
+import sharp from "sharp";
+import { execFileSync } from "node:child_process";
 import { test, expect, type Page } from "@playwright/test";
 import { lines } from "./fixture";
 import path from "node:path";
@@ -145,6 +149,11 @@ test("personal preview, review, checkout, watch and delete", async ({
   await btn("Pay $69 in test mode").click();
   const download = page.getByRole("link", { name: "Download MP4" });
   await expect(download).toBeVisible({ timeout: 100000 });
+  const savedFilm = page.waitForEvent("download");
+  await download.click();
+  const mp4 = await savedFilm;
+  expect(mp4.suggestedFilename()).toBe(filmName);
+  expect(await mp4.failure()).toBeNull();
   await page.getByText(/Allow film and offline book downloads/).click();
   await btn("Create private gift link").click();
   await expect(page.locator(".giftCard img")).toBeVisible();
@@ -152,6 +161,31 @@ test("personal preview, review, checkout, watch and delete", async ({
   const link = await page
     .getByLabel("Private link", { exact: true })
     .inputValue();
+  expect(new URL(link).origin).toBe(new URL(page.url()).origin);
+  expect(new URL(link).pathname).toBe("/gift");
+  await expect(page.locator(".giftCard")).toContainText(brand);
+  const qr = await page.locator(".giftCard img").getAttribute("src");
+  // Chrome and Node use different PNG compressors. Compare the printed
+  // pattern, keeping grant URLs and image bytes out of assertion output.
+  const pixels = Buffer.from(qr!.split(",")[1], "base64");
+  const reference = await QRCode.toBuffer(link, { width: 360, margin: 3 });
+  const mono = (b: Buffer) => sharp(b).greyscale().raw().toBuffer();
+  expect((await mono(pixels)).equals(await mono(reference))).toBe(true);
+  if (process.env.QA_DECODE_QR === "1") {
+    const decoded = execFileSync(
+      "python",
+      [
+        "-c",
+        "import cv2,numpy,sys; im=cv2.imdecode(numpy.frombuffer(sys.stdin.buffer.read(),dtype=numpy.uint8),0); sys.stdout.write(cv2.QRCodeDetector().detectAndDecode(im)[0])",
+      ],
+      { input: pixels, encoding: "utf8", windowsHide: true },
+    );
+    expect(decoded === link).toBe(true);
+  }
+  const email = page.locator('a[href^="mailto:?subject="]').last();
+  expect(
+    new URL((await email.getAttribute("href"))!).searchParams.get("subject"),
+  ).toContain(brand);
   const receiver = await browser.newPage({
     viewport: { width: 390, height: 844 },
   });
@@ -170,7 +204,9 @@ test("personal preview, review, checkout, watch and delete", async ({
   const exportWait = receiver.waitForEvent("download", { timeout: 60000 });
   await btnFor(receiver, "Download offline book").click();
   const file = path.resolve(".private/fixture-book.html");
-  await (await exportWait).saveAs(file);
+  const exported = await exportWait;
+  expect(exported.suggestedFilename()).toBe(bookName);
+  await exported.saveAs(file);
   const html = await readFile(file, "utf8");
   expect(html.includes("/api/media")).toBe(false);
   expect(html.includes(link)).toBe(false);
@@ -178,6 +214,8 @@ test("personal preview, review, checkout, watch and delete", async ({
   const offline = await browser.newPage();
   await offline.context().setOffline(true);
   await offline.goto(pathToFileURL(file).href);
+  await expect(offline).toHaveTitle(brand + " | Family Memory Book");
+  await expect(offline.locator("footer")).toHaveText(brand);
   await expect(offline.locator(".rb-copy")).toContainText("One ticket");
   await offline.getByText("View cover").click();
   await expect(offline.locator(".rb-cover h2")).toContainText("Dad");

@@ -1,4 +1,4 @@
-# Sunday Reel example library
+# Scenes of Us example library
 
 These are fictional demonstrations. The 36 WebP photographs in `public/films` are original generated illustrations in a photographic style. No customer media was used. The Dad film and the 92-second documentary use the existing fictional material in [public/stills](../public/stills/). The first two new families were developed as related sets so that wardrobes, objects and rooms carry across the decades. The photographs show an imagined passage of time.
 

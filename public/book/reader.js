@@ -6,6 +6,10 @@ window.openReelBook = function (root, data, initial = 0, changed) {
     back = false;
   const de = (data.controls ?? data.lang) === "de",
     tr = (en, ge) => (de ? ge : en);
+  if (data.brand) {
+    if (root.tagName !== "MAIN") root.setAttribute("role", "region");
+    root.setAttribute("aria-label", data.brand + " · " + tr("Memory book", "Erinnerungsbuch"));
+  }
   function el(parent, tag, cls, text) {
     const n = document.createElement(tag);
     n.className = cls || "";
@@ -212,7 +216,7 @@ window.openReelBook = function (root, data, initial = 0, changed) {
         );
       if (mode === "watch" && data.download && p.start == null) {
         const a = el(tools, "a", "", tr("Save film", "Film speichern"));
-        a.download = "Sunday-Reel.mp4";
+        a.download = data.filmName;
         a.href = src.startsWith("/api/") ? src + "&download=1" : src;
       }
     } else if (mode === "compare") {

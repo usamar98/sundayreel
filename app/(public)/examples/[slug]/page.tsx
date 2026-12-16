@@ -1,3 +1,4 @@
+import { brandConfig } from "@/lib/brand";
 import { readFile } from "node:fs/promises";
 import { notFound } from "next/navigation";
 import { serverLocale } from "@/lib/server-locale";
@@ -61,6 +62,7 @@ export default async function Example(props: Props) {
     }));
   const structured = {
     "@type": "VideoObject",
+    publisher: { "@id": origin + "/#organization" },
     name: s.title,
     description: s.description,
     thumbnailUrl: [origin + s.poster],
@@ -142,7 +144,13 @@ export default async function Example(props: Props) {
             {de
               ? "Fiktives Beispiel mit KI-generierten Fotos, eigener Instrumentalmusik und eingeblendeten Texten."
               : "Fictional example with AI-generated photographs, original instrumental music and onscreen captions."}{" "}
-            <a className="inlineLink" download href={s.captions}>
+            <a
+              className="inlineLink"
+              download={
+                brandConfig.filePrefix + "-" + s.captions.split("/").pop()
+              }
+              href={s.captions}
+            >
               {de ? "Untertitel herunterladen" : "Download captions"}
             </a>
           </small>

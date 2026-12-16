@@ -57,6 +57,8 @@ export function alternates(path: string, locale: Locale = "en-US") {
   const languages = Object.fromEntries(
     locales.map((l) => [l, origin + localizedPath(path, l)]),
   );
+  languages.en = languages["en-US"];
+  languages.de = languages["de-DE"];
   languages["x-default"] = languages["en-US"];
   return { canonical: origin + localizedPath(path, locale), languages };
 }

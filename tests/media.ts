@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import encoder from "@ffmpeg-installer/ffmpeg";
 import { render, inspect } from "../worker/render";
 import { append, empty, estimate } from "../lib/timeline";
+import { brand } from "../lib/brand";
 import { lines } from "./fixture";
 import { randomUUID } from "node:crypto";
 const cmd = promisify(execFile);
@@ -47,6 +48,8 @@ async function main() {
       estimate(4, 15, 10, [2], [], 10),
     );
     assert.equal(report.report.streams[0].height, 720);
+    assert.equal(report.report.format.tags?.title, brand);
+    assert.equal(report.report.format.tags?.artist, brand);
     const pcm = path.join(dir, "audio.raw");
     await cmd(encoder.path, [
       "-v",

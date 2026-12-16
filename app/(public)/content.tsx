@@ -1,3 +1,6 @@
+import { mailboxes } from "@/lib/contact";
+import { brandConfig } from "@/lib/brand";
+import { answers } from "@/lib/answers";
 import { serverLocale } from "@/lib/server-locale";
 import { Start } from "../ui";
 import { Plans } from "./plans";
@@ -11,7 +14,7 @@ import {
   sampleLines,
   samplePath,
   sampleTitle,
-  support,
+  brand,
   clock,
 } from "@/lib/catalog";
 import { Structure } from "./structure";
@@ -109,7 +112,15 @@ async function Example() {
         {t(
           "An opening from a daughter to her dad for his 60th. A synthetic narrator reads her words over an original piano and cello score. The photographs and animated drive are fictional.",
         )}{" "}
-        <a href={de ? "/films/the-long-way-home.de.vtt" : "/long-way.vtt"}>
+        <a
+          download={
+            brandConfig.filePrefix +
+            "-The-Long-Way-Home." +
+            (de ? "de" : "en") +
+            ".vtt"
+          }
+          href={de ? "/films/the-long-way-home.de.vtt" : "/long-way.vtt"}
+        >
           {t("Download English captions")}
         </a>
       </p>
@@ -262,7 +273,7 @@ async function Pricing() {
   );
 }
 async function Help() {
-  const { t } = await serverLocale();
+  const { t, locale, href, de } = await serverLocale();
   return (
     <>
       <h1>{t("Film help")}</h1>
@@ -273,6 +284,21 @@ async function Help() {
         {limits.guestDays} {t("days.")}
       </p>
       <Start label={t("Find my film")} path="/studio#resume" />
+      <h2>
+        {de ? "So funktioniert " : "How to use "}
+        {brand}
+      </h2>
+      {answers(locale).map(({ id, title, answer, path, link }) => (
+        <Q key={id} id={id} title={title}>
+          {answer}
+          {path && (
+            <>
+              {" "}
+              <a href={href(path)}>{link}</a>
+            </>
+          )}
+        </Q>
+      ))}
       <h2>{t("Before the party")}</h2>
       <Q id="offline" title={t("Can I play it without Wi-Fi?")}>
         {t(
@@ -313,7 +339,10 @@ async function Help() {
     </>
   );
 }
-async function Contact() {
+async function Contact({ privacy = false }: { privacy?: boolean }) {
+  const addresses = mailboxes();
+  const support =
+    (privacy && addresses.privacy) || addresses.support || addresses.hello;
   const { t, href } = await serverLocale();
   return (
     <>
@@ -386,7 +415,7 @@ async function Privacy() {
         )}
       </p>
       <Start label={t("Open my film")} path="/studio#resume" />
-      <Contact />
+      <Contact privacy />
     </>
   );
 }

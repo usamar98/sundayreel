@@ -252,7 +252,10 @@ async function roadside(photo: Image, w: number, h: number): Promise<Draw> {
     tw = Math.round(w * scale),
     th = Math.round((tw * photo.height) / photo.width);
   const window = await loadImage(
-    await sharp("worker/assets/sunday/window.webp").blur(1.48).png().toBuffer(),
+    await sharp("worker/assets/the-long-way-home/window.webp")
+      .blur(1.48)
+      .png()
+      .toBuffer(),
   );
   const glass = await loadImage(
     await sharp("public/stills/meadow.webp")
