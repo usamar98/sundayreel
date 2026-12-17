@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import postgres from "postgres";
+import { postgresRecords, type RecordRow as Row } from "./postgres-records";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
@@ -8,7 +9,9 @@ export const cloud = process.env.REEL_MODE === "cloud";
 export const local =
   !cloud &&
   !process.env.VERCEL &&
-  ["127.0.0.1", "localhost"].includes(new URL(hostedOrigin(process.env)).hostname);
+  ["127.0.0.1", "localhost"].includes(
+    new URL(hostedOrigin(process.env)).hostname,
+  );
 export const root = path.resolve(process.env.REEL_DATA || ".private");
 export const token = () => randomBytes(32).toString("base64url");
 export const digest = (s: string) =>
@@ -29,19 +32,22 @@ export function ensure(
 ): asserts v {
   if (!v) throw new Problem(message, status);
 }
-let pg: ReturnType<typeof postgres> | undefined, db: DatabaseSync | undefined;
+let pg: ReturnType<typeof postgresRecords> | undefined,
+  db: DatabaseSync | undefined;
 function remote() {
   ensure(
     cloud && process.env.DATABASE_URL,
     "The database is unavailable.",
     503,
   );
-  return (pg ??= postgres(process.env.DATABASE_URL, {
-    ssl: "require",
-    prepare: false,
-    max: 3,
-    idle_timeout: 20,
-  }));
+  return (pg ??= postgresRecords(
+    postgres(process.env.DATABASE_URL, {
+      ssl: "require",
+      prepare: false,
+      max: 3,
+      idle_timeout: 20,
+    }),
+  ));
 }
 function sqlite() {
   ensure(local, "Private storage is unavailable. Please try again later.", 503);
@@ -54,14 +60,8 @@ function sqlite() {
   }
   return db;
 }
-type Row = { id: string; rev: number; body: string };
 async function read(kind: string, id: string): Promise<Row | undefined> {
-  if (cloud)
-    return (
-      await remote()<
-        Row[]
-      >`select id,rev,body::text from reel.records where kind=${kind} and id=${id}`
-    )[0];
+  if (cloud) return remote().read(kind, id);
   return sqlite()
     .prepare("select * from records where kind=? and id=?")
     .get(kind, id) as Row | undefined;
@@ -72,9 +72,7 @@ export async function get<T>(kind: string, id: string): Promise<T | undefined> {
 }
 export async function list<T>(kind: string, workOnly = false) {
   const rows = cloud
-    ? await remote()<
-        Row[]
-      >`select id,rev,body::text from reel.records where kind=${kind} and (${!workOnly} or body @? '$.jobs[*] ? (@.status == "queued" || @.status == "running")')`
+    ? await remote().list(kind, workOnly)
     : (sqlite()
         .prepare(
           "select * from records where kind=?" +
@@ -96,17 +94,10 @@ export async function change<T, R>(
     const row = await read(kind, id);
     const [value, result] = apply(row ? JSON.parse(row.body) : undefined);
     const body = JSON.stringify(value);
-    if (!row && !value) return result;
+    if (!row && value === undefined) return result;
     let changed;
     if (cloud) {
-      const sql = remote();
-      changed = (
-        await (!row
-          ? sql`insert into reel.records(kind,id,body) values(${kind},${id},${body}::jsonb) on conflict do nothing`
-          : value === undefined
-            ? sql`delete from reel.records where kind=${kind} and id=${id} and rev=${row.rev}`
-            : sql`update reel.records set rev=rev+1,body=${body}::jsonb where kind=${kind} and id=${id} and rev=${row.rev}`)
-      ).count;
+      changed = await remote().write(kind, id, body, row?.rev);
     } else {
       const sql = sqlite();
       changed = (

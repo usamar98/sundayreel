@@ -73,20 +73,24 @@ export async function auth(
     const s = await get<Session>("session", digest(cookie));
     if (s && s.scope === scope) {
       const p = await get<Project>("project", s.pid);
-      if (
-        !create ||
-        (p &&
-          p.epoch === s.epoch &&
-          p.expires > Date.now() &&
-          s.until > Date.now())
-      ) {
+      const active =
+        p &&
+        p.epoch === s.epoch &&
+        p.expires > Date.now() &&
+        s.until > Date.now();
+      if (active || scope !== "owner") {
         authorized(p, s);
         if (s.scope !== "owner" && !s.actor) s.actor = digest(cookie);
         return { p, s };
       }
     }
   }
-  ensure(create && scope === "owner", "Open your private link again.", 403);
+  ensure(scope === "owner", "Open your private link again.", 403);
+  ensure(
+    create,
+    "Your Studio session has ended. Copy any unsaved text, allow cookies and reopen Studio or your saved film.",
+    403,
+  );
   const p = project();
   p.demo = !!sample;
   await init?.(p);

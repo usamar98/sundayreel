@@ -37,10 +37,25 @@ function stripe() {
   );
   return new Stripe(k);
 }
-export async function ready() {
+async function workerOnline() {
   const beat = await get<{ at: number }>("system", "worker");
+  return !!beat && beat.at > Date.now() - 45000;
+}
+// Do not spend the preview budget or queue a job no worker can pick up.
+// Local development also supports running the worker manually with --once.
+export async function previewService() {
+  if (local) return "ready";
+  if (!(await workerOnline().catch(() => false))) return "offline";
+  const cents = Number(process.env.PREVIEW_RESERVE_CENTS);
+  return Number.isFinite(cents) &&
+    cents > 0 &&
+    Number(process.env.DAILY_CAP_CENTS) >= cents
+    ? "ready"
+    : "unconfigured";
+}
+export async function ready() {
   ensure(
-    beat && beat.at > Date.now() - 45000,
+    await workerOnline(),
     "Rendering is offline. Your film is saved. Try again when the worker is available.",
     503,
   );

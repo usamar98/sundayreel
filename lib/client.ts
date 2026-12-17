@@ -18,6 +18,12 @@ export function sampleKey() {
 // A tab may outlive its cookie when another invitation is opened. This marker
 // can only reject stale posts. It cannot grant access to any media or project.
 const rooms = new Map<string, string>();
+// A different tab can change the owner cookie. This id only detects a
+// mismatch. The server still derives the actual project from its cookie.
+let studioProject: string | undefined;
+export function bindStudio(id?: string) {
+  studioProject = id;
+}
 export async function api<T = Record<string, never>>(
   action: string,
   body: object = {},
@@ -33,6 +39,7 @@ export async function api<T = Record<string, never>>(
       "Content-Type": "application/json",
       "X-Reel-Locale": locale,
       "X-Reel-Sample": sampleKey(),
+      ...(studioProject && !room ? { "X-Reel-Project": studioProject } : {}),
     },
     body: JSON.stringify(binding ? { ...body, binding } : body),
     cache: "no-store",
@@ -41,9 +48,11 @@ export async function api<T = Record<string, never>>(
       t("Connection interrupted. Check your internet and try again."),
     );
   });
-  const j = await r
-    .json()
-    .catch(() => ({ error: "Could not connect. Please retry." }));
+  const invalid = () => Error(t("Could not connect. Please retry."));
+  const j = await r.json().catch(() => {
+    throw invalid();
+  });
+  if (!j || typeof j !== "object") throw invalid();
   if (!r.ok) throw Error(t(j.error || "Please try again."));
   if (action === "open" && room && typeof j.binding === "string") {
     rooms.set(room, j.binding);

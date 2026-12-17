@@ -7,6 +7,7 @@ import { lines } from "./fixture";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { readFile } from "node:fs/promises";
+const fixtureDir = process.env.REEL_DATA || "test-results/buyer";
 async function capture(page: Page, name: string) {
   await expect
     .poll(() => page.evaluate(() => document.body.scrollWidth <= innerWidth))
@@ -154,6 +155,7 @@ test("personal preview, review, checkout, watch and delete", async ({
   const mp4 = await savedFilm;
   expect(mp4.suggestedFilename()).toBe(filmName);
   expect(await mp4.failure()).toBeNull();
+  await mp4.saveAs(path.resolve(fixtureDir, "fixture.mp4"));
   await page.getByText(/Allow film and offline book downloads/).click();
   await btn("Create private gift link").click();
   await expect(page.locator(".giftCard img")).toBeVisible();
@@ -203,7 +205,7 @@ test("personal preview, review, checkout, watch and delete", async ({
   );
   const exportWait = receiver.waitForEvent("download", { timeout: 60000 });
   await btnFor(receiver, "Download offline book").click();
-  const file = path.resolve(".private/fixture-book.html");
+  const file = path.resolve(fixtureDir, "fixture-book.html");
   const exported = await exportWait;
   expect(exported.suggestedFilename()).toBe(bookName);
   await exported.saveAs(file);
@@ -268,7 +270,7 @@ function btnFor(page: Page, name: string) {
   return page.getByRole("button", { name, exact: true });
 }
 test("downloaded fixture plays offline", async ({ page, context }) => {
-  const file = path.resolve(".private/fixture.mp4");
+  const file = path.resolve(fixtureDir, "fixture.mp4");
   expect((await readFile(file)).length).toBeGreaterThan(10000);
   await context.setOffline(true);
   await page.goto(pathToFileURL(file).href);

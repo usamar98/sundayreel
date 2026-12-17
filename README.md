@@ -50,7 +50,7 @@ Once a film is delivered, download the MP4, create a gift link and print the QR 
 - `npm run test` runs unit, structured-output, Stripe signature and embedded Postgres migration tests. The embedded database has test roles and a simulated storage schema.
 - `npm run seed` uses the running local server and worker for a disposable eight-photo purchase. It writes the independent fictional full-length download to .private/fixture.mp4, stores captions beside it, then deletes the project. Never target a live service.
 - `npm run seed:narrated` runs a private local purchase with the fictional Saturday Bus screenplay, 11 photographs and five offline narration takes. It writes .private/the-saturday-bus.mp4 and .private/the-saturday-bus.vtt and deletes the project.
-- `npm run e2e` runs Playwright against the local server. Run the seed first for the offline test. The browser suite uses installed Chrome. The default port is 3210.
+- `npm run e2e` runs Playwright against the local server and worker. The offline test uses the film downloaded during the test purchase. The browser suite uses installed Chrome. The default port is 3210.
 - `npm run test:media` checks other edition lengths, audio trim, side-by-side composition, rotation, vertical output and streams. `npm run test:recovery` uses a fresh local test database for failed worker recovery.
 - `npm run lab` checks key templates and writes local metrics. `node scripts/layout.mjs` captures four viewports. `npm run lint`, `npm run typecheck` and `npm run build` are the release gates.
 - `npm run report` prints the operator funnel. No ad spend is assumed. [Search measurement](docs/search-measurement.md) is documented separately. The operator keeps campaign plans and budgets locally.

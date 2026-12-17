@@ -1,4 +1,4 @@
-import { bookPhotos, projectBook } from "./book";
+import { bookPhotos, bookSchema, projectBook } from "./book";
 import {
   activeTerms,
   catalogVersion,
@@ -53,7 +53,9 @@ export const version = (d: Draft, opening = false) =>
   digest(
     JSON.stringify({
       renderVersion: 2,
-      book: opening ? undefined : d.book,
+      // JSONB reorders object keys. Use the original draft schema order so
+      // saving and reloading a book cannot invalidate a reviewed proof.
+      book: opening || !d.book ? undefined : bookSchema.parse(d.book),
       language: d.language,
       tone: d.tone,
       name: d.name,

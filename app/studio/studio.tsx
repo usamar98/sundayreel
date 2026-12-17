@@ -21,7 +21,7 @@ import {
   Film,
   LoaderCircle,
 } from "lucide-react";
-import { api, media, tracking, browserValue } from "@/lib/client";
+import { api, bindStudio, media, tracking, browserValue } from "@/lib/client";
 import {
   question,
   limits,
@@ -58,6 +58,9 @@ import { StoryHelper } from "./story-helper";
 import { Share, Guests } from "./sharing";
 type Step =
   "start" | "opening" | "board" | "review" | "pay" | "delivery" | "resume";
+type StudioState = Studio & {
+  previewService: "ready" | "offline" | "unconfigured";
+};
 export type Run = (work: () => Promise<void>) => void;
 const date = (n: number, locale: string) =>
   new Date(n).toLocaleDateString(locale, {
@@ -81,6 +84,8 @@ export default function StudioApp() {
     [typed, type] = useState(""),
     [voice, record] = useState<Asset>();
   const [cutPlaying, activity] = useState(false);
+  const [service, setService] =
+    useState<StudioState["previewService"]>("ready");
   const [confirm, confirmFilm] = useState(false),
     [played, play] = useState(false),
     [destroy, ask] = useState(false),
@@ -88,6 +93,8 @@ export default function StudioApp() {
     [readyAt, mark] = useState(0);
   const latest = useRef<Draft | null>(null),
     saved = useRef<Draft | null>(null),
+    dirty = useRef(false),
+    saveError = useRef(""),
     rev = useRef(0),
     timer = useRef<ReturnType<typeof setTimeout>>(undefined),
     writing = useRef<Promise<void> | null>(null);
@@ -98,6 +105,7 @@ export default function StudioApp() {
   };
   const reset = (v: Studio) => {
     update(v);
+    dirty.current = false;
     saved.current = latest.current = v.draft;
     display(v.draft);
     say("Saved privately");
@@ -125,22 +133,32 @@ export default function StudioApp() {
   };
   async function flush() {
     clearTimeout(timer.current);
-    if (writing.current) await writing.current;
+    // Timers, visibility changes and explicit actions all share one writer.
+    // A later edit drains after the previous response supplies its revision.
+    if (writing.current) return writing.current;
     if (!latest.current || latest.current === saved.current) return;
-    const draft = latest.current;
     say("Saving…");
-    writing.current = api<Studio>("save", {
-      draft,
-      revision: rev.current,
-      unlock: unlock.current,
-    })
-      .then((v) => {
+    writing.current = (async () => {
+      while (latest.current && latest.current !== saved.current) {
+        const draft = latest.current;
+        const unlocking = unlock.current;
+        const v = await api<Studio>("save", {
+          draft,
+          revision: rev.current,
+          unlock: unlocking,
+        });
         update(v);
         saved.current = draft;
-        unlock.current = "";
-        say("Saved privately");
-      })
+        if (unlock.current === unlocking) unlock.current = "";
+      }
+      dirty.current = false;
+      const previous = saveError.current;
+      if (previous) warn((message) => (message === previous ? "" : message));
+      saveError.current = "";
+      say("Saved privately");
+    })()
       .catch((e) => {
+        saveError.current = e instanceof Error ? e.message : "Please retry.";
         say("Unsaved changes");
         throw e;
       })
@@ -148,7 +166,6 @@ export default function StudioApp() {
         writing.current = null;
       });
     await writing.current;
-    if (latest.current !== draft) await flush();
   }
   function edit(value: Draft, id?: string) {
     if (id) unlock.current = id;
@@ -187,6 +204,7 @@ export default function StudioApp() {
       };
     }
     latest.current = value;
+    dirty.current = true;
     display(value);
     say("Saving…");
     clearTimeout(timer.current);
@@ -195,7 +213,8 @@ export default function StudioApp() {
     }, 450);
   }
   const refresh = async () => {
-    const v = await api<Studio>("state", tracking());
+    const v = await api<StudioState>("state", tracking());
+    setService(v.previewService);
     if (v.revision === rev.current) set(v);
     return v;
   };
@@ -212,16 +231,19 @@ export default function StudioApp() {
     // A development strict-mode remount should not mint a second owner cookie.
     const init = Promise.resolve().then(() => {
       if (!active) return;
-      return api<Studio>("state", { ...params, demo: sample });
+      return api<StudioState>("state", { ...params, demo: sample });
     });
     init
       .then((v) => {
         if (!active || !v) return;
+        bindStudio(v.id);
+        setService(v.previewService);
         reset(v);
         agree(!!v.rights);
         trySample(sample || v.demo);
         const first = v.draft.scenes[0];
         if (!first) {
+          record(v.assets.find((a) => a.id === v.draft.openingVoice));
           const planned = browserValue("sr-plan");
           const occasion = q.get("occasion") as Occasion;
           const tier = q.get("edition") as Tier;
@@ -241,7 +263,7 @@ export default function StudioApp() {
             market: availableMarkets(selectedTier).includes(market)
               ? market
               : "US",
-            group: q.get("group") === "1",
+            group: v.revision ? v.draft.group : q.get("group") === "1",
             plan: planned || v.draft.plan,
           };
           display(start);
@@ -274,19 +296,19 @@ export default function StudioApp() {
       })
       .catch(fail);
     const protect = (e: BeforeUnloadEvent) => {
-      if (latest.current !== saved.current && latest.current?.scenes.length) {
+      if (dirty.current) {
         e.preventDefault();
         e.returnValue = true;
       }
     };
     const persist = () => {
-      if (document.hidden && latest.current?.scenes.length)
-        void flush().catch(fail);
+      if (document.hidden && dirty.current) void flush().catch(fail);
     };
     window.addEventListener("beforeunload", protect);
     document.addEventListener("visibilitychange", persist);
     return () => {
       active = false;
+      bindStudio();
       clearTimeout(timer.current);
       window.removeEventListener("beforeunload", protect);
       document.removeEventListener("visibilitychange", persist);
@@ -419,6 +441,7 @@ export default function StudioApp() {
       throw Error("Confirm your media permissions before uploading.");
     let current = latest.current!;
     for (const [n, file] of files.entries()) {
+      let attached = false;
       try {
         say("Uploading " + (n + 1) + " of " + files.length);
         const a = await sendFile(file);
@@ -457,10 +480,14 @@ export default function StudioApp() {
                   : "Memories",
           }));
         edit(current);
+        attached = true;
         await flush();
       } catch (e) {
-        retry(files.slice(n));
-        say("Upload interrupted");
+        // The photo may already be stored and only the draft save failed.
+        // Never upload it a second time when retrying that save.
+        const remaining = files.slice(attached ? n + 1 : n);
+        retry(remaining.length ? remaining : undefined);
+        if (!attached) say("Upload interrupted");
         throw e;
       }
     }
@@ -478,6 +505,10 @@ export default function StudioApp() {
       play(false);
       confirmFilm(false);
     }
+    // Playback works without the remote renderer. Recheck on each explicit
+    // attempt so a recovered worker can be used without reloading the draft.
+    if (service !== "ready" && (await refresh()).previewService !== "ready")
+      return;
     try {
       await api("preview", { full });
       await refresh();
@@ -510,7 +541,16 @@ export default function StudioApp() {
     next(res.paid ? "delivery" : "pay");
   }
   const jobStatus = (j?: Studio["jobs"][number]) =>
-    j?.status === "failed" ? (
+    step !== "delivery" &&
+    service !== "ready" &&
+    !j?.output &&
+    (!j || j.status === "queued") ? (
+      <p role="status">
+        {t(
+          "MP4 rendering is unavailable. Play your browser preview and try rendering later.",
+        )}
+      </p>
+    ) : j?.status === "failed" ? (
       <div role="alert">
         {t("Render failed. Your order is safe.")}
         <button
@@ -635,20 +675,26 @@ export default function StudioApp() {
         {error && (
           <div role="alert" className="alert">
             {t(error)}
-            <button
-              className="plain"
-              onClick={() =>
-                run(async () => {
-                  if (retryFile) await add(retryFile);
-                  else {
+            {retryFile || status === "Unsaved changes" ? (
+              <button
+                className="plain"
+                onClick={() =>
+                  run(async () => {
                     await flush();
-                    await refresh();
-                  }
-                })
-              }
-            >
-              {t("Retry save")}
-            </button>
+                    if (retryFile) await add(retryFile);
+                    else await refresh();
+                  })
+                }
+              >
+                {retryFile
+                  ? t("Retry upload", "Upload erneut versuchen")
+                  : t("Retry save")}
+              </button>
+            ) : (
+              <button className="plain" onClick={() => warn("")}>
+                {t("Dismiss", "Schließen")}
+              </button>
+            )}
           </div>
         )}
         {step === "start" && (
@@ -768,6 +814,7 @@ export default function StudioApp() {
                         audioLength: Math.min(15, a.seconds),
                         trim: 0,
                       });
+                    else fields({ openingVoice: a.id });
                   })
                 }
               />
@@ -1344,7 +1391,9 @@ export default function StudioApp() {
                 onClick={() =>
                   run(async () => {
                     clearTimeout(timer.current);
+                    await writing.current?.catch(() => {});
                     await api("delete", { confirm: true });
+                    dirty.current = false;
                     latest.current = saved.current;
                     location.replace(href("/studio"));
                   })

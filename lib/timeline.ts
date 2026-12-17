@@ -54,6 +54,7 @@ export const draftSchema = z.object({
     .regex(/^[a-z-]{1,64}$/)
     .optional(),
   openingText: words.optional(),
+  openingVoice: id.optional(),
   name: z.string().trim().max(48),
   occasion: z.enum(
     Object.keys(occasions) as [
@@ -157,6 +158,7 @@ export function append(
   };
   return {
     ...d,
+    openingVoice: undefined,
     sources: [...d.sources, source],
     scenes: [...d.scenes, scene],
     datesReviewed: false,
@@ -318,6 +320,8 @@ export function validate(
     );
   if (
     !validBook(d) ||
+    (d.openingVoice &&
+      (d.scenes.length > 0 || valid(d.openingVoice)?.kind !== "audio")) ||
     !available.includes(d.tier) ||
     new Set(d.scenes.map((s) => s.id)).size !== d.scenes.length ||
     new Set(d.sources.map((s) => s.id)).size !== d.sources.length

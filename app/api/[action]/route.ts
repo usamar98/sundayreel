@@ -1,4 +1,5 @@
 import { isLocale } from "@/lib/locales";
+import { isDeepStrictEqual } from "node:util";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { auth, mail, verify } from "@/lib/auth";
@@ -13,7 +14,13 @@ import {
   purge,
   paid,
 } from "@/lib/projects";
-import { cancelCheckout, checkout, ready, webhook } from "@/lib/commerce";
+import {
+  cancelCheckout,
+  checkout,
+  previewService,
+  ready,
+  webhook,
+} from "@/lib/commerce";
 import { ticket, complete, localUpload } from "@/lib/uploads";
 import {
   draftSchema,
@@ -142,14 +149,20 @@ async function handle(req: NextRequest, action: string) {
     return {};
   }
   const sc = scope(b.scope);
+  const expected = sc === "owner" ? req.headers.get("x-reel-project") : null;
   const { s, p } = await auth(
     sc,
-    action === "state",
+    action === "state" && expected === null,
     req.headers.get("x-reel-sample") || "",
     async (draft) => {
       await limit("new" + ip, local ? 1000 : 25, day);
       saveConsent(draft, prefs);
     },
+  );
+  ensure(
+    expected === null || expected === p.id,
+    "A different film is open in this browser. Copy your changes and reopen the original film before editing.",
+    409,
   );
   if (sc !== "owner" && b.binding !== undefined)
     ensure(
@@ -172,7 +185,7 @@ async function handle(req: NextRequest, action: string) {
             })
           : p;
       if (!current.revision) await event(current, "start", {}, current.id);
-      return studio(current);
+      return { ...studio(current), previewService: await previewService() };
     }
     case "demo":
       return mutate((p) => {
@@ -186,6 +199,14 @@ async function handle(req: NextRequest, action: string) {
     case "save": {
       const d = draftSchema.parse(b.draft);
       const updated = await mutate((v) => {
+        // An interrupted response can hide a successful save. Acknowledge
+        // only an exact retry of that revision, never a conflicting edit.
+        if (
+          typeof b.revision === "number" &&
+          v.revision === b.revision + 1 &&
+          isDeepStrictEqual(v.draft, d)
+        )
+          return v;
         ensure(
           v.revision === b.revision,
           "This draft has changed in another tab. Reload before editing.",
@@ -245,8 +266,14 @@ async function handle(req: NextRequest, action: string) {
           422,
         );
       const hash = version(p.draft, kind === "opening");
-      if (!p.jobs.find((j) => j.hash === hash && j.kind === kind))
+      if (!p.jobs.find((j) => j.hash === hash && j.kind === kind)) {
+        ensure(
+          (await previewService()) === "ready",
+          "MP4 rendering is unavailable. Play your browser preview and try rendering later.",
+          503,
+        );
         await reserve(Number(process.env.PREVIEW_RESERVE_CENTS));
+      }
       return mutate((p) => {
         ensure(hash === version(p.draft, kind === "opening"));
         return { id: schedule(p, kind).id };
