@@ -39,6 +39,7 @@ import {
 } from "@/lib/measurement-server";
 import { live } from "@/lib/projects";
 import { generate } from "@/lib/ai";
+import { prepareReading } from "@/lib/narration";
 import { extra, grantBinding } from "@/lib/extra";
 import { restoration } from "@/lib/restoration";
 import { motionAction } from "@/lib/motion";
@@ -199,6 +200,9 @@ async function handle(req: NextRequest, action: string) {
       return motionAction(p, s, b);
     case "ai":
       return generate(p, s, b);
+    case "narration":
+      await limit("narration" + ip, local ? 500 : 120, 60000);
+      return prepareReading(p, s, b);
     case "save": {
       const d = draftSchema.parse(b.draft);
       const updated = await mutate((v) => {
@@ -261,6 +265,12 @@ async function handle(req: NextRequest, action: string) {
         "Add a name and photo first.",
         422,
       );
+      if (b.revision !== undefined)
+        ensure(
+          p.revision === b.revision,
+          "This draft has changed in another tab. Reload before editing.",
+          409,
+        );
       const kind = b.full === true ? "proof" : "opening";
       if (kind === "proof")
         ensure(

@@ -53,7 +53,8 @@ export async function normalizeClip(bytes: Buffer, animation = false) {
     await writeFile(input, bytes, { flag: "wx", mode: 0o600 });
     const info = await inspect(input);
     const first = info.streams.find((s) => s.codec_type === "video");
-    const audio = !animation && info.streams.some((s) => s.codec_type === "audio");
+    const audio =
+      !animation && info.streams.some((s) => s.codec_type === "audio");
     const duration = Number(first?.duration || info.format.duration || 0);
     ensure(
       first &&
@@ -144,7 +145,11 @@ export async function normalizeClip(bytes: Buffer, animation = false) {
       "Choose a clip up to 30 seconds.",
       422,
     );
-    return { video: await readFile(output), seconds: Math.min(seconds, 30) };
+    return {
+      video: await readFile(output),
+      seconds: Math.min(seconds, 30),
+      hasAudio: audio,
+    };
   } catch (e) {
     if (e instanceof Problem) throw e;
     if ((e as NodeJS.ErrnoException).code === "ENOENT")

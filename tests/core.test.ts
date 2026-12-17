@@ -6,6 +6,7 @@ import {
   append,
   empty,
   estimate,
+  fitPace,
   requirements,
   validate,
   safeSuggestion,
@@ -15,6 +16,7 @@ import {
 } from "../lib/timeline";
 import {
   enabled,
+  catalogVersion,
   main,
   offers,
   price,
@@ -45,7 +47,9 @@ function example(tier: Tier = "family") {
     if (i === d.scenes.length - 1) s.chapter = "Dedication";
     if (i > 0) s.hold = tier === "short" ? 10 : tier === "extended" ? 13 : 11;
   });
-  return d;
+  const paced = fitPace(d, offers[tier]) ?? d;
+  for (const s of paced.scenes) s.approved = true;
+  return paced;
 }
 test("all occasion/edition combinations respect prices, runtime, voice limits and visibility", () => {
   for (const key of Object.keys(offers) as Tier[]) {
@@ -67,7 +71,7 @@ test("all occasion/edition combinations respect prices, runtime, voice limits an
     }
   }
   assert.equal(routes["/pricing"].description.includes(price()), true);
-  assert.equal(main.dollars, 69);
+  assert.equal(main.dollars, catalogVersion === "cinema" ? 39 : 69);
 });
 test("source membership, verbatim quote, date conflict, locked crop and audio survive editing", () => {
   const d = example(),
@@ -128,12 +132,13 @@ test("only one paid job, failed payment no export, retries and refund revoke acc
   const p = project();
   p.draft = example();
   const o = newOrder(p);
-  settle(p, o.id, "failed", 6900, "usd");
+  const amount = main.dollars * 100;
+  settle(p, o.id, "failed", amount, "usd");
   assert.equal(p.jobs.length, 0);
-  assert.throws(() => settle(p, o.id, "paid", 3900, "usd"));
-  assert.throws(() => settle(p, o.id, "paid", 6900, "eur"));
-  assert(settle(p, o.id, "paid", 6900, "usd"));
-  assert(!settle(p, o.id, "paid", 6900, "usd"));
+  assert.throws(() => settle(p, o.id, "paid", amount - 1, "usd"));
+  assert.throws(() => settle(p, o.id, "paid", amount, "eur"));
+  assert(settle(p, o.id, "paid", amount, "usd"));
+  assert(!settle(p, o.id, "paid", amount, "usd"));
   const j = p.jobs[0];
   j.status = "failed";
   assert.equal(schedule(p, "final", o.approval, o.id).id, j.id);
@@ -163,9 +168,9 @@ test("only one paid job, failed payment no export, retries and refund revoke acc
   assert.throws(() => authorized(p, { ...session, pid: "stranger" }));
   p.grants[0].expires = 1;
   assert.throws(() => authorized(p, session));
-  settle(p, o.id, "refunded", 6900, "usd");
+  settle(p, o.id, "refunded", amount, "usd");
   assert.throws(() => authorized(p, session));
-  assert(!settle(p, o.id, "paid", 6900, "usd"));
+  assert(!settle(p, o.id, "paid", amount, "usd"));
 });
 test("separate staging and crawler choices", () => {
   assert.equal(robotsFor(false, false)[0].disallow, "/");

@@ -2,7 +2,7 @@
 
 Read the [domain migration and launch report](REBRANDING-REPORT.md) before a hosted release. Regenerate brand artwork with `npm run brand:assets`. Run `npm run test:brand` to check public naming and migration rules.
 
-Private family films and interactive memory books from real family stories. English and German are available. The default offer remains the $69 Family documentary.
+Private family films and interactive memory books from real family stories. English and German are available. The default US editions cost $29 for 1:30, $39 for 2:00 and $45 for 3:00, paid once. See [automatic narration and pricing setup](docs/fal-and-cinema.md).
 
 See the [implementation report](SCENES_OF_US_IMPLEMENTATION.md) for review links, test results, deployment checks and limitations. The [example library](docs/example-library.md) lists the original photographs, all film files and captions. See [language settings](docs/locale.md), [edition switches](docs/catalog.md), [family and gift controls](docs/family.md) and [measurement](docs/measurement.md) for configuration.
 
@@ -22,7 +22,7 @@ The app uses SQLite WAL in .private and a local private vault. It creates the da
 
 The local [15-second opening](http://127.0.0.1:3210/examples/the-long-way-home) uses the same 24 fps compositor, speech normalization, stereo sampler and H.264 encoder as customer exports. Its separately authored street scenery and road ambience are specific to that fictional story. Use `npm run sample:review` to render the captioned and clean 1080p review masters in docs/qa. The WAV performances and image assets are included, so no speech installation is required for the sample.
 
-For a new film, use **Add AI narration on this computer** after opening the first preview, or **Voice & transcript** for a storyboard scene. Listen to the voice before approving. The local speech model is optional. It works on English text using a stock voice. It runs only on a loopback server outside cloud mode. There is no voice cloning. If the weights or Python packages are absent the control is hidden. Set `LOCAL_NARRATOR=0` to switch it off. Hosted narration, transcription, writing, colorization and optional photo animation now use [fal through one server key](docs/fal-and-cinema.md). The same guide explains the optional three-length cinema catalog and the worker configuration.
+For local testing, use **Add AI narration on this computer** after opening the first preview, or **Voice & transcript** for a storyboard scene. Listen to the voice before approving. The local speech model is optional. It works on English text using a stock voice. It runs only on a loopback server outside cloud mode. There is no voice cloning. If the weights or Python packages are absent the control is hidden. Set `LOCAL_NARRATOR=0` to switch it off. Hosted narration, transcription, writing, colorization and optional photo animation now use [fal through one server key](docs/fal-and-cinema.md). The same guide explains the three film lengths and worker configuration. See [Vercel changes for automatic narration and US pricing](docs/vercel-narration.env.example) for an existing installation.
 
 The Windows review machine already has the optional model in .private. For a fresh Windows checkout with Python 3.13, install the local tools from the repository root and verify the [model release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) before starting the server. Keep these files out of public and out of Git.
 

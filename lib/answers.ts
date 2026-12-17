@@ -144,8 +144,8 @@ export function helpSections(locale: Locale): HelpSection[] {
           id: "audio",
           title: t("Can I use my own voice or go without narration?"),
           answer: t(
-            "Yes. Record a voice note or upload an audio file for a scene. To make a film without narration, type the words for each picture and mute any existing recordings. You can keep the music or turn it off in the storyboard.",
-            "Ja. Nimm zu einer Szene eine Sprachnachricht auf oder lade eine Audiodatei hoch. Für einen Film ohne Erzählstimme schreibst du zu jedem Bild einen Text und schaltest vorhandene Aufnahmen stumm. Die Musik kannst du im Storyboard anlassen oder ausschalten.",
+            "Yes. Your recordings take priority. Where available, a female or male AI narrator can read the text of scenes without audio in English or German. Choose “No AI voice” and mute any recordings for a film with captions and music only.",
+            "Ja. Deine Aufnahmen haben Vorrang. Wenn verfügbar, liest eine weibliche oder männliche KI-Stimme Szenen ohne Ton auf Deutsch oder Englisch vor. Für einen Film nur mit Untertiteln und Musik wählst du „Ohne KI“ und schaltest vorhandene Aufnahmen stumm.",
           ),
           path: "/guides/what-to-say-in-a-birthday-video",
           link: t(

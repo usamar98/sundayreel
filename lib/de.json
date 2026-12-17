@@ -674,5 +674,11 @@
   "What was their way of asking for a treat?": "Wie hat dein Tier nach einem Leckerli gefragt?",
   "Which sound did they recognize?": "Welches Geräusch hat dein Tier erkannt?",
   "What do you still do out of habit?": "Was machst du heute noch aus Gewohnheit?",
-  "Choose an existing example.": "Wähle ein verfügbares Beispiel."
+  "Choose an existing example.": "Wähle ein verfügbares Beispiel.",
+  "Finish preparing the AI voice or choose no AI voice.": "Erstelle die KI-Stimme oder wähle „Ohne KI“.",
+  "Check the narration settings for this scene.": "Prüfe die Einstellungen der KI-Stimme für diese Szene.",
+  "AI narration is unavailable. Try again or choose no AI voice.": "Die KI-Stimme ist gerade nicht verfügbar. Versuche es erneut oder wähle „Ohne KI“.",
+  "Your narration is already being prepared. Try again shortly.": "Die KI-Stimme wird gerade erstellt. Versuche es gleich noch einmal.",
+  "Narration limit reached. Continue with recordings and captions.": "Du hast das Limit für KI-Stimmen erreicht. Du kannst mit Aufnahmen und Untertiteln weitermachen.",
+  "The narration is longer than this scene. Shorten the text or allow more time.": "Der gesprochene Text ist länger als die Szene. Kürze den Text oder verlängere die Szene."
 }

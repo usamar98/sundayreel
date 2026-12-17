@@ -102,7 +102,7 @@ export async function processMotion(pid: string, enabled = motionEnabled()) {
       project = await update(pid, (p) => {
         const j = current(p);
         ensure(
-          p.assets.filter((a) => !a.restoration).length + p.tickets.length <
+          p.assets.filter((a) => !a.restoration && !a.readingKey).length + p.tickets.length <
             assetCapacity(activeTerms(p)),
         );
         p.assets.push({

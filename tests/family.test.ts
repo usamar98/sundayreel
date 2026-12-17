@@ -19,6 +19,7 @@ import {
   allowedFile,
 } from "../lib/projects";
 import { append, validate, type Asset } from "../lib/timeline";
+import { quote } from "../lib/pricing";
 import { local, day } from "../lib/db";
 import { extra } from "../lib/extra";
 import { normalizeClip } from "../lib/clip-media";
@@ -53,8 +54,9 @@ test(
       );
       assert.throws(() => changeFunding(p, a, "reserve", 1.5));
       assert.throws(() => changeFunding(p, a, "reserve", 6900));
-      changeFunding(p, a, "reserve", 5000);
-      changeFunding(p, a, "reserve", 5000);
+      const firstContribution = quote(p.draft).amount - 1900;
+      changeFunding(p, a, "reserve", firstContribution);
+      changeFunding(p, a, "reserve", firstContribution);
       assert.equal(p.funds?.length, 1);
       assert.equal(fundingView(p, b).mine, undefined);
       assert.equal(fundingView(p, b).available, 1800);
@@ -78,7 +80,7 @@ test(
       changeFunding(p, d, "reserve", 1500);
       const order = newOrder(p);
       assert.equal(order.amount, 1900);
-      assert.equal(order.funded, 5000);
+      assert.equal(order.funded, firstContribution);
       assert.equal(newOrder(p).id, order.id);
       assert.throws(() => changeFunding(p, a, "refund", undefined));
       assert.equal(fundingView(p, d).mine?.state, "cancelled");
@@ -118,12 +120,14 @@ test("silent WebM camera recordings become short MP4 clips with an audio track",
     { windowsHide: true, timeout: 10000 },
   );
   const clip = await normalizeClip(webm);
+  assert.equal(clip.hasAudio,false);
   assert.equal(clip.video.toString("ascii", 4, 8), "ftyp");
   assert.ok(clip.seconds >= 0.9 && clip.seconds <= 1.15);
 });
 test("video inputs normalize to a decodable MP4 and stay distinct from photographs and voice", async () => {
   const clip = await normalizeClip(await readFile("public/long-way.mp4"));
   assert.equal(clip.seconds, 15);
+  assert.equal(clip.hasAudio,true);
   assert.equal(clip.video.toString("ascii", 4, 8), "ftyp");
   await assert.rejects(() => normalizeClip(Buffer.from("invalid")));
   const p = project();

@@ -20,6 +20,8 @@ import {
   planName,
 } from "@/lib/catalog";
 import { Billing } from "../billing";
+import { VoiceChoice } from "./voice-choice";
+import { canRead, voiceOf } from "@/lib/voiceover";
 import { Restoration } from "./restoration";
 import {
   timeline,
@@ -348,6 +350,9 @@ export function Board({
                 {enabled.map((k) => (
                   <option key={k} value={k}>
                     {planName(offers[k].name, locale)} ·{" "}
+                    {offers[k].from === offers[k].to && (
+                      <>{clock(offers[k].to)} · </>
+                    )}
                     {price(
                       k,
                       availableMarkets(k).includes(d.market ?? "US")
@@ -399,6 +404,13 @@ export function Board({
             )}
           </small>
         </label>
+        {((p.ai && p.narrator) || voiceOf(d)) && (
+          <VoiceChoice
+            draft={d}
+            showLanguage={false}
+            change={(patch) => edit({ ...d, ...patch })}
+          />
+        )}
         <label>
           {t("Tone")}
           <select
@@ -715,6 +727,19 @@ export function Board({
                       })
                     }
                   />
+                  {voiceOf(d) && canRead({ ...s, muted: false }, p.assets) && (
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={!s.muted}
+                        onChange={() => change({ muted: !s.muted })}
+                      />
+                      {t(
+                        "Read this scene with the AI narrator",
+                        "Diese Szene mit der KI-Stimme vorlesen",
+                      )}
+                    </label>
+                  )}
                   {audio && (
                     <div className="stack">
                       <small>
@@ -829,7 +854,7 @@ export function Board({
                   >
                     {t("Preview pronunciation on device")}
                   </button>
-                  {canNarrate && (
+                  {canNarrate && (p.local || (!voiceOf(d) && !audio)) && (
                     <button
                       className="plain"
                       disabled={!permission || !s.line}

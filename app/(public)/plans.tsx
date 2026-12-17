@@ -7,7 +7,6 @@ import {
   price,
   enabled,
   offers,
-  cinemaPricing,
   proposedPricing,
   planName,
   quote,
@@ -59,7 +58,7 @@ export function Plans({
 }) {
   const { locale, t, de, href } = useLocale();
   const [market, setMarket] = useState<Market>(defaultMarket(locale));
-  const [choice, pick] = useState<Tier>(cinemaPricing ? "extended" : "family");
+  const [choice, pick] = useState<Tier>("family");
   const choices = enabled.filter((k) => availableMarkets(k).includes(market));
   const tier = choices.includes(choice) ? choice : "family";
   const o = offers[tier];
@@ -98,12 +97,13 @@ export function Plans({
             <Film size={16} /> {t("Film editions", "Filmfassungen")}
           </div>
           <Heading id="editions-title">
-            {t("One film.")} <em>{t("One payment.")}</em>
+            {t("pay once.", "Einmal zahlen.")}{" "}
+            <em>{t("no subscription", "Kein Abo.")}</em>
           </Heading>
           <p>
             {t(
-              "Your first 15 seconds are free. No card, no signup, no subscription.",
-              "Die ersten 15 Sekunden sind kostenlos. Ohne Kreditkarte, Anmeldung oder Abo.",
+              "Preview the first 15 seconds free. No card or signup needed.",
+              "Die ersten 15 Sekunden sind kostenlos. Ohne Kreditkarte oder Anmeldung.",
             )}
           </p>
         </div>
@@ -160,12 +160,11 @@ export function Plans({
                   {tier === k && <Check size={14} strokeWidth={3} />}
                 </span>
                 {planName(v.name, locale)}
-                {choices.length > 1 &&
-                  k === (cinemaPricing ? "extended" : "family") && (
-                    <span className="editorsPick">
-                      {t("Recommended", "Empfohlen")}
-                    </span>
-                  )}
+                {choices.length > 1 && k === "family" && (
+                  <span className="editorsPick">
+                    {t("Recommended", "Empfohlen")}
+                  </span>
+                )}
               </span>
               <Reel tier={k} />
               <span className="editionFigures">

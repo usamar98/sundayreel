@@ -1,10 +1,10 @@
 # Pricing, purchased editions and photograph restoration
 
-See [cinema pricing and fal configuration](fal-and-cinema.md) for the new 90, 120 and 180 second editions. The original catalog remains the default. The separate `2026` experiment remains restricted to testing.
+See [cinema pricing and fal configuration](fal-and-cinema.md) for the new 90, 120 and 180 second editions. The cinema catalog is the default. Set `NEXT_PUBLIC_CATALOG=original` to use the previous offers. The separate `2026` experiment remains restricted to testing.
 
 ## Review an edition locally
 
-The default catalog remains the original one-time Family documentary at US$69, with 8–15 photographs and a 90–150 second film. The optional original Short and Extended editions still use `NEXT_PUBLIC_SHORT` and `NEXT_PUBLIC_EXTENDED`. The Family book is included by default. `NEXT_PUBLIC_FAMILY_BOOK` controls it for the original catalog. A quote gets its amount, limits, currency and export options from [the pricing module](../lib/pricing.ts).
+The legacy catalog includes the original one-time Family documentary at US$69, with 8–15 photographs and a 90–150 second film. The optional original Short and Extended editions still use `NEXT_PUBLIC_SHORT` and `NEXT_PUBLIC_EXTENDED`. The Family book is included by default. `NEXT_PUBLIC_FAMILY_BOOK` controls it for the original catalog. A quote gets its amount, limits, currency and export options from [the pricing module](../lib/pricing.ts).
 
 For a separate local review, set `NEXT_PUBLIC_CATALOG` to `2026` in the app and worker. Keep `REEL_MODE` local and `ENABLE_LIVE` off. Restart the dev server and worker after changing switches. A production-style build must be rebuilt when public variables change. A proposed edition is refused by the live payment path. These changes do not activate checkout with real funds.
 

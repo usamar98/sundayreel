@@ -104,6 +104,8 @@ export type MotionJob = {
   asset?: string;
 };
 export type Project = {
+  readingAttempts?: number;
+  readingClaims?: { key: string; attempt: string; until: number }[];
   motions?: MotionJob[];
   id: string;
   created: number;
@@ -149,6 +151,7 @@ export type Studio = Pick<
   local: boolean;
   ai: boolean;
   narrator: boolean;
+  readings?: import("./voiceover").Reading[];
   motionEnabled: boolean;
   motions: Pick<MotionJob, "id" | "scene" | "photo" | "status" | "asset">[];
   fundingEnabled: boolean;

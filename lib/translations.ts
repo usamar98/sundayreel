@@ -15,6 +15,7 @@ const formats: [RegExp, string][] = [
     "Passe die Dauer auf $1 Sekunden an.",
   ],
   [/^Uploading (\d+) of (\d+)$/, "Hochladen $1 von $2"],
+  [/^Reading scene (\d+) of (\d+)$/, "KI-Stimme für Szene $1 von $2"],
 ];
 const austrian: Record<string, string> = {
   Retirement: "Pension",

@@ -1,4 +1,6 @@
+import { attachVoiceFixture } from "./voice-browser";
 import { brand, bookName, filmName } from "../lib/brand";
+import { cinemaPricing, main, price } from "../lib/catalog";
 import QRCode from "qrcode";
 import sharp from "sharp";
 import { execFileSync } from "node:child_process";
@@ -13,7 +15,10 @@ async function capture(page: Page, name: string) {
     .poll(() => page.evaluate(() => document.body.scrollWidth <= innerWidth))
     .toBe(true);
   await page.screenshot({
-    path: "docs/qa/" + name + ".jpg",
+    path:
+      (process.env.TEST_FAL_VOICE === "1" ? fixtureDir + "/" : "docs/qa/") +
+      name +
+      ".jpg",
     fullPage: true,
     quality: 87,
     mask: [page.locator(".giftCard img,input[readonly]")],
@@ -22,8 +27,13 @@ async function capture(page: Page, name: string) {
 test("personal preview, review, checkout, watch and delete", async ({
   page,
   browser,
+  baseURL,
 }) => {
-  test.setTimeout(330000);
+  test.setTimeout(380000);
+  const speech =
+    process.env.TEST_FAL_VOICE === "1"
+      ? await attachVoiceFixture(page, baseURL!)
+      : undefined;
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("response", async (res) => {
@@ -58,7 +68,14 @@ test("personal preview, review, checkout, watch and delete", async ({
   await expect(page.getByAltText("Your opening")).toBeVisible();
   const memory = "We kept an orange ticket in the glovebox " + Date.now() + ".";
   await page.locator("textarea").first().fill(memory);
-  await btn("Preview my film free").click();
+  if (speech) {
+    await expect(page.getByLabel("AI narrator")).toHaveValue("female");
+    await page.getByLabel("AI narrator").selectOption("male");
+    expect(speech.length).toBe(0);
+  }
+  await btn(
+    speech ? "Preview free with AI voice" : "Preview my film free",
+  ).click();
   await expect(page.getByLabel("Opening line")).toHaveValue(memory);
   await page.getByText("Crop & color").click();
   await expect(page.getByLabel("Zoom")).toBeEnabled();
@@ -73,7 +90,11 @@ test("personal preview, review, checkout, watch and delete", async ({
     "The old wagon was our Saturday bus.",
   );
   await expect(page.getByLabel("Zoom")).toHaveValue("1.05");
-  await btn("Render these changes").click();
+  if (speech) {
+    await expect(page.getByLabel("AI narrator")).toHaveValue("male");
+    expect(speech.length).toBe(1);
+  }
+  await btn(speech ? "Preview with AI voice" : "Render these changes").click();
   await expect(page.locator("video")).toBeVisible({ timeout: 30000 });
   await page.locator("video").evaluate((v) => (v as HTMLVideoElement).play());
   await expect(btn("Keep this opening")).toBeEnabled();
@@ -110,6 +131,8 @@ test("personal preview, review, checkout, watch and delete", async ({
   await page.getByLabel("Milestone title").fill("Driving lesson");
   await page.getByLabel("Location", { exact: true }).fill("Portland");
   await expect(page.locator(".thumb").nth(1)).toContainText("Driving lesson");
+  if (cinemaPricing)
+    await page.getByRole("button", { name: /Fit unlocked scenes to/ }).click();
   await page.locator(".thumb").first().click();
   await expect(btn("Approve scene")).toBeEnabled();
   await btn("Approve scene").click();
@@ -134,7 +157,9 @@ test("personal preview, review, checkout, watch and delete", async ({
   await expect(page.getByText("Saved privately")).toBeVisible();
   await expect(book.getByText("Book approved")).toBeVisible();
   await book.locator("summary").first().click();
-  await btn("Watch full storyboard").click();
+  await btn(
+    speech ? "Preview film with AI voice" : "Watch full storyboard",
+  ).click();
   await page
     .getByLabel("Recovery email")
     .fill("test-" + Date.now() + "@example.test");
@@ -146,8 +171,17 @@ test("personal preview, review, checkout, watch and delete", async ({
   await page.locator("video").evaluate((v) => (v as HTMLVideoElement).play());
   await page.getByText(/I’ve reviewed every line/).click();
   await capture(page, "review");
-  await btn("Checkout · $69").click();
-  await btn("Pay $69 in test mode").click();
+  if (speech) {
+    // Two opening texts, then only the seven unrecorded lines in the full cut.
+    expect(speech.length).toBe(9);
+    expect(
+      speech.every(
+        (c) => c.language_code === "en" && c.voice === speech[0].voice,
+      ),
+    ).toBe(true);
+  }
+  await btn("Checkout · " + price()).click();
+  await btn("Pay " + price() + " in test mode").click();
   const download = page.getByRole("link", { name: "Download MP4" });
   await expect(download).toBeVisible({ timeout: 100000 });
   const savedFilm = page.waitForEvent("download");
@@ -156,7 +190,14 @@ test("personal preview, review, checkout, watch and delete", async ({
   expect(mp4.suggestedFilename()).toBe(filmName);
   expect(await mp4.failure()).toBeNull();
   await mp4.saveAs(path.resolve(fixtureDir, "fixture.mp4"));
-  await page.getByText(/Allow film and offline book downloads/).click();
+  if (speech) expect(speech.length).toBe(9);
+  await page
+    .getByText(
+      main.offline
+        ? /Allow film and offline book downloads/
+        : /Allow film download\./,
+    )
+    .click();
   await btn("Create private gift link").click();
   await expect(page.locator(".giftCard img")).toBeVisible();
   await capture(page, "delivery");
@@ -197,47 +238,53 @@ test("personal preview, review, checkout, watch and delete", async ({
     .locator("video")
     .evaluate((v) => (v as HTMLVideoElement).play());
   await expect(receiver.getByText(/Record a private thank-you/)).toBeVisible();
-  await expect(receiver.getByText("$69")).toHaveCount(0);
+  await expect(receiver.getByText(price())).toHaveCount(0);
   await capture(receiver, "gift");
   await btnFor(receiver, "Read your memory book").click();
   await expect(receiver.locator(".rb-copy")).toContainText(
     "One ticket for the two of us.",
   );
-  const exportWait = receiver.waitForEvent("download", { timeout: 60000 });
-  await btnFor(receiver, "Download offline book").click();
-  const file = path.resolve(fixtureDir, "fixture-book.html");
-  const exported = await exportWait;
-  expect(exported.suggestedFilename()).toBe(bookName);
-  await exported.saveAs(file);
-  const html = await readFile(file, "utf8");
-  expect(html.includes("/api/media")).toBe(false);
-  expect(html.includes(link)).toBe(false);
-  expect(html.includes("<script>neverRun()")).toBe(false);
-  const offline = await browser.newPage();
-  await offline.context().setOffline(true);
-  await offline.goto(pathToFileURL(file).href);
-  await expect(offline).toHaveTitle(brand + " | Family Memory Book");
-  await expect(offline.locator("footer")).toHaveText(brand);
-  await expect(offline.locator(".rb-copy")).toContainText("One ticket");
-  await offline.getByText("View cover").click();
-  await expect(offline.locator(".rb-cover h2")).toContainText("Dad");
-  await expect
-    .poll(() =>
-      offline
-        .locator(".rb-cover img")
-        .evaluate((el: HTMLImageElement) => el.naturalWidth),
-    )
-    .toBeGreaterThan(0);
-  await offline.getByText("Open the book →").click();
-  await offline.getByText(/Play film/).click();
-  await expect
-    .poll(() =>
-      offline.locator("video").evaluate((v: HTMLVideoElement) => v.currentTime),
-    )
-    .toBeGreaterThan(0.1);
-  await offline.keyboard.press("ArrowRight");
-  await expect(offline.locator(".rb-folio").first()).toHaveText("3");
-  await offline.close();
+  if (main.offline) {
+    const exportWait = receiver.waitForEvent("download", { timeout: 60000 });
+    await btnFor(receiver, "Download offline book").click();
+    const file = path.resolve(fixtureDir, "fixture-book.html");
+    const exported = await exportWait;
+    expect(exported.suggestedFilename()).toBe(bookName);
+    await exported.saveAs(file);
+    const html = await readFile(file, "utf8");
+    expect(html.includes("/api/media")).toBe(false);
+    expect(html.includes(link)).toBe(false);
+    expect(html.includes("<script>neverRun()")).toBe(false);
+    const offline = await browser.newPage();
+    await offline.context().setOffline(true);
+    await offline.goto(pathToFileURL(file).href);
+    await expect(offline).toHaveTitle(brand + " | Family Memory Book");
+    await expect(offline.locator("footer")).toHaveText(brand);
+    await expect(offline.locator(".rb-copy")).toContainText("One ticket");
+    await offline.getByText("View cover").click();
+    await expect(offline.locator(".rb-cover h2")).toContainText("Dad");
+    await expect
+      .poll(() =>
+        offline
+          .locator(".rb-cover img")
+          .evaluate((el: HTMLImageElement) => el.naturalWidth),
+      )
+      .toBeGreaterThan(0);
+    await offline.getByText("Open the book →").click();
+    await offline.getByText(/Play film/).click();
+    await expect
+      .poll(() =>
+        offline
+          .locator("video")
+          .evaluate((v: HTMLVideoElement) => v.currentTime),
+      )
+      .toBeGreaterThan(0.1);
+    await offline.keyboard.press("ArrowRight");
+    await expect(offline.locator(".rb-folio").first()).toHaveText("3");
+    await offline.close();
+  } else {
+    await expect(btnFor(receiver, "Download offline book")).toHaveCount(0);
+  }
   await btnFor(receiver, "Close memory book").click();
   const note = Buffer.alloc(48044);
   note.write("RIFF");

@@ -83,12 +83,13 @@ export async function processAsset(
         422,
       );
       const { normalizeClip } = await import("./clip-media");
-      const { video, seconds } = await normalizeClip(bytes);
+      const { video, seconds, hasAudio } = await normalizeClip(bytes);
       await put(id, video, "video/mp4");
       return {
         id,
         original: key,
         kind: "video",
+        hasAudio,
         seconds,
         format: "video/mp4",
         guest,

@@ -12,7 +12,11 @@ test("only grounded, unlocked written excerpts enter a suggested cut", () => {
   d.scenes[3].voice = "voice";
   const input = storyInput(d);
   const cut = {
-    scenes: input.map((s) => ({ ...s, line: s.memory, hold: 12 })),
+    scenes: input.map((s, i) => ({
+      ...s,
+      line: s.memory,
+      hold: s.scene === d.scenes[3].id ? 11 : i < 4 ? 17 : 16,
+    })),
   };
   const out = checkedCut(d, cut);
   assert.equal(out.changed, 5);

@@ -42,7 +42,33 @@ import type {
 import { empty, type Draft, uid } from "./timeline";
 import { remove } from "./store";
 import { localNarrator } from "./narrator";
+import { canRead, voiceOf, withReadings, type Reading } from "./voiceover";
 export const ai = falEnabled();
+export const cloudNarrator =
+  ai &&
+  process.env.NARRATOR_LICENSED === "1" &&
+  Number.isSafeInteger(Number(process.env.AI_RESERVE_CENTS)) &&
+  Number(process.env.AI_RESERVE_CENTS) > 0 &&
+  Number(process.env.DAILY_CAP_CENTS) >= Number(process.env.AI_RESERVE_CENTS);
+
+// A take belongs only to this project's assets. The user's choice and exact
+// words identify the take, so reordering photos never bills for another read.
+export function readingKey(d: Draft, line: string) {
+  return digest(JSON.stringify([d.language ?? "en", voiceOf(d), line]));
+}
+export function readingsFor(p: Project, draft = p.draft): Reading[] {
+  if (!voiceOf(draft)) return [];
+  return draft.scenes.flatMap((scene) => {
+    if (!canRead(scene, p.assets)) return [];
+    const key = readingKey(draft, scene.line);
+    const asset = p.assets.find(
+      (a) => a.kind === "narrator" && !a.guest && a.readingKey === key,
+    );
+    return asset
+      ? [{ scene: scene.id, id: asset.id, seconds: asset.seconds }]
+      : [];
+  });
+}
 export const live =
   cloud &&
   process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_") &&
@@ -57,6 +83,7 @@ export const version = (d: Draft, opening = false) =>
       // saving and reloading a book cannot invalidate a reviewed proof.
       book: opening || !d.book ? undefined : bookSchema.parse(d.book),
       language: d.language,
+      narration: voiceOf(d),
       tone: d.tone,
       name: d.name,
       tier: d.tier,
@@ -147,7 +174,12 @@ export function studio(p: Project): Studio {
     revision,
     assets: assets
       .filter((a) => !a.guest || submitted(p, a.id))
-      .map((a) => ({ ...a, original: undefined, actor: undefined })),
+      .map((a) => ({
+        ...a,
+        original: undefined,
+        actor: undefined,
+        readingKey: undefined,
+      })),
     draft,
     kept,
     queue: queue.map((c) => ({ ...c, submission: undefined })),
@@ -164,14 +196,17 @@ export function studio(p: Project): Studio {
     colorization: colorizationEnabled(),
     motionEnabled: motionEnabled() && !demo,
     motions: (p.motions ?? []).map(({ id, scene, photo, status, asset }) => ({
-      id, scene, photo, status, asset,
+      id,
+      scene,
+      photo,
+      status,
+      asset,
     })),
     canUndo: p.history.length > 0,
     local,
     ai,
-    narrator:
-      localNarrator ||
-      (ai && process.env.NARRATOR_LICENSED === "1"),
+    narrator: localNarrator || cloudNarrator,
+    readings: readingsFor(p),
     hash: version(draft),
     openingHash: version(draft, true),
     orders: p.orders.map((o) => ({
@@ -293,8 +328,34 @@ export function schedule(
       "Preview limit reached. Keep editing with browser playback.",
       429,
     );
-  const snap = structuredClone(draft);
+  let snap = structuredClone(draft);
   if (kind === "opening") snap.scenes = snap.scenes.slice(0, 1);
+  if (voiceOf(snap)) {
+    // A paid render always uses the exact take the owner reviewed. Never
+    // contact a speech service from the worker or a payment webhook.
+    const proof =
+      kind === "final" &&
+      p.jobs.find(
+        (j) =>
+          j.kind === "proof" &&
+          j.hash === hash &&
+          j.status === "ready" &&
+          j.reviewedAt,
+      );
+    if (proof) snap.scenes = structuredClone(proof.snapshot.scenes);
+    else {
+      const voiced = withReadings(snap, readingsFor(p, snap));
+      for (const [i, scene] of snap.scenes.entries()) {
+        if (canRead(scene, p.assets))
+          ensure(
+            voiced.scenes[i].voice,
+            "Finish preparing the AI voice or choose no AI voice.",
+            409,
+          );
+      }
+      snap = voiced;
+    }
+  }
   const job: Job = {
     id: uid(),
     status: "queued",

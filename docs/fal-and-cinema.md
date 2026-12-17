@@ -16,7 +16,7 @@ This change introduces one hosted AI credential and a selectable price list. It 
 2. Use the [Vercel settings file](vercel-fal.env.example) for the **updated** app. In the [Vercel project settings](https://vercel.com/docs/environment-variables/managing-environment-variables), add or edit each key under Environment Variables for the target environment. Mark `FAL_KEY` sensitive. Keep existing database, storage, payments, domain, auth, Google and tracking values unchanged. Start with isolated staging data and Stripe test mode. Use the real secret only in the hosting consoles.
 3. Apply [the worker settings](worker-fal.env.example) to the separate media worker using the same project, database, fal account, bucket and catalog. Keep its existing `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, origin, stage and storage settings. Build the image from the repository root with `docker build -f worker/Dockerfile -t scenes-of-us-worker .`, then run it as an always-on private service with environment variables supplied by the host. Alternatively use Node 22.13+ with FFmpeg and FFprobe and run `npm run worker` on a persistent host. The container listens on no port. Vercel web deployments alone do not start this process.
 4. Restart the updated worker and redeploy the updated web build with the same catalog. A public environment value is compiled into the Next.js client bundle. If Vercel changes without a new build, customers may still see the previous prices. After the rollback window, retire `OPENAI_API_KEY`, `STORY_MODEL`, `TRANSCRIPTION_MODEL`, `ELEVENLABS_KEY`, `ELEVENLABS_STOCK_VOICE`, `COLORIZATION_URL` and `COLORIZATION_TOKEN` if no other service uses them.
-5. Leave `NARRATOR_LICENSED=0` until the selected stock voice is cleared for your product, then set it to `1` on the web application and redeploy. Aria is the example voice. There is no voice cloning. For an AI-free staging check use `ENABLE_AI=0`; the film editor, original recordings, score, camera moves and free preview still work.
+5. Leave `NARRATOR_LICENSED=0` until the selected stock voice is cleared for your product, then set it to `1` on the web application and redeploy. The default multilingual voices are Elara and Darian. There is no voice cloning. For an AI-free staging check use `ENABLE_AI=0`; the film editor, original recordings, score, camera moves and free preview still work.
 6. Keep a positive supervised budget. The example `DAILY_CAP_CENTS=1000` allows US$10 in **internal reservations** across the whole site per UTC day. The app debits the configured estimated amount before each hosted operation. This also covers previews and paid exports. Hitting the cap can block processing. Keep existing working values where appropriate, set separate provider-side spend controls, compare billing to actual traffic and adjust the reservations. No spending limit is changed just by these files.
 
 ## What gets sent
@@ -32,6 +32,16 @@ This change introduces one hosted AI credential and a selectable price list. It 
 
 The app sends the chosen media as data URIs and keeps Supabase private links out of the model requests. fal may route work to its model providers. The app requests disabled input/output history, one-hour output expiry and a deny-by-default file ACL. [fal's access controls](https://fal.ai/docs/documentation/model-apis/file-access-controls) apply to its v3b CDN. Other output hosts may allow access by URL. Confirm [retention](https://fal.ai/docs/documentation/model-apis/media-expiration), subprocessors, supported regions and provider policies before enabling customer uploads. The app downloads reviewed media into private storage and does not give the browser the provider's URL. Local editing and rendering use Sharp, FFmpeg and the original score.
 
+## Automatic film narration
+
+Use [the Vercel narration settings](vercel-narration.env.example) for this change. Only set `NARRATOR_LICENSED=1` when the selected voices are cleared for your product. The built-in [stock voice IDs](https://elevenlabs.io/docs/help-center/product/voices/my-voices/what-are-default-voices) are Elara (female) and Darian (male). The same pair is available in English and German via the film's language code. To use a different licensed preset, set `FAL_VOICE_EN_FEMALE`, `FAL_VOICE_EN_MALE`, `FAL_VOICE_DE_FEMALE` or `FAL_VOICE_DE_MALE` on the web app. Remove the former single `FAL_VOICE` setting. No separate ElevenLabs key is used.
+
+A new cloud draft defaults to the female narrator when the service is configured. Older drafts keep their existing audio choice. Customers may change the film language and voice before preview, or choose **No AI voice**. The AI-labelled preview action and adjacent disclosure authorize processing the opening text or the unvoiced lines in the full storyboard. Saving or reloading never calls fal. Recordings, muted scenes and family videos with sound take priority. The original words stay in the chosen language. Narration does not translate them or clone voices.
+
+The web app prepares one line per request and stores the resulting MP3 in the existing private bucket. A project reuses takes for identical text, voice selection and language. A new guest may try eight readings before keeping the opening. After that the project allows twice the edition's maximum photo count plus twelve total attempts. Each uncached attempt uses one AI reservation. Automatic narration does not use the personal recording quota. If a line runs long, shorten it or allow more time in that scene and recheck the film duration. When the provider fails, retry or switch to **No AI voice** and preview again.
+
+The worker mixes the saved takes just like uploaded recordings. The final film uses the exact reviewed audio without a second generation charge. No new database tables or worker speech keys are needed. Keep the catalog in sync with the web deployment. Set fal credentials on the worker only for operations that call fal there, such as photo animation. Test both languages with non-sensitive fixtures before going live.
+
 ## Making a motion shot
 
 1. Create the free opening with a photo and a true memory. It uses the local camera treatment and consumes no generative video credits.
@@ -44,17 +54,37 @@ The [listed LongCat rate](https://fal.ai/models/fal-ai/longcat-video/image-to-vi
 
 ## One-time cinema prices
 
-Set `NEXT_PUBLIC_CATALOG=cinema` for the filmstrip chooser on the homepage and pricing page. It uses the three-length format of [the pricing reference](https://www.unser-weihnachtsfilm.de/#preise) with Scenes of Us family photography and year-round stories. The US and Canadian amounts are proposed local prices. Existing regional overrides take precedence. Clear any unwanted `NEXT_PUBLIC_{ESSENTIAL,FAMILY,LEGACY}_{CA,DE,AT}_CENTS` overrides before rebuilding. These controls map to Portrait, Family film and Keepsake respectively. Confirm tax settings and costs for your market separately.
+Set `NEXT_PUBLIC_CATALOG=cinema` for the filmstrip chooser on the homepage and pricing page. It uses the three-length format of [the pricing reference](https://www.unser-weihnachtsfilm.de/#preise) with Scenes of Us family photography and year-round stories. The updated amounts apply to USD. Canadian and European prices are unchanged. Existing regional overrides take precedence. Clear any unwanted `NEXT_PUBLIC_{ESSENTIAL,FAMILY,LEGACY}_{CA,DE,AT}_CENTS` overrides before rebuilding. These controls map to Portrait, Family film and Keepsake respectively. Confirm tax settings and costs for your market separately.
 
 | Edition | Runtime | Photos | Voice notes | US | Germany and Austria | Canada |
 |---|---:|---:|---:|---:|---:|---:|
-| Portrait | 90 s | 5–10 | 2 | US$39.90 | €39.90 | CA$54.90 |
-| Family film | 120 s | 8–20 | 5 | US$54.90 | €54.90 | CA$74.90 |
-| Keepsake | 180 s | 12–30 | 10 | US$59.90 | €59.90 | CA$82.90 |
+| Portrait | 90 s | 5–10 | 2 | US$29 | €39.90 | CA$54.90 |
+| Family film | 120 s | 8–20 | 5 | US$39 | €54.90 | CA$74.90 |
+| Keepsake | 180 s | 12–30 | 10 | US$45 | €59.90 | CA$82.90 |
 
-Every edition includes a 1080p export and a private gift link. Family film adds the interactive book and replies. Keepsake includes a vertical cut, timeline and offline book. The server recalculates the quote and freezes purchased entitlements. The earlier `2026` experiment remains test-only. The default `original` catalog preserves the existing prices.
+Every edition includes a 1080p export and a private gift link. Family film adds the interactive book and replies. Keepsake includes a vertical cut, timeline and offline book. The server recalculates the quote and freezes purchased entitlements. The earlier `2026` experiment remains test-only. Select `original` explicitly to restore the legacy catalog. The default is `cinema`.
 
-## Local verification
+## Testing narration without paid calls
+
+Use a clean local test environment with no hosted secrets. Set the following values in each terminal used for the test.
+
+```dotenv
+REEL_MODE=local
+REEL_STAGE=local
+REEL_DATA=tmp/voice-check
+NEXT_PUBLIC_ORIGIN=http://127.0.0.1:3210
+BASE=http://127.0.0.1:3210
+NEXT_PUBLIC_CATALOG=cinema
+ENABLE_AI=0
+ENABLE_LIVE=0
+LOCAL_NARRATOR=0
+```
+
+1. Run `npm run build` and then `npm start`. In a second terminal run `npm run worker`.
+2. In a third terminal set `TEST_FAL_VOICE=1` for Playwright only. Run `npm run e2e -- tests/voiceover.spec.ts tests/buyer.spec.ts tests/cinema.spec.ts tests/entry.spec.ts tests/studio-saving.spec.ts`. Use the same project directory for all commands.
+3. The browser fixture checks for a local vault under `tmp/voice-*` and a loopback server. It replaces the fal response with an audio file in the test process. The real application reads the cached recording. The worker renders the movie locally. This tests language and voice selection, permissions, timing, playback, checkout and reuse of the approved audio. Listen to the live provider voices separately before rollout.
+
+## Previous release verification
 
 - Lint, standalone type checking and production builds for both the default and cinema catalogs passed. All 44 Node tests passed, including the model contracts, private queue, SQLite, PostgreSQL compatibility and frozen order terms.
 - 37 existing Playwright scenarios passed with the original catalog. Two cinema scenarios passed with the new catalog. One additional Playwright scenario passed on both builds with simulated provider availability and a local movie. It checked consent, private playback, approval, saving, reloading and detachment. These are 40 distinct browser tests across the two configurations.

@@ -22,7 +22,7 @@ export function assetCapacity(terms: Terms, reply = false) {
 export const claims = {
   language: "English and German",
   format: "H.264 MP4",
-  voice: "Your own voice or captions only",
+  voice: "Your own voice, optional AI narration or captions only",
   privacy: "Private by default",
   currency: "usd",
   opening: limits.opening,

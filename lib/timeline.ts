@@ -48,6 +48,7 @@ export const sceneSchema = z.object({
 });
 export const draftSchema = z.object({
   language: z.enum(["en", "de"]).optional(),
+  narration: z.enum(["female", "male", "off"]).optional(),
   book: bookSchema.optional(),
   template: z
     .string()
@@ -106,6 +107,8 @@ export type Asset = {
   format: string;
   original?: string;
   guest?: boolean;
+  hasAudio?: boolean;
+  readingKey?: string;
   animation?: { photo: string; approved: boolean };
   restoration?: { base: string; hash: string; approved: boolean };
 };

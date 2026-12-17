@@ -4,6 +4,8 @@ import { inspect } from "../worker/render";
 import { cinemaPricing, quote, offers, price } from "../lib/catalog";
 import { append, fitPace, type Asset } from "../lib/timeline";
 import type { Studio } from "../lib/model";
+import { attachVoiceFixture } from "./voice-browser";
+import { stockVoice } from "../lib/fal";
 
 test.skip(
   !cinemaPricing,
@@ -18,6 +20,26 @@ test("filmstrips and regional prices match the edition received in Studio", asyn
     await page.goto(path);
     const chooser = page.locator("#prices");
     await chooser.scrollIntoViewIfNeeded();
+    await expect(chooser.locator(".editionChoice")).toHaveCount(3);
+    if (!path.startsWith("/de")) {
+      await expect(chooser.locator("#editions-title")).toHaveText(
+        "pay once. no subscription",
+      );
+      await expect(chooser.locator("#editions-title em")).toHaveCSS(
+        "display",
+        "block",
+      );
+      await expect(chooser.locator(".editionFigures b")).toHaveText([
+        "$29",
+        "$39",
+        "$45",
+      ]);
+      await expect(chooser.locator(".editionFigures strong")).toHaveText([
+        "1:30 min",
+        "2:00 min",
+        "3:00 min",
+      ]);
+    }
     for (const width of [320, 375, 390, 430, 768, 1024, 1240, 1440]) {
       await page.setViewportSize({ width, height: 930 });
       await page.evaluate(() => document.fonts.ready);
@@ -59,106 +81,177 @@ test("filmstrips and regional prices match the edition received in Studio", asyn
     await expect(page.locator(".selectedEdition")).toContainText("EUR");
   }
 });
-test("local German Portrait checkout rejects stale amounts, delivers one 90-second movie and deletes it", async ({
-  baseURL,
-  request,
-}) => {
-  test.setTimeout(320000);
-  expect(new URL(baseURL!).hostname).toBe("127.0.0.1");
-  const headers = { origin: baseURL! };
-  async function call<T = Studio>(name: string, data: object = {}) {
-    const r = await request.post("/api/" + name, { headers, data });
-    expect(r.status(), name + " " + (r.ok() ? "" : await r.text())).toBe(200);
-    return r.json() as Promise<T>;
-  }
-  let p = await call("state");
-  expect(p.local).toBe(true);
-  let d = p.draft;
-  d.name = "Mama";
-  d.language = "de";
-  d.market = "DE";
-  d.tier = "short";
-  for (let i = 0; i < 5; i++) {
-    const data = await readFile("public/stills/" + i + ".webp");
-    const { id } = await call("ticket", { rights: true, bytes: data.length });
+for (const variant of [
+  {
+    tier: "short",
+    label: "Portrait",
+    seconds: 90,
+    market: "DE",
+    currency: "eur",
+    amount: 3990,
+  },
+  {
+    tier: "extended",
+    label: "Keepsake",
+    seconds: 180,
+    market: "US",
+    currency: "usd",
+    amount: 4500,
+  },
+] as const) {
+  test(`local German ${variant.label} checkout rejects stale amounts, delivers one ${variant.seconds}-second movie and deletes it`, async ({
+    baseURL,
+    page,
+  }) => {
+    test.setTimeout(320000);
+    expect(new URL(baseURL!).hostname).toBe("127.0.0.1");
+    const request = page.request;
+    const narrated =
+      variant.tier === "extended" && process.env.TEST_FAL_VOICE === "1";
+    const headers = { origin: baseURL! };
+    async function call<T = Studio>(name: string, data: object = {}) {
+      const r = await request.post("/api/" + name, { headers, data });
+      expect(r.status(), name + " " + (r.ok() ? "" : await r.text())).toBe(200);
+      return r.json() as Promise<T>;
+    }
+    let p = await call("state");
+    expect(p.local).toBe(true);
+    let d = p.draft;
+    d.name = "Mama";
+    d.language = "de";
+    d.market = variant.market;
+    d.tier = variant.tier;
+    if (narrated) d.narration = "female";
+    for (let i = 0; i < offers[variant.tier].min; i++) {
+      const still = i < 9 ? i : "strip-" + (i - 8);
+      const data = await readFile("public/stills/" + still + ".webp");
+      const { id } = await call("ticket", { rights: true, bytes: data.length });
+      expect(
+        (
+          await request.put("/api/upload", {
+            headers: { ...headers, "X-Upload": id },
+            data,
+          })
+        ).ok(),
+      ).toBe(true);
+      const photo = await call<Asset>("complete", { id });
+      d = append(
+        d,
+        photo.id,
+        [
+          "Dieses Foto war immer in deiner Tasche.",
+          "Wir fuhren ans Meer.",
+          "Du hattest das Picknick dabei.",
+          "Ich durfte den Weg aussuchen.",
+          ...(variant.tier === "extended"
+            ? [
+                "Hinter der Kurve lag der Strand.",
+                "Die Schuhe blieben im Auto.",
+                "Wir bauten eine kleine Burg.",
+                "Du hast uns die Muscheln gezeigt.",
+                "Eine davon nahm ich mit.",
+                "Heute steht sie in meinem Regal.",
+                "Und die Erinnerung ist geblieben.",
+              ]
+            : []),
+          "Danke für diese Tage, Mama.",
+        ][i],
+      );
+    }
+    d = fitPace(d, offers[variant.tier])!;
+    d.scenes.at(-1)!.chapter = "Dedication";
+    d.scenes.forEach((s) => (s.approved = true));
+    p = await call("save", { draft: d, revision: p.revision });
+    await call("played");
+    await call("keep");
+    const { url } = await call<{ url: string }>("mail", {
+      email: "cinema-" + p.id + "@example.test",
+    });
+    await call("verify", { secret: new URL(url).hash.slice(1) });
+    if (narrated) {
+      const calls = await attachVoiceFixture(page, baseURL!);
+      await page.goto("/de/preise");
+      p = await call("state");
+      for (const scene of p.draft.scenes) {
+        const status = await page.evaluate(
+          async ({ id, project, revision }) => {
+            const res = await fetch("/api/narration", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-reel-project": project,
+              },
+              body: JSON.stringify({
+                id,
+                full: true,
+                permission: true,
+                revision,
+              }),
+            });
+            return res.status;
+          },
+          { id: scene.id, project: p.id, revision: p.revision },
+        );
+        expect(status).toBe(200);
+      }
+      expect(calls).toHaveLength(12);
+      expect(
+        calls.every(
+          (c) =>
+            c.language_code === "de" && c.voice === stockVoice("de", "female"),
+        ),
+      ).toBe(true);
+      expect((await call("state")).readings).toHaveLength(12);
+    }
+    const wait = async (kind: string) => {
+      for (let i = 0; i < 170; i++) {
+        p = await call("state");
+        const job = p.jobs.find((j) => j.kind === kind);
+        expect(job?.status).not.toBe("failed");
+        if (job?.status === "ready") return job;
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+      throw Error("Timed out on " + kind);
+    };
+    await call("preview", { full: true });
+    const proof = await wait("proof");
+    await call("reviewed", { id: proof.id });
+    const expected = quote(d);
+    const hash = p.hash;
     expect(
       (
-        await request.put("/api/upload", {
-          headers: { ...headers, "X-Upload": id },
-          data,
+        await request.post("/api/checkout", {
+          headers,
+          data: { hash, expected: { ...expected, amount: 1 } },
         })
-      ).ok(),
-    ).toBe(true);
-    const photo = await call<Asset>("complete", { id });
-    d = append(
-      d,
-      photo.id,
-      [
-        "Dieses Foto war immer in deiner Tasche.",
-        "Wir fuhren ans Meer.",
-        "Du hattest das Picknick dabei.",
-        "Ich durfte den Weg aussuchen.",
-        "Danke für diese Tage, Mama.",
-      ][i],
-    );
-  }
-  d = fitPace(d, offers.short)!;
-  d.scenes.at(-1)!.chapter = "Dedication";
-  d.scenes.forEach((s) => (s.approved = true));
-  p = await call("save", { draft: d, revision: p.revision });
-  await call("played");
-  await call("keep");
-  const { url } = await call<{ url: string }>("mail", {
-    email: "cinema-" + p.id + "@example.test",
+      ).status(),
+    ).toBe(409);
+    const { id } = await call("checkout", { hash, expected });
+    await call("pay", { id });
+    await call("pay", { id });
+    const final = await wait("final");
+    expect(p.orders[0]).toMatchObject({
+      amount: variant.amount,
+      currency: variant.currency,
+      catalog: "cinema",
+      tier: variant.tier,
+    });
+    expect(p.jobs.filter((j) => j.kind === "final")).toHaveLength(1);
+    const file = "/api/media?id=" + final.output;
+    const res = await request.get(file);
+    expect(res.ok()).toBe(true);
+    expect(res.headers()["content-type"]).toContain("video/mp4");
+    const path = "tmp/cinema-" + variant.label.toLowerCase() + ".mp4";
+    await writeFile(path, await res.body());
+    const movie = await inspect(path);
+    expect(Number(movie.format.duration)).toBeCloseTo(variant.seconds, 1);
+    expect(movie.streams[0]).toMatchObject({
+      width: 1920,
+      height: 1080,
+      codec_name: "h264",
+    });
+    expect(movie.streams[1].codec_name).toEqual("aac");
+    await call("delete", { confirm: true });
+    expect((await request.get(file)).status()).toBe(404);
   });
-  await call("verify", { secret: new URL(url).hash.slice(1) });
-  const wait = async (kind: string) => {
-    for (let i = 0; i < 170; i++) {
-      p = await call("state");
-      const job = p.jobs.find((j) => j.kind === kind);
-      expect(job?.status).not.toBe("failed");
-      if (job?.status === "ready") return job;
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-    }
-    throw Error("Timed out on " + kind);
-  };
-  await call("preview", { full: true });
-  const proof = await wait("proof");
-  await call("reviewed", { id: proof.id });
-  const expected = quote(d);
-  const hash = p.hash;
-  expect(
-    (
-      await request.post("/api/checkout", {
-        headers,
-        data: { hash, expected: { ...expected, amount: 1 } },
-      })
-    ).status(),
-  ).toBe(409);
-  const { id } = await call("checkout", { hash, expected });
-  await call("pay", { id });
-  await call("pay", { id });
-  const final = await wait("final");
-  expect(p.orders[0]).toMatchObject({
-    amount: 3990,
-    currency: "eur",
-    catalog: "cinema",
-    tier: "short",
-  });
-  expect(p.jobs.filter((j) => j.kind === "final")).toHaveLength(1);
-  const file = "/api/media?id=" + final.output;
-  const res = await request.get(file);
-  expect(res.ok()).toBe(true);
-  expect(res.headers()["content-type"]).toContain("video/mp4");
-  await writeFile("tmp/cinema-portrait.mp4", await res.body());
-  const movie = await inspect("tmp/cinema-portrait.mp4");
-  expect(Number(movie.format.duration)).toBeCloseTo(90, 1);
-  expect(movie.streams[0]).toMatchObject({
-    width: 1920,
-    height: 1080,
-    codec_name: "h264",
-  });
-  expect(movie.streams[1].codec_name).toEqual("aac");
-  await call("delete", { confirm: true });
-  expect((await request.get(file)).status()).toBe(404);
-});
+}

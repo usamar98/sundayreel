@@ -31,7 +31,7 @@ export async function ticket(
           409,
         );
       ensure(
-        p.assets.filter((a) => !a.restoration).length + p.tickets.length <
+        p.assets.filter((a) => !a.restoration && !a.readingKey).length + p.tickets.length <
           assetCapacity(activeTerms(p), s.scope === "gift"),
         "Project upload limit reached.",
         429,

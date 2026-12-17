@@ -22,7 +22,7 @@ import { trustedSite } from "../lib/origins";
 import { germanPaths, privatePaths } from "../lib/locales";
 import { mailboxes } from "../lib/contact";
 import { meta, schema } from "../lib/search";
-import { proposedPricing, enabled, quote } from "../lib/pricing";
+import { proposedPricing, enabled, quote, defaultMarket } from "../lib/pricing";
 import manifest from "../app/manifest";
 
 const retired = /sunday(?:[\W_]|%20|&nbsp;|&#160;|\\u00a0)*reels?/i;
@@ -129,7 +129,7 @@ test("metadata and new files use the permanent name in both languages", () => {
     products.forEach((x, i) =>
       assert.equal(
         Number((x as { offers: { price: string } }).offers.price),
-        quote({ tier: enabled[i] }).amount / 100,
+        quote({ tier: enabled[i], market: defaultMarket(locale) }).amount / 100,
       ),
     );
   }

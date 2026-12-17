@@ -1,5 +1,15 @@
 # Scenes of Us implementation and verification
 
+## 18 December 2026 · Automatic narration and one-time film prices
+
+- New cloud drafts use a female narrator when fal narration is configured. Customers can select male, female or no AI voice and choose English or German. The preview action discloses the transfer of written text. The service skips personal recordings, clips with audio and muted scenes. Approved narration stays in the private project and is reused for delivery.
+- The homepage, pricing, Studio, metadata and checkout use the same cinema catalog. The US prices are $29 for 1:30, $39 for 2:00 and $45 for 3:00. Canadian and European prices and previous purchases retain their terms.
+- Use the [Vercel settings](docs/vercel-narration.env.example) and [setup and test guide](docs/fal-and-cinema.md). The separate worker needs the matching catalog. The new fields live in existing project records. There is no new SQL migration.
+- Local verification used an isolated SQLite database, a simulated fal audio response, test payments and real FFmpeg rendering. Lint, type checking, 45 Node tests and the production build passed. No hosted provider quality or production configuration was verified.
+- Thirteen distinct Playwright checks passed across the local runs. The English and German price selectors fit eight viewport widths from 320 to 1440 pixels. FFprobe found H.264 video at 1920 × 1080 and AAC audio in the 90, 120 and 180 second MP4 downloads. The three-minute test prepared twelve German lines and rejected an incorrect checkout amount. Replaying the payment confirmation created a single final render.
+
+## Original implementation
+
 17 December 2026 · Local review in the existing repository on `main` · Starting revision `45cbf5f`
 
 This report covers local implementation and testing. The web app and media worker run separately. The examples are fictional. Testing used no live payments, production data changes, ad delivery, external transcription, external restoration or paid media calls.

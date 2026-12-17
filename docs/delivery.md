@@ -1,6 +1,6 @@
 # Scenes of Us delivery and launch gates
 
-Local validation ran December 16–17, 2026 in Asia/Karachi. The implementation is a local release candidate for US English and USD. There is no public deployment, campaign, verified domain, live payment, sent email or production database change.
+The original validation below ran December 16–17, 2026 in Asia/Karachi. See [automatic narration and cinema editions](fal-and-cinema.md) for the December 18 pricing and Studio changes. The local tests did not deploy the app, process live payments or change production records.
 
 ## What works locally
 
@@ -11,7 +11,7 @@ Local validation ran December 16–17, 2026 in Asia/Karachi. The implementation 
 | Story editing | Three chapters, per-scene source information, locked words, fixed opening, editable timings, date conflict review, sorting, drag and button reordering, then-and-now pairs, alternative perspectives and optional letter or recipe reading. Color adjustment and rotation are reversible. There is no face identification, voice cloning, manufactured footage or automatic scratch reconstruction. |
 | AI and sound | The local editor uses literal memories and reading-time rules. The optional local Kokoro narrator works offline with explicit selection. A 24 fps camera moves through photos and overlaps cuts while captions remain stationary. A stereo piano and cello score ducks under speech. Optional hosted adapters support structured, source-bound excerpt and pacing suggestions, selected-page reading, transcription and licensed synthetic narration. Human approval is mandatory. Voice trim, mute, rerecord, optional local pronunciation preview, audio normalization, music ducking and separate or burned-in captions are implemented. |
 | Family | A scoped link accepts a question response, picture or voice without access to the album. The host can review, accept, discard or share a text bonus. Deadline and outstanding replies are advisory. A late voice can go into a revised cut. |
-| Commerce | Catalog-backed $69 Family checkout with a frozen approved version, server order, one revision and a retryable durable render. The $39 Short and $99 Extended switches default off. Extended adds the vertical cut and a second revision. Local checkout is simulated. Stripe Checkout and signed event handling are implemented separately. |
+| Commerce | The cinema catalog offers $29 Portrait (1:30), $39 Family film (2:00) and $45 Keepsake (3:00) in USD. Existing orders retain their original terms. Each checkout freezes the approved film for delivery. Local checkout is simulated. Stripe Checkout and signed event handling are implemented separately. |
 | Delivery | MP4 and WebVTT download, optional reveal time, PIN, replacement and revocation, printable QR gift card, private playback, optional downloadable gift and a removable thank-you recording. No automatic recipient notifications. |
 | Safety | High-entropy link and session tokens stored as hashes, one-time email verification, scope and owner checks on private requests, protected storage, metadata-stripped photo derivatives, consent records, deletion intent, cancellation and cleanup. The original upload is private. Approved scenes reference the working derivative. |
 | Measurement | Optional first-party funnel, allowlisted campaign codes, server-only Meta Purchase adapter with stable event ID, worker usage and a private operator report. No third-party client ad script or session replay. |
@@ -68,7 +68,7 @@ Values are absent from this list. The repository includes an example template wi
 | Site and availability | NEXT_PUBLIC_ORIGIN, NEXT_PUBLIC_SUPPORT, NEXT_PUBLIC_SHORT, NEXT_PUBLIC_EXTENDED, REEL_STAGE, REEL_MODE, REEL_DATA, VERIFIED_BRAND, ALLOW_TRAINING |
 | Database and storage | DATABASE_URL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY |
 | Payments | STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, ENABLE_LIVE |
-| Hosted AI and motion | ENABLE_AI, FAL_KEY, FAL_STORY_MODEL, FAL_VOICE, NARRATOR_LICENSED, ENABLE_PHOTO_MOTION, MOTION_RESERVE_CENTS, ENABLE_COLORIZATION, COLORIZATION_RESERVE_CENTS |
+| Hosted AI and motion | ENABLE_AI, FAL_KEY, FAL_STORY_MODEL, FAL_VOICE_EN_FEMALE, FAL_VOICE_EN_MALE, FAL_VOICE_DE_FEMALE, FAL_VOICE_DE_MALE, NARRATOR_LICENSED, ENABLE_PHOTO_MOTION, MOTION_RESERVE_CENTS, ENABLE_COLORIZATION, COLORIZATION_RESERVE_CENTS |
 | Worker and cost | FFMPEG_PATH, FFPROBE_PATH, RENDER_USD_PER_SECOND, DAILY_CAP_CENTS, PREVIEW_RESERVE_CENTS, EXPORT_RESERVE_CENTS, AI_RESERVE_CENTS |
 | Campaign measurement | ENABLE_META, META_TOKEN, META_PIXEL_ID, META_VERSION, EXPERIMENT_START |
 
@@ -82,7 +82,7 @@ No paid API call, card transaction, email or advertising spend was made. Local h
 | Optional photo animation | Six 162-frame [LongCat shots](https://fal.ai/models/fal-ai/longcat-video/image-to-video/720p) at 30 fps and $0.04 per generated second | $1.296 |
 | Optional story, reading and transcription | [Language model](https://fal.ai/models/openrouter/router) and [Scribe](https://fal.ai/models/fal-ai/elevenlabs/speech-to-text/scribe-v2) through fal | Depends on model, usage and plan |
 | Optional narrator | 1,000 characters using [Turbo v2.5](https://fal.ai/models/fal-ai/elevenlabs/tts/turbo-v2.5) via fal | $0.05 plus any licensing costs |
-| Payment | One $69 US domestic card at [2.9% plus $0.30](https://stripe.com/pricing) | About $2.30 |
+| Payment | One $39 Family film using the illustrative US domestic card rate of [2.9% plus $0.30](https://stripe.com/pricing) | About $1.43 |
 | Local measured worker time | Example records include 1.59–1.98 s for openings, about 10 s for proofs and 38–46 s for finals. Hardware, retries and load matter | Unknown hosted rate |
 | Other | Reading an image, storage, egress, email, backups, observability, refunds, taxes, international fees and custom licenses | Unknown |
 

@@ -173,10 +173,30 @@ export function exactJson<T>(text: string, schema: z.ZodType<T>) {
     JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/gi, "")),
   );
 }
-export async function falVoice(line: string, language: "en" | "de") {
+// Multilingual stock voices. Keep provider IDs on the server and never
+// accept a model, custom voice or reference recording from the browser.
+export function stockVoice(language: "en" | "de", voice: "female" | "male") {
+  const override =
+    language === "de"
+      ? voice === "male"
+        ? process.env.FAL_VOICE_DE_MALE
+        : process.env.FAL_VOICE_DE_FEMALE
+      : voice === "male"
+        ? process.env.FAL_VOICE_EN_MALE
+        : process.env.FAL_VOICE_EN_FEMALE;
+  return (
+    override?.trim() ||
+    (voice === "male" ? "gOupLcAkjEnguROwi4oS" : "WQP7cQUF5aAS6Axh5yaa")
+  );
+}
+export async function falVoice(
+  line: string,
+  language: "en" | "de",
+  voice: "female" | "male" = "female",
+) {
   const res = await runFal("narrate", {
     text: line,
-    voice: process.env.FAL_VOICE?.trim() || "Aria",
+    voice: stockVoice(language, voice),
     language_code: language,
     enable_safety_checker: true,
     stability: 0.55,

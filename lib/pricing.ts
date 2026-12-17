@@ -120,12 +120,12 @@ export const proposedOffers: Catalog = {
     revisions: 3,
   },
 };
-// Opt-in fixed runtimes. Do not mutate historical tiers or order snapshots.
+// Fixed runtimes. Do not mutate historical tiers or order snapshots.
 export const cinemaOffers: Catalog = {
   short: {
     ...proposedOffers.short,
     name: "Portrait",
-    dollars: 39.9,
+    dollars: 29,
     min: 5,
     max: 10,
     from: 90,
@@ -135,14 +135,14 @@ export const cinemaOffers: Catalog = {
   family: {
     ...proposedOffers.family,
     name: "Family film",
-    dollars: 54.9,
+    dollars: 39,
     from: 120,
     to: 120,
   },
   extended: {
     ...proposedOffers.extended,
     name: "Keepsake",
-    dollars: 59.9,
+    dollars: 45,
     min: 12,
     max: 30,
     from: 180,
@@ -151,11 +151,11 @@ export const cinemaOffers: Catalog = {
   },
 };
 export const catalogVersion =
-  process.env.NEXT_PUBLIC_CATALOG === "cinema"
-    ? "cinema"
+  process.env.NEXT_PUBLIC_CATALOG === "original"
+    ? "original"
     : process.env.NEXT_PUBLIC_CATALOG === "2026"
       ? "2026"
-      : "original";
+      : "cinema";
 export const cinemaPricing = catalogVersion === "cinema";
 export const regionalPricing = catalogVersion !== "original";
 export function defaultMarket(locale: string): Market {

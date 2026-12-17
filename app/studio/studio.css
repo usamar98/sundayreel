@@ -47,6 +47,14 @@
   align-items: start;
   gap: clamp(24px, 6vw, 94px);
 }
+.voiceChoice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(146px,100%),1fr));
+  gap: 8px 12px;
+  min-width: 0;
+}
+.voiceChoice small { grid-column: 1 / -1; }
+.work .voiceNotice { border-left: 2px solid var(--copper); padding-left: 12px; }
 .workGrid + .workGrid {
   margin-top: 32px;
 }
@@ -360,6 +368,10 @@
   margin: 20px 0;
   justify-content: start;
   gap: 18px;
+}
+.options .voiceChoice {
+  max-width: 260px;
+  flex: 1 1 165px;
 }
 .options label {
   flex: 1;

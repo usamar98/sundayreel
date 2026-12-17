@@ -22,7 +22,12 @@ test("all cinema editions use exact minor units, feasible timing, localized meta
   assert.deepEqual(enabled, ["short", "family", "extended"]);
   for (const locale of ["en-US", "de-DE", "de-AT", "en-CA"] as const) {
     const market = defaultMarket(locale);
-    const prices = market === "CA" ? [5490, 7490, 8290] : [3990, 5490, 5990];
+    const prices =
+      market === "US"
+        ? [2900, 3900, 4500]
+        : market === "CA"
+          ? [5490, 7490, 8290]
+          : [3990, 5490, 5990];
     assert.ok(
       pageInfo("/pricing", locale).description.includes(
         price("short", market, locale),

@@ -2,6 +2,8 @@
 import { planLabel } from "@/lib/translations";
 import { useLocale, LanguageSwitch } from "@/app/locale";
 import { BookEditor } from "../book";
+import { canRead, voiceOf, withReadings } from "@/lib/voiceover";
+import { NarrationNotice, VoiceChoice } from "./voice-choice";
 import {
   activeTerms,
   defaultMarket,
@@ -256,6 +258,9 @@ export default function StudioApp() {
           const start: Draft = {
             ...v.draft,
             language: v.draft.language ?? (de ? "de" : "en"),
+            narration:
+              v.draft.narration ??
+              (v.ai && v.narrator && !v.revision ? "female" : undefined),
             template: v.draft.template ?? example?.slug,
             occasion: v.revision
               ? v.draft.occasion
@@ -397,6 +402,15 @@ export default function StudioApp() {
   const audio =
     (!first ? voice : undefined) || p.assets.find((a) => first?.voice === a.id);
   const line = first?.line ?? typed;
+  const showVoiceChoice = (p.ai && p.narrator) || !!voiceOf(d);
+  const readOpening =
+    !!voiceOf(d) && (first ? canRead(first, p.assets) : !audio);
+  const readFull =
+    !!voiceOf(d) && d.scenes.some((scene) => canRead(scene, p.assets));
+  const cut =
+    status === "Saved privately" ? withReadings(d, p.readings ?? []) : d;
+  const openingTake =
+    cut.scenes[0]?.voice && !first?.voice ? cut.scenes[0].voice : undefined;
   const fields = (change: Partial<Draft>) => edit({ ...d, ...change });
   const openingChange = (parts: Partial<Scene>) => {
     const stale =
@@ -500,10 +514,67 @@ export default function StudioApp() {
   }
   const files = (f: File[]) => run(() => add(f));
   const preview = async (full: boolean) => {
-    const t = performance.now();
+    const started = performance.now();
     await flush();
+    const revision = rev.current;
+    // The voice-labelled preview action is the consent boundary. Saving,
+    // browsing a draft and playback alone never send text to a provider.
+    if (full ? readFull : readOpening) {
+      const draft = latest.current!;
+      const scenes = draft.scenes.slice(0, full ? undefined : 1);
+      const prepared = new Map<string, number>();
+      if (p.revision === revision) {
+        for (const take of p.readings ?? []) {
+          const savedScene = scenes.find((scene) => scene.id === take.scene);
+          if (savedScene) prepared.set(savedScene.line, take.seconds);
+        }
+      }
+      try {
+        for (const [index, scene] of scenes.entries()) {
+          if (
+            !canRead(scene, p.assets) ||
+            (prepared.get(scene.line) ?? Infinity) <= (index ? scene.hold : 15)
+          )
+            continue;
+          if (latest.current !== draft || rev.current !== revision)
+            throw Error(
+              t(
+                "The script changed. Preview it again.",
+                "Der Text hat sich geändert. Starte die Vorschau erneut.",
+              ),
+            );
+          say("Reading scene " + (index + 1) + " of " + scenes.length);
+          try {
+            const response = await api<{ seconds: number }>("narration", {
+              id: scene.id,
+              full,
+              permission: true,
+              revision,
+            });
+            prepared.set(scene.line, response.seconds);
+          } catch (error) {
+            window.scrollTo({ top: 0 });
+            const message =
+              error instanceof Error ? error.message : t("Please retry.");
+            throw Error(
+              t("Scene", "Szene") + " " + (index + 1) + " · " + message,
+            );
+          }
+        }
+        const current = await refresh();
+        if (current.revision !== revision || latest.current !== draft)
+          throw Error(
+            t(
+              "The script changed. Preview it again.",
+              "Der Text hat sich geändert. Starte die Vorschau erneut.",
+            ),
+          );
+      } finally {
+        if (!dirty.current) say("Saved privately");
+      }
+    }
     if (!full) {
-      mark(t);
+      mark(started);
       next("opening");
     } else {
       next("review");
@@ -515,7 +586,7 @@ export default function StudioApp() {
     if (service !== "ready" && (await refresh()).previewService !== "ready")
       return;
     try {
-      await api("preview", { full });
+      await api("preview", { full, revision });
       await refresh();
     } catch (e) {
       await refresh();
@@ -677,6 +748,12 @@ export default function StudioApp() {
       </header>
       <main className="work wrap">
         <UploadMeter />
+        {busy && status.startsWith("Reading scene ") && (
+          <div className="transferProgress" aria-hidden="true">
+            {t(status)}
+            <progress aria-label={t("AI narration")} />
+          </div>
+        )}
         {error && (
           <div role="alert" className="alert">
             {t(error)}
@@ -839,6 +916,22 @@ export default function StudioApp() {
               {audio && (
                 <>
                   <audio src={media(audio.id)} controls />
+                  <button
+                    type="button"
+                    className="plain"
+                    onClick={() => {
+                      record(undefined);
+                      if (first)
+                        openingChange({
+                          voice: undefined,
+                          trim: 0,
+                          audioLength: 0,
+                        });
+                      else fields({ openingVoice: undefined });
+                    }}
+                  >
+                    {t("Remove recording", "Aufnahme entfernen")}
+                  </button>
                   <small>
                     {t(
                       "Up to 15 seconds of this recording will play. Type the spoken words above to caption it.",
@@ -846,6 +939,10 @@ export default function StudioApp() {
                   </small>
                 </>
               )}
+              {showVoiceChoice && (
+                <VoiceChoice draft={d} recorded={!!audio} change={fields} />
+              )}
+              {readOpening && <NarrationNotice full={false} />}
               <button
                 className="btn"
                 disabled={
@@ -861,7 +958,10 @@ export default function StudioApp() {
                   })
                 }
               >
-                {t("Preview my film free")} <ArrowRight size={19} />
+                {readOpening
+                  ? t("Preview free with AI voice", "Kostenlose KI-Vorschau")
+                  : t("Preview my film free")}{" "}
+                <ArrowRight size={19} />
               </button>
             </fieldset>
           </section>
@@ -885,7 +985,7 @@ export default function StudioApp() {
                 />
               ) : (
                 <BrowserCut
-                  d={{ ...d, scenes: [first] }}
+                  d={{ ...cut, scenes: [cut.scenes[0]] }}
                   played={playedOpening}
                   activity={activity}
                 />
@@ -906,7 +1006,25 @@ export default function StudioApp() {
                   onChange={(e) => openingChange({ line: e.target.value })}
                 />
               </label>
+              {showVoiceChoice && (
+                <VoiceChoice
+                  draft={d}
+                  recorded={!!audio}
+                  change={(patch) => {
+                    fields(patch);
+                    hear(false);
+                  }}
+                />
+              )}
+              {openingTake && (
+                <audio
+                  controls
+                  aria-label={t("AI narration")}
+                  src={media(openingTake)}
+                />
+              )}
               {p.narrator &&
+                (p.local || audio?.kind === "narrator") &&
                 (!p.local || d.language !== "de") &&
                 !first.locked &&
                 (!audio || audio.kind === "narrator") && (
@@ -974,24 +1092,26 @@ export default function StudioApp() {
                     )}
                   </div>
                 )}
-              <label>
-                {t("Film language", "Filmsprache")}
-                <select
-                  value={d.language || "en"}
-                  onChange={(e) =>
-                    fields({ language: e.target.value as Draft["language"] })
-                  }
-                >
-                  <option value="en">English</option>
-                  <option value="de">Deutsch</option>
-                </select>
-                <small>
-                  {t(
-                    "Your words and recordings stay unchanged.",
-                    "Deine Texte und Aufnahmen bleiben unverändert.",
-                  )}
-                </small>
-              </label>
+              {!showVoiceChoice && (
+                <label>
+                  {t("Film language", "Filmsprache")}
+                  <select
+                    value={d.language || "en"}
+                    onChange={(e) =>
+                      fields({ language: e.target.value as Draft["language"] })
+                    }
+                  >
+                    <option value="en">English</option>
+                    <option value="de">Deutsch</option>
+                  </select>
+                  <small>
+                    {t(
+                      "Your words and recordings stay unchanged.",
+                      "Deine Texte und Aufnahmen bleiben unverändert.",
+                    )}
+                  </small>
+                </label>
+              )}
               {d.language === "de" && (p.local || !p.narrator) && (
                 <small>
                   {t(
@@ -1001,15 +1121,20 @@ export default function StudioApp() {
                 </small>
               )}
               <Crop s={first} change={openingChange} />
+              {readOpening && <NarrationNotice full={false} />}
               <button
                 className="plain"
                 onClick={() => run(() => preview(false))}
               >
-                {t("Render these changes")}
+                {readOpening
+                  ? t("Preview with AI voice", "Vorschau mit KI-Stimme")
+                  : t("Render these changes")}
               </button>
               <button
                 className="btn"
-                disabled={!heard || !line.trim()}
+                disabled={
+                  !heard || !line.trim() || (readOpening && !openingTake)
+                }
                 onClick={() =>
                   run(async () => {
                     await flush();
@@ -1111,13 +1236,22 @@ export default function StudioApp() {
                   </p>
                 )}
               </div>
-              <button
-                className="btn"
-                disabled={busy || !!needs.length}
-                onClick={() => run(() => preview(true))}
-              >
-                {t("Watch full storyboard")} <ArrowRight size={18} />
-              </button>
+              <div className="stack">
+                {readFull && <NarrationNotice full />}
+                <button
+                  className="btn"
+                  disabled={busy || !!needs.length}
+                  onClick={() => run(() => preview(true))}
+                >
+                  {readFull
+                    ? t(
+                        "Preview film with AI voice",
+                        "Film mit KI-Stimme ansehen",
+                      )
+                    : t("Watch full storyboard")}{" "}
+                  <ArrowRight size={18} />
+                </button>
+              </div>
             </section>
             {paid && (
               <button className="plain" onClick={() => next("delivery")}>
@@ -1147,18 +1281,24 @@ export default function StudioApp() {
               ) : (
                 <>
                   <BrowserCut
-                    d={d}
+                    d={cut}
                     played={() => play(true)}
                     activity={activity}
                   />
                   {jobStatus(proof)}
+                  {!proof && readFull && <NarrationNotice full />}
                   {!proof && (
                     <button
                       className="plain"
-                      disabled={!!needs.length}
+                      disabled={busy || !!needs.length}
                       onClick={() => run(() => preview(true))}
                     >
-                      {t("Render full preview")}
+                      {readFull
+                        ? t(
+                            "Preview film with AI voice",
+                            "Film mit KI-Stimme ansehen",
+                          )
+                        : t("Render full preview")}
                     </button>
                   )}
                 </>
@@ -1409,6 +1549,7 @@ export default function StudioApp() {
               </button>
               <button
                 className="btn small"
+                disabled={busy}
                 onClick={() =>
                   run(async () => {
                     clearTimeout(timer.current);
@@ -1424,7 +1565,11 @@ export default function StudioApp() {
               </button>
             </div>
           ) : (
-            <button className="plain danger" onClick={() => ask(true)}>
+            <button
+              className="plain danger"
+              disabled={busy}
+              onClick={() => ask(true)}
+            >
               <Trash2 size={15} />
               {paid ? t("Delete project") : t("Start over")}
             </button>

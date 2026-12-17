@@ -57,7 +57,11 @@ export function checkedCut(d: Draft, cut: z.infer<typeof cutSchema>) {
   }
   const adjusted = d.scenes.map((s) => {
     const choice = cut.scenes.find((t) => t.scene === s.id);
-    return choice ? { ...s, line: choice.line, hold: choice.hold } : s;
+    // A recording owns its timing. Include its original hold when checking
+    // the exact duration of a proposed cut.
+    return choice && !(s.voice && !s.muted)
+      ? { ...s, line: choice.line, hold: choice.hold }
+      : s;
   });
   const o = offers[d.tier],
     total = details({ ...d, scenes: adjusted }).seconds;

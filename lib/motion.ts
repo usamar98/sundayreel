@@ -110,7 +110,7 @@ export async function motionAction(
           jobs.filter((m) => m.status !== "failed").length <
             limits.motionPhotos &&
           ++v.aiCount <= 30 &&
-          v.assets.filter((a) => !a.restoration).length +
+          v.assets.filter((a) => !a.restoration && !a.readingKey).length +
             v.tickets.length +
             pending <
             assetCapacity(activeTerms(v)),

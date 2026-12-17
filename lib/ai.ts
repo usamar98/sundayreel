@@ -205,7 +205,8 @@ export async function generate(
     (v) => {
       ensure(
         ++v.aiCount <= 30 &&
-          v.assets.filter((a) => !a.restoration).length + v.tickets.length <
+          v.assets.filter((a) => !a.restoration && !a.readingKey).length +
+            v.tickets.length <
             assetCapacity(activeTerms(v)),
         "This project reached its processing limit.",
         429,
@@ -263,7 +264,11 @@ export async function generate(
       };
     }
     if (op === "narrate") {
-      const bytes = await falVoice(scene.line, language);
+      const bytes = await falVoice(
+        scene.line,
+        language,
+        p.draft.narration === "male" ? "male" : "female",
+      );
       await usage(
         p,
         "fal_narration",
