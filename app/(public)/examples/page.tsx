@@ -3,6 +3,9 @@ import { subjects } from "@/lib/new-routes";
 import { Gallery } from "../showcase";
 import { Trail, publication } from "../editorial";
 import { guides } from "@/lib/guides";
+import { films, storyData } from "@/lib/films";
+import { origin } from "@/lib/catalog";
+import { documentaryPath, watchFilm } from "@/lib/public-films";
 export async function generateMetadata() {
   const { locale, de } = await serverLocale();
   return publication(
@@ -15,16 +18,34 @@ export async function generateMetadata() {
       : "Watch 13 short stories and a full documentary. Find the opening question for a birthday, retirement, anniversary or remembrance.",
     locale,
     "/films/first-pancake-1.webp",
+    films[1].posterAlt[de ? 1 : 0],
   );
 }
 export default async function Page() {
   const { de, locale, href } = await serverLocale();
+  const available = [
+    watchFilm(documentaryPath, de)!.data,
+    ...films.map((f) => storyData(f, de)),
+  ];
   return (
     <>
       <Trail
         locale={locale}
         path="/examples"
         label={de ? "Beispiele" : "Examples"}
+        extra={[
+          {
+            "@type": "ItemList",
+            name: de ? "Filmbeispiele" : "Family film examples",
+            numberOfItems: available.length,
+            itemListElement: available.map(({ path, title }, i) => ({
+              "@type": "ListItem",
+              position: i + 1,
+              name: title,
+              url: origin + href(path),
+            })),
+          },
+        ]}
       />
       <div className="wrap content">
         <h1>

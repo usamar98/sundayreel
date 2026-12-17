@@ -20,6 +20,7 @@ export type Story = {
   recipient: Pair;
   label: Pair;
   description: Pair;
+  posterAlt: Pair;
   question: Pair;
   captions: [string[], string[]];
   poster?: number;
@@ -27,6 +28,10 @@ export type Story = {
 export const films: Story[] = [
   {
     slug: "the-long-way-home",
+    posterAlt: [
+      "A father and daughter laughing in a car at sunset",
+      "Vater und Tochter lachen im Auto bei Sonnenuntergang",
+    ],
     german: "der-lange-heimweg",
     category: 1,
     occasion: "sixty",
@@ -52,6 +57,10 @@ export const films: Story[] = [
   },
   {
     slug: "first-pancake",
+    posterAlt: [
+      "A mother in a yellow shirt hands her daughter a pancake",
+      "Eine Mutter im gelben T-Shirt reicht ihrer Tochter einen Pfannkuchen",
+    ],
     german: "der-erste-pfannkuchen",
     category: 0,
     occasion: "sixty",
@@ -81,6 +90,10 @@ export const films: Story[] = [
   },
   {
     slug: "kitchen-dance",
+    posterAlt: [
+      "The groom kisses the smiling bride on the cheek outside the registry office",
+      "Vor dem Standesamt küsst der Bräutigam die lächelnde Braut auf die Wange",
+    ],
     german: "der-tanz-in-der-kueche",
     category: 2,
     occasion: "anniversary",
@@ -110,6 +123,10 @@ export const films: Story[] = [
   },
   {
     slug: "behind-the-camera",
+    posterAlt: [
+      "Mom with her camera at a birthday party",
+      "Mama mit ihrer Kamera auf einer Geburtstagsfeier",
+    ],
     german: "hinter-der-kamera",
     category: 0,
     occasion: "birthday",
@@ -140,6 +157,10 @@ export const films: Story[] = [
   },
   {
     slug: "the-old-bicycle",
+    posterAlt: [
+      "Grandpa running behind a boy on a red bicycle",
+      "Opa läuft hinter einem Jungen auf einem roten Fahrrad her",
+    ],
     german: "das-alte-fahrrad",
     category: 2,
     occasion: "birthday",
@@ -170,6 +191,10 @@ export const films: Story[] = [
   },
   {
     slug: "her-secret-recipe",
+    posterAlt: [
+      "Three generations laughing together over a bowl of flour",
+      "Drei Generationen lachen zusammen über einer Schüssel Mehl",
+    ],
     german: "omas-geheimrezept",
     category: 2,
     occasion: "birthday",
@@ -200,6 +225,10 @@ export const films: Story[] = [
   },
   {
     slug: "before-we-existed",
+    posterAlt: [
+      "A grey-haired couple laughing at a bus stop",
+      "Ein grauhaariges Paar lacht an einer Bushaltestelle",
+    ],
     german: "bevor-es-uns-gab",
     category: 3,
     occasion: "anniversary",
@@ -230,6 +259,10 @@ export const films: Story[] = [
   },
   {
     slug: "the-last-monday",
+    posterAlt: [
+      "Two people fishing from a wooden dock at sunrise",
+      "Zwei Menschen angeln bei Sonnenaufgang auf einem Holzsteg",
+    ],
     german: "der-letzte-montag",
     category: 5,
     occasion: "retirement",
@@ -260,6 +293,10 @@ export const films: Story[] = [
   },
   {
     slug: "our-first-apartment",
+    posterAlt: [
+      "A couple eating noodles on the floor between moving boxes",
+      "Ein Paar isst zwischen Umzugskartons auf dem Boden Nudeln",
+    ],
     german: "unsere-erste-wohnung",
     category: 3,
     occasion: "anniversary",
@@ -290,6 +327,10 @@ export const films: Story[] = [
   },
   {
     slug: "the-things-you-left-us",
+    posterAlt: [
+      "Sunflowers growing behind a garden fence at sunset",
+      "Sonnenblumen hinter einem Gartenzaun in der Abendsonne",
+    ],
     german: "was-du-uns-hinterlassen-hast",
     category: 7,
     occasion: "memorial",
@@ -320,6 +361,10 @@ export const films: Story[] = [
   },
   {
     slug: "the-little-white-shoes",
+    posterAlt: [
+      "A bride straightens her father’s tie",
+      "Eine Braut richtet ihrem Vater die Krawatte",
+    ],
     german: "die-kleinen-weissen-schuhe",
     category: 6,
     occasion: "wedding",
@@ -350,6 +395,10 @@ export const films: Story[] = [
   },
   {
     slug: "the-bad-hair-years",
+    posterAlt: [
+      "Two school friends with uneven bangs grinning for a portrait",
+      "Zwei Schulfreundinnen mit schiefem Pony grinsen in die Kamera",
+    ],
     german: "unsere-wilden-frisuren",
     category: 4,
     occasion: "friendship",
@@ -382,6 +431,10 @@ export const films: Story[] = [
   },
   {
     slug: "that-empty-passenger-seat",
+    posterAlt: [
+      "A golden dog leaning out of an open car window",
+      "Ein goldbrauner Hund schaut aus dem offenen Autofenster",
+    ],
     german: "der-leere-beifahrersitz",
     category: 8,
     occasion: "pet",
@@ -431,6 +484,7 @@ export function storyData(f: Story, de: boolean) {
     name: f.recipient[i],
     label: f.label[i],
     description: f.description[i],
+    posterAlt: f.posterAlt[i],
     category: categories[f.category][i],
     video: base + ".mp4",
     captions: base + ".vtt",

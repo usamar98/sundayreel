@@ -3,7 +3,9 @@ import { englishPath, germanPaths, privatePaths } from "./locales";
 
 // Never ship this compatibility allowlist as part of client-side brand metadata.
 export const previousHost = "sundayreel.vercel.app";
-export const aliases = ["www." + brandConfig.domain, previousHost];
+const primaryHost = new URL(canonicalOrigin).hostname;
+export const aliases = [brandConfig.domain, previousHost];
+const productionHosts = [primaryHost, ...aliases];
 export function production(env: NodeJS.ProcessEnv) {
   if (env.REEL_STAGE === "staging" || env.REEL_STAGE === "local") return false;
   return env.VERCEL_ENV
@@ -31,7 +33,7 @@ export function hostedOrigin(env: NodeJS.ProcessEnv) {
     (!loopback && url.protocol !== "https:") ||
     ((env.VERCEL || env.REEL_MODE === "cloud") && loopback) ||
     ((preview || env.REEL_STAGE === "staging") &&
-      [brandConfig.domain, ...aliases].includes(url.hostname))
+      productionHosts.includes(url.hostname))
   ) {
     throw Error("Configure a valid site origin for this environment.");
   }
@@ -39,7 +41,7 @@ export function hostedOrigin(env: NodeJS.ProcessEnv) {
 }
 export function allowedDeployments(env: NodeJS.ProcessEnv) {
   return [
-    ...(production(env) ? [brandConfig.domain, ...aliases] : []),
+    ...(production(env) ? productionHosts : []),
     ...(env.VERCEL
       ? [
           env.VERCEL_URL,

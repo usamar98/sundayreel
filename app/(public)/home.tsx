@@ -15,7 +15,8 @@ export function Strip() {
               alt=""
               width={506}
               height={335}
-              loading={i > 9 ? "lazy" : "eager"}
+              loading="lazy"
+              fetchPriority="low"
             />
             <span>{13 + i}A</span>
           </div>
@@ -110,6 +111,9 @@ export async function Home({ sixty = false }: { sixty?: boolean }) {
               src="/stills/duffel.webp"
               alt={t("Worn sports bag on a sunlit car seat")}
               loading="lazy"
+              width={1536}
+              height={1024}
+              fetchPriority="low"
             />
             <span>{t("After practice, with Dad")}</span>
           </div>
@@ -204,10 +208,62 @@ export async function Home({ sixty = false }: { sixty?: boolean }) {
           src="/stills/8.webp"
           alt={t("Illustrative portrait of a daughter hugging her father")}
           loading="lazy"
+          width={506}
+          height={335}
         />
       </section>
       <section className="wrap narrow section">
         <h2>{t("Before you begin")}</h2>
+        <details id="first-memory">
+          <summary>
+            {sixty
+              ? t(
+                  "What should I say for a parent’s 60th?",
+                  "Was sage ich Mama oder Papa zum 60. Geburtstag?",
+                )
+              : t(
+                  "How do I turn family photos into a documentary?",
+                  "Wie wird aus Familienfotos ein Film?",
+                )}
+          </summary>
+          <p>
+            {sixty ? (
+              <>
+                {t(
+                  "Start with something you still do the way they taught you. Tell them the first time you noticed it. Try a message for",
+                  "Erzähl, was du bis heute genauso machst, wie du es von ihnen gelernt hast. Wann ist dir das zum ersten Mal aufgefallen? Hier findest du Ideen für",
+                )}{" "}
+                <a href={href("/birthday-video-for-mom")}>
+                  {de ? "Mama" : "Mom"}
+                </a>{" "}
+                {de ? "oder" : "or"}{" "}
+                <a href={href("/birthday-video-for-dad")}>
+                  {de ? "Papa" : "Dad"}
+                </a>
+                .
+              </>
+            ) : (
+              <>
+                {t(
+                  "Choose one memory, then find a photo from before it and one from years later. Tell the story in your own voice or in captions. You can",
+                  "Wähle eine Erinnerung und suche dazu ein Bild von früher und eins von heute. Erzähl die Geschichte mit deiner Stimme oder mit Untertiteln. Du kannst",
+                )}{" "}
+                <a href={href("/family-documentary-maker")}>
+                  {de
+                    ? "deinen Familienfilm planen"
+                    : "plan your family documentary"}
+                </a>{" "}
+                {de ? "oder" : "or"}{" "}
+                <a href={href("/examples/the-saturday-bus")}>
+                  {de
+                    ? "ein ganzes Beispiel ansehen"
+                    : "watch a complete example"}
+                </a>
+                .
+              </>
+            )}
+          </p>
+        </details>
         {main.book && (
           <details>
             <summary>
@@ -223,6 +279,10 @@ export async function Home({ sixty = false }: { sixty?: boolean }) {
               )}{" "}
               <a href={href("/examples/memory-book")}>
                 {t("Explore a memory book", "Erinnerungsbuch entdecken")} ↗
+              </a>
+              {" · "}
+              <a href={href("/digital-memory-book")}>
+                {de ? "Ein eigenes Buch planen" : "Plan your own book"}
               </a>
             </p>
           </details>

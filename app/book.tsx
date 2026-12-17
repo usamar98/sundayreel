@@ -87,11 +87,13 @@ export function Reader({
   gift = false,
   initial = 0,
   onPage,
+  initialView,
 }: {
   data: ReaderData;
   gift?: boolean;
   initial?: number;
   onPage?: (i: number) => void;
+  initialView?: React.ReactNode;
 }) {
   const { t, de } = useLocale();
   const root = useRef<HTMLDivElement>(null),
@@ -123,7 +125,9 @@ export function Reader({
         onReady={() => set(true)}
         onError={() => error(true)}
       />
-      <div className="rb-reader" ref={root} />
+      <div className="rb-reader" ref={root}>
+        {ready ? null : initialView}
+      </div>
       {gift && data.download && (
         <div className="stack">
           <small>

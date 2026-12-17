@@ -1,5 +1,7 @@
 # Scenes of Us rebranding report
 
+> Historical migration snapshot. Production redirects the root domain to `www`. Use the [current search and submission guide](docs/search-console.md) for canonical URLs and indexing. Keep private callbacks on their configured operational origin.
+
 Local release candidate · 17 December 2026 · base commit `2b00b5a`
 
 The application now identifies itself as **Scenes of Us** in English and German. Its canonical website is [scenesofus.com](https://scenesofus.com/). All verification in this report used the local Next.js production build, fictional examples and disposable test data. The workstation retains the changes. No commit, push, deployment, public redirect, provider edit, real email, campaign, live transaction or paid render was performed for this migration.

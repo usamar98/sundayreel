@@ -1,20 +1,18 @@
 import { mailboxes } from "@/lib/contact";
 import { brandConfig } from "@/lib/brand";
-import { answers } from "@/lib/answers";
+import { helpSections } from "@/lib/answers";
 import { serverLocale } from "@/lib/server-locale";
 import { Start } from "../ui";
 import { Plans } from "./plans";
 import { Planner, Practice } from "./planner";
 import { Player } from "./interactive";
 import {
-  claims,
   limits,
   main,
   price,
   sampleLines,
   samplePath,
   sampleTitle,
-  brand,
   clock,
 } from "@/lib/catalog";
 import { Structure } from "./structure";
@@ -145,6 +143,10 @@ async function Example() {
             className="feature"
             src="/stills/duffel.webp"
             alt={t("A worn canvas sports bag on a car seat")}
+            width={1536}
+            height={1024}
+            loading="lazy"
+            fetchPriority="low"
           />
           <h3>{t("The original memory")}</h3>
           <p>
@@ -203,6 +205,8 @@ async function Maker() {
             className="feature"
             src="/stills/1.webp"
             alt={t("Illustration of a father teaching his daughter to cycle")}
+            width={506}
+            height={335}
           />
           <h3>{t("Just you")}</h3>
           <p>
@@ -220,6 +224,8 @@ async function Maker() {
             className="feature"
             src="/stills/6.webp"
             alt={t("Two siblings sitting side by side")}
+            width={506}
+            height={335}
           />
           <h3>{t("With the family")}</h3>
           <p>
@@ -235,6 +241,8 @@ async function Maker() {
       </div>
       <h2>{t("Start with an occasion")}</h2>
       <div className="row">
+        <a href={href("/birthday-video-for-mom")}>{t("For Mom")}</a>
+        <a href={href("/birthday-video-for-dad")}>{t("For Dad")}</a>
         <a href={href("/60th-birthday-video")}>{t("A parent’s 60th")}</a>
         <a href={href("/studio?occasion=anniversary")}>{t("Anniversary")}</a>
         <a href={href("/studio?occasion=retirement")}>{t("Retirement")}</a>
@@ -243,6 +251,23 @@ async function Maker() {
       <a className="inlineLink" href={href(samplePath)}>
         {t("Watch the fictional birthday example →")}
       </a>
+      <h2>
+        {de
+          ? "Wie plane ich die Länge?"
+          : "How long should the birthday video be?"}
+      </h2>
+      <p className="copy">
+        {de
+          ? "Für eine Feier reichen oft zwei Minuten. Nimm zwölf Fotos, lass für den ersten und den letzten Satz etwas mehr Zeit und hör dir die Grüße vorab an. Ein Gruß über einem Foto braucht weniger Zeit als ein eigener Abschnitt."
+          : "Try two minutes for a party. Start with twelve photos, give the opening and closing lines room to breathe and time the recorded wishes before you edit. A voice over a photo takes less time than a separate message."}{" "}
+        <a href={href(planner)}>
+          {de ? "Filmlänge berechnen" : "Calculate your running time"}
+        </a>
+        {" · "}
+        <a href={href(guide)}>
+          {de ? "Sechs Beispieltexte" : "Six birthday message ideas"}
+        </a>
+      </p>
     </>
   );
 }
@@ -273,68 +298,46 @@ async function Pricing() {
   );
 }
 async function Help() {
-  const { t, locale, href, de } = await serverLocale();
+  const { t, locale, href } = await serverLocale();
+  const sections = helpSections(locale);
   return (
     <>
-      <h1>{t("Film help")}</h1>
+      <h1>{t("Film and memory book help", "Hilfe zu Film und Buch")}</h1>
       <p className="intro">
         {t(
-          "Return to your film on the original browser, or request a link using the email you verified. An unverified draft stays on its original browser for",
-        )}{" "}
-        {limits.guestDays} {t("days.")}
+          `Looking for a draft? Open it in the browser you used to start it. Without email verification, it expires after ${limits.guestDays} days. If you verified your email, request a recovery link on your new device.`,
+          `Suchst du einen Entwurf? Öffne ihn im Browser, in dem du angefangen hast. Ohne bestätigte E-Mail-Adresse läuft er nach ${limits.guestDays} Tagen ab. Hast du deine Adresse bestätigt, kannst du auf einem anderen Gerät einen Link anfordern.`,
+        )}
       </p>
-      <Start label={t("Find my film")} path="/studio#resume" />
-      <h2>
-        {de ? "So funktioniert " : "How to use "}
-        {brand}
-      </h2>
-      {answers(locale).map(({ id, title, answer, path, link }) => (
-        <Q key={id} id={id} title={title}>
-          {answer}
-          {path && (
-            <>
-              {" "}
-              <a href={href(path)}>{link}</a>
-            </>
-          )}
-        </Q>
+      <div className="row">
+        <Start label={t("Find my film")} path="/studio#resume" />
+        <a href={href("/examples")}>
+          {t("Watch example films", "Beispielfilme ansehen")}
+        </a>
+      </div>
+      <nav className="row mt-6" aria-label={t("Help topics", "Hilfethemen")}>
+        {sections.map(({ id, heading }) => (
+          <a key={id} href={"#" + id}>
+            {heading}
+          </a>
+        ))}
+      </nav>
+      {sections.map(({ id, heading, questions }) => (
+        <section key={id} aria-labelledby={id}>
+          <h2 id={id}>{heading}</h2>
+          {questions.map(({ id, title, answer, path, link }) => (
+            <Q key={id} id={id} title={title}>
+              {answer}
+              {path && (
+                <>
+                  {" "}
+                  <a href={href(path)}>{link}</a>
+                </>
+              )}
+            </Q>
+          ))}
+        </section>
       ))}
-      <h2>{t("Before the party")}</h2>
-      <Q id="offline" title={t("Can I play it without Wi-Fi?")}>
-        {t(
-          "Yes. Download the finished MP4 before the party and test it on the screen you’ll use. Opening the private streaming link requires internet access.",
-        )}
-      </Q>
-      <Q
-        id="audio"
-        title={t("Can I use my own voice or go without narration?")}
-      >
-        {t(claims.voice)}
-        {t(
-          ". Choose Record or upload an audio file. If a browser denies microphone access, type the memory instead. Mute recordings and switch off music for a silent film. The interface and captions are designed for",
-        )}{" "}
-        {t("English and German")}.
-      </Q>
-      <Q id="photos" title={t("Why won’t a photo upload?")}>
-        {t(
-          "Try one file at a time, under 20 MB. If a phone’s HEIC file fails, export a JPEG. Use JPG, WebP or PNG for a handwritten note.",
-        )}
-      </Q>
-      <Q id="late" title={t("What if a message comes in late?")}>
-        {t(
-          "Review it in the storyboard. Add the words as a private bonus or use an included revision to make another cut. An invitation never holds up the first export.",
-        )}
-      </Q>
-      <Q id="stalled" title={t("The player stopped. What can I do?")}>
-        {t(
-          "Reload the private link for a fresh connection. Open it directly in Safari or Chrome if you came from an in-app browser. Ask the organizer for the latest link and PIN. Check the scheduled reveal time.",
-        )}
-      </Q>
-      <Q id="retry" title={t("My export failed. Do I pay again?")}>
-        {t(
-          "No. Use Retry in My films. The worker uses the same paid order. If a payment is pending, wait for confirmation before retrying.",
-        )}
-      </Q>
       <Contact />
     </>
   );
@@ -351,9 +354,12 @@ async function Contact({ privacy = false }: { privacy?: boolean }) {
         {support ? (
           <a href={"mailto:" + support}>{support}</a>
         ) : (
-          t(
-            "This local edition has no monitored support inbox. Contact the person running this installation.",
-          )
+          <a href={href("/help#troubleshooting")}>
+            {t(
+              "Troubleshoot uploads and playback",
+              "Hilfe bei Problemen mit Upload und Wiedergabe",
+            )}
+          </a>
         )}{" "}
         {t("Keep private photos and gift links out of support messages.")}{" "}
         <a href={href("/privacy")}>{t("Storage and access")}</a>

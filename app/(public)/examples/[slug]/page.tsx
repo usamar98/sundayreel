@@ -2,76 +2,61 @@ import { brandConfig } from "@/lib/brand";
 import { readFile } from "node:fs/promises";
 import { notFound } from "next/navigation";
 import { serverLocale } from "@/lib/server-locale";
-import { films, storyData } from "@/lib/films";
-import { origin } from "@/lib/catalog";
-import { Player } from "../../interactive";
+import { videoObject, watchFilm } from "@/lib/public-films";
+import { filmNotes } from "@/lib/film-notes";
+import { guides } from "@/lib/guides";
+import { Documentary, Player } from "../../interactive";
 import { Start } from "@/app/ui";
 import { Trail, publication } from "../../editorial";
 import "../../showcase.css";
 type Props = { params: Promise<{ slug: string }> };
 async function load({ params }: Props) {
   const { slug } = await params;
-  const loc = await serverLocale(),
-    { de } = loc;
-  const full = slug === "the-saturday-bus";
-  const f = films.find((f) => f.slug === slug);
-  if (!f && !full) notFound();
-  const part = storyData(f || films[0], de);
-  const base = "/films/" + slug + "." + part.lang;
-  const data = !full
-    ? part
-    : {
-        ...part,
-        title: de ? "Der Samstagsbus" : "The Saturday Bus",
-        description: de
-          ? "Eine Tochter erinnert sich an die Samstage mit Papa. Vom ersten Fahrrad bis zum letzten Tanz auf der Geburtstagsfeier."
-          : "A daughter remembers Saturdays with Dad, from learning to ride a bike to the last dance at the birthday party.",
-        video: base + ".mp4",
-        poster: "/stills/6.webp",
-        captions: base + ".vtt",
-        path: "/examples/" + slug,
-        template: "/studio?occasion=birthday",
-      };
-  return { loc, f, data, full };
+  const loc = await serverLocale();
+  const watch = watchFilm("/examples/" + slug, loc.de);
+  if (!watch) notFound();
+  return { loc, watch };
 }
 export async function generateMetadata(props: Props) {
-  const { loc, data } = await load(props);
+  const {
+    loc,
+    watch: { data },
+  } = await load(props);
   return publication(
     data.path,
-    data.title,
+    data.title + " · " + data.label,
     data.description,
     loc.locale,
     data.poster,
+    data.posterAlt,
   );
 }
 export default async function Example(props: Props) {
   const {
     loc: { de, locale, href },
-    f,
-    data: s,
-    full,
+    watch,
   } = await load(props);
+  const { film: f, data: s, full, chapters } = watch;
+  const note = filmNotes[s.slug];
   const rows = (await readFile("public" + s.captions, "utf8"))
     .replaceAll("\r", "")
     .trim()
     .split("\n\n")
     .slice(1)
-    .map((c) => ({
-      time: c.slice(3, 8),
-      line: c.split("\n").slice(1).join(" "),
-    }));
-  const structured = {
-    "@type": "VideoObject",
-    publisher: { "@id": origin + "/#organization" },
-    name: s.title,
-    description: s.description,
-    thumbnailUrl: [origin + s.poster],
-    uploadDate: "2026-12-17",
-    contentUrl: origin + s.video,
-    duration: full ? "PT1M32S" : "PT15S",
-    inLanguage: locale,
-    transcript: rows.map((c) => c.line).join(" "),
-  };
+    .map((c) => {
+      const time = c.slice(3, 8);
+      const [mm, ss] = time.split(":").map(Number);
+      return {
+        time,
+        offset: mm * 60 + ss,
+        line: c.split("\n").slice(1).join(" "),
+      };
+    });
+  const structured = videoObject(
+    watch,
+    locale,
+    rows.map((c) => c.line).join(" "),
+  );
   return (
     <>
       <Trail
@@ -90,16 +75,13 @@ export default async function Example(props: Props) {
         </div>
         <h1>{s.title}</h1>
         {full ? (
-          <video
-            style={{ width: "100%", borderRadius: 18, aspectRatio: "16/9" }}
-            playsInline
-            controls
-            preload="none"
-            src={s.video}
+          <Documentary
+            title={s.title}
             poster={s.poster}
-          >
-            <track kind="captions" src={s.captions} srcLang={s.lang} />
-          </video>
+            src={s.video}
+            captions={s.captions}
+            chapters={chapters}
+          />
         ) : (
           <div className="two featureFilm">
             <Player full film={f} />
@@ -129,16 +111,7 @@ export default async function Example(props: Props) {
             </article>
           </div>
         )}
-        {full && (
-          <>
-            <p className="mt-4">{s.description}</p>
-            <p>
-              {de
-                ? "00:00 · Der Kombi　00:15 · Was ich von dir gelernt habe　01:18 · Die Zeit mit dir"
-                : "00:00 · The station wagon　00:15 · What you taught me　01:18 · Time with you"}
-            </p>
-          </>
-        )}
+        {full && <p className="mt-4">{s.description}</p>}
         <p>
           <small>
             {de
@@ -156,12 +129,21 @@ export default async function Example(props: Props) {
           </small>
         </p>
         <h2>{de ? "Text mit Zeitangaben" : "Timed transcript"}</h2>
-        {rows.map((c, i) => (
+        {rows.map((c) => (
           <div className="listRow" key={c.time}>
-            {full ? <span>{c.time}</span> : <a href={"#t" + i * 5}>{c.time}</a>}
+            <a href={"#t" + c.offset}>{c.time}</a>
             <p>{c.line}</p>
           </div>
         ))}
+        <section className="copy" aria-labelledby="story-idea">
+          <h2 id="story-idea">
+            {de ? "Eine Idee für deinen Film" : "An idea for your own film"}
+          </h2>
+          <p>{de ? note.de : note.en}</p>
+          <a className="inlineLink" href={href("/" + note.guide)}>
+            {guides[note.guide].title[de ? 1 : 0]} →
+          </a>
+        </section>
         <div className="row mt-8">
           <Start
             path={s.template}

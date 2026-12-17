@@ -27,6 +27,29 @@
   max-width: 800px;
   margin-bottom: 30px;
 }
+.storySteps {
+  list-style: decimal;
+  padding-inline-start: 1.6em;
+  max-width: 760px;
+  margin-top: 1em;
+  line-height: 1.65;
+}
+.storySteps li {
+  padding-inline-start: 0.4em;
+  margin-bottom: 0.8em;
+}
+.storySteps li::marker {
+  color: var(--copper);
+  font-weight: 700;
+}
+.content .chapterLinks a,
+.content .listRow a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .content .cinema h2 {
   margin-top: 0;
 }

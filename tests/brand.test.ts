@@ -97,7 +97,10 @@ test("the retired brand is absent from filenames, source, public assets and gene
 });
 test("metadata and new files use the permanent name in both languages", () => {
   assert.equal(brand, "Scenes of Us");
-  assert.equal(canonicalOrigin, "https://scenesofus.com");
+  assert.equal(canonicalOrigin, "https://www.scenesofus.com");
+  assert.equal(brandConfig.domain, "scenesofus.com");
+  assert.ok(aliases.includes(brandConfig.domain));
+  assert.ok(!aliases.includes(new URL(canonicalOrigin).hostname));
   assert.equal(
     meta("/").title,
     brand + " | Personalized Family Documentary Films",
@@ -109,7 +112,7 @@ test("metadata and new files use the permanent name in both languages", () => {
   assert.match(bookName, /^Scenes-of-Us-.*\.html$/);
   for (const locale of ["en-US", "de-AT"] as const) {
     const data = schema("/", locale)["@graph"];
-    for (const kind of ["Organization", "WebSite", "SoftwareApplication"])
+    for (const kind of ["Organization", "WebSite", "Service"])
       assert.ok(
         data.some(
           (x) =>
@@ -267,7 +270,7 @@ test("only explicit production GET/HEAD public pages can cross domains and retai
       );
   }
   for (const host of [
-    brandConfig.domain,
+    new URL(canonicalOrigin).hostname,
     "localhost:3210",
     "some-preview.vercel.app",
     previousHost + ".example",

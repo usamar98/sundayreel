@@ -6,7 +6,8 @@ export const brandConfig = {
   shortName: name,
   abbreviation: "SOU",
   domain,
-  url: "https://" + domain,
+  // Match the final 200 host. The root domain is still the email/DNS domain.
+  url: "https://www." + domain,
   slug: "scenes-of-us",
   identifier: "scenesofus",
   codeIdentifier: "scenesOfUs",

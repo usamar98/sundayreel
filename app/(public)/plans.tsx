@@ -97,7 +97,7 @@ export function Plans() {
                     ? t("revised export.", "überarbeitete Fassung.")
                     : t("revised exports.", "überarbeitete Fassungen.")}
                 </p>
-                {proposedPricing && (
+                {(proposedPricing || o.book) && (
                   <p>
                     {t("Family contributions", "Familienbeiträge")} ·{" "}
                     {t("Up to", "Bis zu")} {o.contributions}

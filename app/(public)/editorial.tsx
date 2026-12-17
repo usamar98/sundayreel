@@ -1,12 +1,13 @@
 import { alternates, type Locale, localizedPath } from "@/lib/locales";
 import { brand, origin } from "@/lib/catalog";
-import { indexing } from "@/lib/search";
+import { pageEntity, publicRobots } from "@/lib/search";
 export function publication(
   path: string,
   title: string,
   description: string,
   locale: Locale,
   poster: string,
+  alt = title,
 ) {
   const displayTitle = title + " | " + brand;
   const urls = alternates(path, locale);
@@ -14,7 +15,7 @@ export function publication(
     title: displayTitle,
     description,
     alternates: urls,
-    robots: { index: indexing, follow: indexing },
+    robots: publicRobots,
     openGraph: {
       type: "website",
       siteName: brand,
@@ -22,7 +23,7 @@ export function publication(
       description,
       url: urls.canonical,
       locale: locale.replace("-", "_"),
-      images: [{ url: origin + poster, alt: displayTitle }],
+      images: [{ url: origin + poster, alt }],
     },
     twitter: {
       card: "summary_large_image" as const,
@@ -64,6 +65,7 @@ export function Trail({
   const data = {
     "@context": "https://schema.org",
     "@graph": [
+      pageEntity(path, locale, label),
       {
         "@type": "BreadcrumbList",
         itemListElement: crumbs.map((c, i) => ({

@@ -1,5 +1,6 @@
 import { answers } from "./answers";
 import { brandConfig } from "./brand";
+import { videoObject, watchFilm } from "./public-films";
 import { planName, enabled, offers, proposedPricing, quote } from "./pricing";
 import {
   localizedPath,
@@ -13,13 +14,12 @@ type PageInfo = {
   title: string;
   description: string;
   label: string;
-  modified: string;
 };
 const entry = (
   title: string,
   description: string,
   label: string,
-): PageInfo => ({ title, description, label, modified: "2026-12-17" });
+): PageInfo => ({ title, description, label });
 export const routes: Record<string, PageInfo> = {
   "/": entry(
     "Personalized Family Documentary Films",
@@ -42,7 +42,7 @@ export const routes: Record<string, PageInfo> = {
     "The Long Way Home",
   ),
   "/pricing": entry(
-    "Birthday Film Pricing and Revisions",
+    "Family Film Pricing, Downloads and Revisions",
     "Preview your opening for free. The " +
       price() +
       " family documentary includes " +
@@ -63,8 +63,8 @@ export const routes: Record<string, PageInfo> = {
     "Birthday message guide",
   ),
   "/help": entry(
-    "Birthday Film Help | Recording, Playback and Downloads",
-    "Get a draft back, check the audio, handle late messages and rehearse offline playback before a party.",
+    "Family Film and Memory Book Help",
+    "Find your draft, invite relatives, add photos and voice notes, check your free preview and play your private gift offline.",
     "Help",
   ),
   "/privacy": entry(
@@ -110,8 +110,8 @@ const germanRoutes: Record<string, PageInfo> = {
     "Geburtstagsgrüße",
   ),
   "/help": entry(
-    "Hilfe zu Aufnahme, Wiedergabe und Download",
-    "Finde deinen Entwurf wieder, prüfe den Ton, ergänze späte Grüße und teste die Wiedergabe ohne Internet vor der Feier.",
+    "Hilfe zu Familienfilm und Erinnerungsbuch",
+    "Finde deinen Entwurf, lade Verwandte ein und füge Fotos und Sprachnachrichten hinzu. Erfahre, wie du die Vorschau prüfst und den Film offline abspielst.",
     "Hilfe",
   ),
   "/privacy": entry(
@@ -123,16 +123,59 @@ const germanRoutes: Record<string, PageInfo> = {
 export function pageInfo(path: string, locale: Locale) {
   return (locale.startsWith("de") ? germanRoutes : routes)[path];
 }
-export const indexing =
-  process.env.VERCEL_ENV !== "preview" && process.env.REEL_STAGE !== "staging";
+export function canIndex(env: NodeJS.ProcessEnv) {
+  return (
+    env.REEL_STAGE !== "staging" &&
+    (!env.VERCEL_ENV || env.VERCEL_ENV === "production")
+  );
+}
+export const indexing = canIndex(process.env);
+export const publicRobots: Metadata["robots"] = indexing
+  ? {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    }
+  : { index: false, follow: false };
+
+export function pageEntity(path: string, locale: Locale, name: string) {
+  const url = origin + localizedPath(path, locale);
+  const video = watchFilm(path, locale.startsWith("de"));
+  return {
+    "@type":
+      path === "/examples"
+        ? "CollectionPage"
+        : path === "/help"
+          ? "FAQPage"
+          : "WebPage",
+    "@id": url + "#page",
+    url,
+    name,
+    inLanguage: locale,
+    isPartOf: { "@id": origin + "/#website" },
+    publisher: { "@id": origin + "/#organization" },
+    ...(video && { mainEntity: { "@id": url + "#video" } }),
+    ...(path === "/help" && {
+      mainEntity: answers(locale).map(({ title, answer }) => ({
+        "@type": "Question",
+        name: title,
+        acceptedAnswer: { "@type": "Answer", text: answer },
+      })),
+    }),
+  };
+}
 export function meta(path: string, locale: Locale = "en-US"): Metadata {
   const v = pageInfo(path, locale),
     title = path === "/" ? brand + " | " + v.title : v.title + " | " + brand;
+  const watch = watchFilm(path, locale.startsWith("de"));
+  const image = origin + (watch?.data.poster ?? brandConfig.social);
   return {
     title,
     description: v.description,
     alternates: alternates(path, locale),
-    robots: { index: indexing, follow: indexing },
+    robots: publicRobots,
     openGraph: {
       url: origin + localizedPath(path, locale),
       title,
@@ -142,9 +185,8 @@ export function meta(path: string, locale: Locale = "en-US"): Metadata {
       type: "website",
       images: [
         {
-          url: origin + brandConfig.social,
-          width: 1200,
-          height: 630,
+          url: image,
+          ...(!watch && { width: 1200, height: 630 }),
           alt:
             brand +
             " · " +
@@ -158,7 +200,7 @@ export function meta(path: string, locale: Locale = "en-US"): Metadata {
       card: "summary_large_image",
       title,
       description: v.description,
-      images: [origin + brandConfig.social],
+      images: [image],
     },
   };
 }
@@ -177,7 +219,7 @@ export function schema(path: string, locale: Locale = "en-US") {
     de = locale.startsWith("de"),
     url = origin + localizedPath(path, locale),
     home = origin + localizedPath("/", locale);
-  const data: object[] = [];
+  const data: object[] = [pageEntity(path, locale, v.title)];
   if (path === "/") {
     const publisher = { "@id": origin + "/#organization" };
     data.push(
@@ -197,15 +239,15 @@ export function schema(path: string, locale: Locale = "en-US") {
         inLanguage: ["en", "de"],
       },
       {
-        "@type": "SoftwareApplication",
-        "@id": origin + "/#studio",
+        "@type": "Service",
+        "@id": home + "#film-service",
         name: brand,
         url: home,
-        publisher,
+        provider: publisher,
         description: v.description,
-        applicationCategory: "MultimediaApplication",
-        operatingSystem: de ? "Webbrowser" : "Web browser",
-        inLanguage: ["en", "de"],
+        serviceType: de
+          ? "Persönlicher Familienfilm"
+          : "Personalized family documentary",
         ...(!proposedPricing && { offers: sale("family", locale) }),
       },
     );
@@ -250,40 +292,10 @@ export function schema(path: string, locale: Locale = "en-US") {
       });
     }
   }
-  if (path === "/help")
-    data.push({
-      "@type": "FAQPage",
-      url,
-      inLanguage: locale,
-      mainEntity: answers(locale).map(({ title, answer }) => ({
-        "@type": "Question",
-        name: title,
-        acceptedAnswer: { "@type": "Answer", text: answer },
-      })),
-    });
-  if (path === samplePath)
-    data.push({
-      "@type": "VideoObject",
-      publisher: { "@id": origin + "/#organization" },
-      name: v.label,
-      description: v.description,
-      thumbnailUrl: [origin + "/stills/cover-1536.webp"],
-      uploadDate: "2026-12-16T18:25:00Z",
-      duration: "PT15S",
-      contentUrl:
-        origin + (de ? "/films/the-long-way-home.de.mp4" : "/long-way.mp4"),
-      inLanguage: locale,
-      hasPart: (de
-        ? ["Nach dem Training", "Die Frage", "Papas Antwort"]
-        : ["After practice", "The question", "Dad’s answer"]
-      ).map((name, i) => ({
-        "@type": "Clip",
-        name,
-        startOffset: [0, 5, 9][i],
-        endOffset: [5, 9, 15][i],
-        url: url + "#t" + [0, 5, 9][i],
-      })),
-    });
+  if (path === samplePath) {
+    const watch = watchFilm(path, de)!;
+    data.push(videoObject(watch, locale, watch.data.lines.join(" ")));
+  }
   return { "@context": "https://schema.org", "@graph": data };
 }
 export function robotsFor(open: boolean, training: boolean) {
@@ -301,12 +313,25 @@ export function robotsFor(open: boolean, training: boolean) {
   return open
     ? [
         {
-          userAgent: ["*", "Googlebot", "Bingbot", "OAI-SearchBot"],
+          userAgent: [
+            "*",
+            "Googlebot",
+            "Bingbot",
+            "OAI-SearchBot",
+            "Claude-SearchBot",
+            "PerplexityBot",
+          ],
           allow: "/",
           disallow,
         },
         {
-          userAgent: "GPTBot",
+          userAgent: [
+            "GPTBot",
+            "ClaudeBot",
+            "CCBot",
+            "Google-Extended",
+            "Bytespider",
+          ],
           allow: training ? "/" : undefined,
           disallow: training ? disallow : "/",
         },

@@ -1,6 +1,6 @@
 # Scenes of Us search measurement
 
-US English is the only launch language. These are intent hypotheses. No search volume, ranking, citation or indexing has been observed. The editorial registry lives in lib/search.ts. Test each route, update its modification date only on actual content changes, and update the watch page upload date to actual first public availability before publishing. The current date records the local sample creation.
+English and German share one [production sitemap](https://www.scenesofus.com/sitemap.xml). The site uses English for the US and Canada and German for Germany and Austria. See [Search Console setup](search-console.md). Treat the following queries as hypotheses until measured. Core pages live in `lib/search.ts`, occasion guides in `lib/guides.ts` and example media in `lib/public-films.ts`. Preserve each video's original public release date. Include page revision dates only when editorial changes can be verified.
 
 | Path | Primary query | Two related questions | Intended action | Event |
 |---|---|---|---|---|
@@ -13,6 +13,10 @@ US English is the only launch language. These are intent hypotheses. No search v
 | /pricing | family documentary gift cost | Can I try it free? Are changes included? | Review an offer and continue | checkout |
 | /help | play a birthday film offline | Where is my download? What if a message is late? | Resume a film | delivery |
 | /privacy | private birthday video sharing | Who can watch? Can I erase my uploads? | Manage access in the studio | public_visit |
+| /digital-memory-book | make a digital memory book with videos | Can I add a letter? Can it be kept offline? | Explore an example spread | book_open |
+| /de/geburtstagsvideo-erstellen | Geburtstagsvideo mit Fotos erstellen | Wie starte ich allein? Wer kann mitmachen? | Begin a birthday film | start |
+| /de/goldene-hochzeit-video | Video zur goldenen Hochzeit | Wie erzähle ich 50 Jahre? Wie sammeln wir Stimmen? | Watch the anniversary example | sample_play |
+| /examples/the-saturday-bus | family documentary example | How are three chapters paced? Do captions work? | Play a chapter | sample_play |
 
 ## Verification after authorized launch
 

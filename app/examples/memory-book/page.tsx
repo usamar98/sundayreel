@@ -1,6 +1,7 @@
 import { serverLocale } from "@/lib/server-locale";
 import { publication, Trail } from "@/app/(public)/editorial";
 import { Demo } from "./sample";
+import { films } from "@/lib/films";
 import "./book.css";
 export async function generateMetadata() {
   const { locale, de } = await serverLocale();
@@ -16,6 +17,7 @@ export async function generateMetadata() {
     description,
     locale,
     "/films/first-pancake-1.webp",
+    films[1].posterAlt[de ? 1 : 0],
   );
 }
 export default async function Page({

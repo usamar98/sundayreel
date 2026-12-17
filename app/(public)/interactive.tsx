@@ -124,6 +124,96 @@ export function PlayLink({ other = false }: { other?: boolean }) {
     </button>
   );
 }
+export function Documentary({
+  title,
+  src,
+  poster,
+  captions,
+  chapters,
+}: {
+  title: string;
+  src: string;
+  poster: string;
+  captions: string;
+  chapters: { name: string; start: number; end: number }[];
+}) {
+  const { de } = useLocale();
+  const video = useRef<HTMLVideoElement>(null);
+  const end = chapters[chapters.length - 1].end;
+  useEffect(() => {
+    const el = video.current!;
+    function seek() {
+      const raw =
+        /^#t(\d+)$/.exec(location.hash)?.[1] ??
+        new URLSearchParams(location.search).get("t");
+      if (raw === null || !/^\d+$/.test(raw) || Number(raw) >= end) return;
+      // An incoming chapter link cues the film without autoplaying sound.
+      el.preload = "metadata";
+      el.currentTime = Number(raw);
+    }
+    seek();
+    window.addEventListener("hashchange", seek);
+    window.addEventListener("popstate", seek);
+    return () => {
+      window.removeEventListener("hashchange", seek);
+      window.removeEventListener("popstate", seek);
+    };
+  }, [end, src]);
+  return (
+    <>
+      <video
+        id="film"
+        ref={video}
+        aria-label={title}
+        playsInline
+        controls
+        preload="none"
+        style={{ width: "100%", borderRadius: 18, aspectRatio: "16/9" }}
+        src={src}
+        poster={poster}
+        onPlay={() => measure("sample_play")}
+        onEnded={() => measure("sample_complete")}
+      >
+        <track
+          kind="captions"
+          src={captions}
+          srcLang={de ? "de" : "en"}
+          label={de ? "Deutsch" : "English"}
+        />
+      </video>
+      <nav
+        className="row chapterLinks mt-4"
+        aria-label={de ? "Filmkapitel" : "Film chapters"}
+      >
+        {chapters.map(({ start, name }) => (
+          <a
+            href={"?t=" + start}
+            key={start}
+            onClick={(event) => {
+              if (
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey ||
+                !video.current
+              )
+                return;
+              event.preventDefault();
+              const target = new URL(location.href);
+              target.searchParams.set("t", String(start));
+              target.hash = "";
+              history.pushState(null, "", target);
+              video.current.currentTime = start;
+              void video.current.play().catch(() => video.current?.focus());
+            }}
+          >
+            {clock(start)} · {name}
+          </a>
+        ))}
+      </nav>
+    </>
+  );
+}
 export function Player({
   full = false,
   film = films[0],
@@ -172,7 +262,7 @@ export function Player({
       <video
         ref={video}
         src={data.video}
-        poster={data.poster}
+        poster={full ? data.poster : undefined}
         preload="none"
         aria-label={
           data.title + " · " + t("Fictional example", "Fiktives Beispiel")
@@ -206,14 +296,7 @@ export function Player({
           <picture>
             <source media="(max-width: 680px)" srcSet={data.poster} />
             <img
-              alt={
-                dad
-                  ? t(
-                      "A father and daughter laughing in a car at sunset",
-                      "Vater und Tochter lachen im Auto bei Sonnenuntergang",
-                    )
-                  : data.description
-              }
+              alt={data.posterAlt}
               fetchPriority="high"
               width="1536"
               height="1024"

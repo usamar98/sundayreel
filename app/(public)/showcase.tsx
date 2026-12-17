@@ -172,7 +172,7 @@ export function Gallery() {
           return (
             <a key={f.slug} href={href(story.path)}>
               <img
-                alt={story.description}
+                alt={story.posterAlt}
                 loading="lazy"
                 src={story.poster}
                 width={526}

@@ -168,6 +168,11 @@ export function Demo({ dance, initial }: { dance: boolean; initial: number }) {
     measure("book_turn");
   }, []);
   const f = storyData(films[second ? 2 : 1], de);
+  const data = album(second, de);
+  const index = second === dance ? initial : 0;
+  const spread = data.pages[index];
+  const pageUrl = (n: number) =>
+    href("/examples/memory-book?story=" + f.slug + "&page=" + (n + 1));
   return (
     <main className="albumStage">
       <div className="albumWrap">
@@ -208,12 +213,82 @@ export function Demo({ dance, initial }: { dance: boolean; initial: number }) {
             </select>
           </label>
         </header>
-        <h1 className="sr-only">{f.title}</h1>
+        <h1 className="sr-only">
+          {de ? "Interaktives Erinnerungsbuch" : "Interactive memory book"} ·{" "}
+          {f.title}
+        </h1>
         <Reader
           key={f.slug}
-          data={album(second, de)}
-          initial={second === dance ? initial : 0}
+          data={data}
+          initial={index}
           onPage={page}
+          initialView={
+            <>
+              <div className="rb-spread">
+                <section className="rb-left">
+                  <div className="rb-print">
+                    <div className="rb-frame">
+                      <img
+                        src={spread.photo}
+                        alt={spread.alt}
+                        fetchPriority="high"
+                      />
+                    </div>
+                    <p className="rb-hand">{spread.caption}</p>
+                  </div>
+                  <span className="rb-folio">{index * 2 + 1}</span>
+                </section>
+                <section className="rb-right">
+                  <span className="rb-ribbon" />
+                  <small className="rb-kicker">{spread.label}</small>
+                  <h2 className="rb-title">
+                    {spread.title} <em>{spread.emphasis}</em>
+                  </h2>
+                  <p className="rb-copy">{spread.note}</p>
+                  {spread.signature && (
+                    <p className="rb-hand">{spread.signature}</p>
+                  )}
+                  {spread.film && (
+                    <a className="albumFilm" href={href(f.path)}>
+                      ▶ {de ? "Film ansehen" : "Watch film"} · 0:15
+                    </a>
+                  )}
+                  {spread.back && (
+                    <details>
+                      <summary>{de ? "Nachricht lesen" : "Read note"}</summary>
+                      <p className="rb-hand">{spread.back}</p>
+                    </details>
+                  )}
+                  {spread.pair && (
+                    <a href={spread.pair}>
+                      {de ? "Foto von heute" : "See the recent photo"}
+                    </a>
+                  )}
+                  <span className="rb-folio">{index * 2 + 2}</span>
+                </section>
+              </div>
+              <nav className="rb-nav">
+                {index > 0 ? (
+                  <a href={pageUrl(index - 1)}>
+                    ← {de ? "Zurück" : "Previous"}
+                  </a>
+                ) : (
+                  <span />
+                )}
+                <span>{index + 1} / 3</span>
+                <a href={pageUrl((index + 1) % 3)}>
+                  {index === 2
+                    ? de
+                      ? "Zum Anfang"
+                      : "Start over"
+                    : de
+                      ? "Weiter"
+                      : "Next page"}{" "}
+                  →
+                </a>
+              </nav>
+            </>
+          }
         />
         <div className="albumEnd">
           <a href={href(f.template)}>
@@ -224,6 +299,27 @@ export function Demo({ dance, initial }: { dance: boolean; initial: number }) {
               ? "Fiktive Familie · KI-generierte Fotos · Originalmusik"
               : "Fictional family · AI-generated photos · Original music"}
           </small>
+          <details className="albumTips">
+            <summary>
+              {de
+                ? "Wie gestalte ich mein eigenes Erinnerungsbuch?"
+                : "How do I make a memory book like this?"}
+            </summary>
+            <p>
+              {de
+                ? "Fang mit einem Foto an, das eine Frage aufwirft. Schreib dazu, was kurz danach passiert ist. Auf der nächsten Seite kannst du eine Notiz hinter einem Bild verstecken. Zum Schluss zeigen zwei Fotos, was sich über die Jahre verändert hat."
+                : "Start with a photo that makes someone curious. Write down what happened just after it was taken. Hide a note behind a photo on the next page. Finish with two pictures that show what changed over the years."}
+            </p>
+            <a href={href("/digital-memory-book")}>
+              {de ? "Ein Buch planen" : "Plan a digital memory book"}
+            </a>
+            {" · "}
+            <a href={href(f.path)}>
+              {de ? "Film und Text" : "Watch with transcript"}
+            </a>
+            {" · "}
+            <a href={href("/pricing")}>{de ? "Preise" : "Pricing"}</a>
+          </details>
         </div>
       </div>
     </main>
