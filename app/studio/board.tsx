@@ -30,6 +30,7 @@ import {
   type Source,
 } from "@/lib/timeline";
 import type { Studio } from "@/lib/model";
+import { PhotoMotion } from "./motion";
 import { SceneClip } from "./clip";
 import { templatePrompts } from "@/lib/interview";
 import { Photos, Voice, sendFile } from "./inputs";
@@ -235,6 +236,11 @@ export function Board({
                 audio?.kind === "narrator"
                   ? { voice: undefined, audioLength: 0, trim: 0 }
                   : {}),
+                ...(patch.photo &&
+                patch.photo !== a.photo &&
+                p.assets.find((item) => item.id === a.clip)?.animation
+                  ? { clip: undefined }
+                  : {}),
                 ...patch,
               }
             : a,
@@ -275,6 +281,7 @@ export function Board({
   const chooseIndex = (i: number) => {
     choose(i);
     explain("");
+    allow(false);
     keepPaper("");
     read("");
   };
@@ -571,6 +578,10 @@ export function Board({
               </div>
               <fieldset disabled={s.locked || busy}>
                 <Crop s={s} change={change} />
+                <PhotoMotion
+                  key={s.id + s.photo}
+                  {...{ s, p, change, run, refresh, flush }}
+                />
                 <SceneClip key={s.id} {...{ s, change, run, refresh }} />
                 <Restoration
                   scene={s}
@@ -881,7 +892,7 @@ export function Board({
                   />
                   {p.ai
                     ? t(
-                        "Allow OpenAI to process this source, or ElevenLabs to narrate this line when requested.",
+                        "Allow fal.ai and its model providers to process the selected memory, photo or recording only when I request a suggestion, transcript or narration.",
                       )
                     : canNarrate
                       ? t(

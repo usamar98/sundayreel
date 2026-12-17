@@ -30,7 +30,7 @@ export function StoryHelper({ d, p, run, edit, flush }: Tools) {
             onChange={(e) => allow(e.target.checked)}
           />
           {t(
-            "Send only unlocked written lines, chapter labels and timing to OpenAI for this suggestion.",
+            "Send only unlocked written lines, chapter labels and timing to fal.ai (OpenRouter) for this suggestion.",
           )}
         </label>
       ) : (

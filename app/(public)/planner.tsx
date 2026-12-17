@@ -4,6 +4,8 @@ import { browserValue } from "@/lib/client";
 import { useState } from "react";
 import {
   enabled,
+  defaultMarket,
+  durationLabel,
   offers,
   price,
   planName,
@@ -56,7 +58,8 @@ export function Planner() {
           <select value={tier} onChange={(e) => select(e.target.value as Tier)}>
             {enabled.map((k) => (
               <option key={k} value={k}>
-                {planName(offers[k].name, locale)} · {price(k, "US", locale)}
+                {planName(offers[k].name, locale)} ·{" "}
+                {price(k, defaultMarket(locale), locale)}
               </option>
             ))}
           </select>
@@ -97,8 +100,8 @@ export function Planner() {
         <div className="eyebrow">{t("Estimated running time")}</div>
         <h2 aria-live="polite">{clock(seconds)}</h2>
         <strong>
-          {o.min}–{o.max} {t("photos ·")} {o.from}–{o.to} {t("seconds · up to")}{" "}
-          {o.notes} {t("recordings")}
+          {o.min}–{o.max} {t("photos ·")} {durationLabel(o)}{" "}
+          {t("seconds · up to")} {o.notes} {t("recordings")}
         </strong>
         {fixes.length ? (
           <ul>

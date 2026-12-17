@@ -10,6 +10,7 @@ export const limits = {
   maxAudio: 60,
   maxAssets: 65,
   freeRenders: 12,
+  motionPhotos: 6,
   linkSeconds: 120,
 };
 // Leave room for family submissions alongside a full-length edition.

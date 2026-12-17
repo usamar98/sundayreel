@@ -9,6 +9,8 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
+import { motionEnabled } from "../lib/fal";
+import { motionDue, processMotion } from "./motion";
 import { checkWorker, render } from "./render";
 import {
   change,
@@ -232,7 +234,7 @@ async function cleanup() {
 async function run() {
   await mkdir(work, { recursive: true });
   await checkWorker();
-  const beat = () => set("system", "worker", { at: Date.now() });
+  const beat = () => set("system", "worker", { at: Date.now(), motion: motionEnabled() });
   await beat();
   const timer = setInterval(() => {
     void beat().catch(() => {});
@@ -249,7 +251,11 @@ async function run() {
       const item = queue.find(
         ({ data: p }) => p.expires > Date.now() && p.jobs.some(due),
       );
+      const photo = queue.find(
+        ({ data: p }) => p.expires > Date.now() && p.motions?.some(motionDue),
+      );
       if (item) await processNext(item.id);
+      else if (photo) await processMotion(photo.id);
       else if (!process.argv.includes("--once")) await sleep(650);
     } catch {
       console.error("Worker operation interrupted. Retrying safely.");

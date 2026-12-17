@@ -24,8 +24,8 @@ The language preference grants no access to private resources. Invitations, gift
 No translation API, database migration or new signing key is required by the language selector.
 
 1. Set `NEXT_PUBLIC_ORIGIN` to the public HTTPS origin. Set Supabase Auth Site URL to the same origin without a trailing slash. Allow both `/resume?request=…` and `/de/fortsetzen?request=…` return paths on that exact host. Install `supabase/templates/recovery.html` as the sign-in email body for Magic Link and Confirm signup, using a bilingual subject. The [Supabase email template variables](https://supabase.com/docs/guides/auth/auth-email-templates) provide the redirect address and one-time token hash. Verify each path with the configured mail service using test recipients. Dependencies include `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `SUPABASE_PUBLISHABLE_KEY`.
-2. Optional external storytelling and transcription use `ENABLE_AI`, `OPENAI_API_KEY`, `STORY_MODEL`, `TRANSCRIPTION_MODEL`, `DAILY_CAP_CENTS` and `AI_RESERVE_CENTS`. Check the selected models and account permissions before enabling paid processing.
-3. Configure `ELEVENLABS_KEY`, `ELEVENLABS_STOCK_VOICE` and `NARRATOR_LICENSED` only with appropriate licensing and consent. The [ElevenLabs speech API](https://elevenlabs.io/docs/api-reference/text-to-speech/convert) receives the film language. Review generated pronunciation in both languages before rollout. `LOCAL_NARRATOR` controls the optional local English voice.
+2. For hosted storytelling, reading and transcription, see [the fal configuration guide](fal-and-cinema.md). Keep film language independent of currency and interface language.
+3. Configure `FAL_VOICE` and set `NARRATOR_LICENSED=1` only with appropriate voice licensing and consent. The [fal narration endpoint](https://fal.ai/models/fal-ai/elevenlabs/tts/turbo-v2.5/api) receives the film language. Review pronunciation in both languages. `LOCAL_NARRATOR` still controls the optional local English voice.
 
 ## Local verification
 

@@ -1,7 +1,15 @@
 import { answers } from "./answers";
 import { brandConfig } from "./brand";
 import { videoObject, watchFilm } from "./public-films";
-import { planName, enabled, offers, proposedPricing, quote } from "./pricing";
+import {
+  cinemaPricing,
+  defaultMarket,
+  planName,
+  enabled,
+  offers,
+  proposedPricing,
+  quote,
+} from "./pricing";
 import {
   localizedPath,
   alternates,
@@ -121,7 +129,16 @@ const germanRoutes: Record<string, PageInfo> = {
   ),
 };
 export function pageInfo(path: string, locale: Locale) {
-  return (locale.startsWith("de") ? germanRoutes : routes)[path];
+  const de = locale.startsWith("de");
+  const info = (de ? germanRoutes : routes)[path];
+  if (path !== "/pricing" || !cinemaPricing) return info;
+  const startingPrice = price("short", defaultMarket(locale), locale);
+  return {
+    ...info,
+    description: de
+      ? `Vergleiche Familienfilme mit 90, 120 oder 180 Sekunden ab ${startingPrice}. Die ersten 15 Sekunden sind kostenlos. Einmal bezahlen, als MP4 herunterladen.`
+      : `Compare 90, 120 and 180-second family films from ${startingPrice}. Preview the first 15 seconds free. One payment includes a private gift link and an HD download.`,
+  };
 }
 export function canIndex(env: NodeJS.ProcessEnv) {
   return (
@@ -205,7 +222,7 @@ export function meta(path: string, locale: Locale = "en-US"): Metadata {
   };
 }
 function sale(tier: (typeof enabled)[number], locale: Locale) {
-  const { amount, currency } = quote({ tier, market: "US" });
+  const { amount, currency } = quote({ tier, market: defaultMarket(locale) });
   return {
     "@type": "Offer",
     url: origin + localizedPath("/pricing", locale),

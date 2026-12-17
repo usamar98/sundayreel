@@ -106,6 +106,7 @@ export type Asset = {
   format: string;
   original?: string;
   guest?: boolean;
+  animation?: { photo: string; approved: boolean };
   restoration?: { base: string; hash: string; approved: boolean };
 };
 export const uid = () => crypto.randomUUID() as string;
@@ -342,6 +343,10 @@ export function validate(
       valid(s.photo)?.kind !== "photo" ||
       src.photo !== s.photo ||
       (s.clip && valid(s.clip)?.kind !== "video") ||
+      (s.clip &&
+        valid(s.clip)?.animation &&
+        (!valid(s.clip)?.animation?.approved ||
+          valid(s.clip)?.animation?.photo !== s.photo)) ||
       (s.pair && valid(s.pair)?.kind !== "photo")
     )
       return false;

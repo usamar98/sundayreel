@@ -1,4 +1,13 @@
-import { brand, limits, main, price, proposedPricing } from "./catalog";
+import {
+  defaultMarket,
+  quote,
+  durationLabel,
+  brand,
+  limits,
+  main,
+  price,
+  proposedPricing,
+} from "./catalog";
 import type { Locale } from "./locales";
 import { translator } from "./translations";
 
@@ -17,7 +26,11 @@ type HelpSection = {
 // Use the same ordered questions for the visible sections and the FAQ data.
 export function helpSections(locale: Locale): HelpSection[] {
   const { t } = translator(locale);
-  const cost = price("family", "US", locale) + " USD";
+  const market = defaultMarket(locale);
+  const cost =
+    price("family", market, locale) +
+    " " +
+    quote({ tier: "family", market }).currency.toUpperCase();
   return [
     {
       id: "start",
@@ -54,8 +67,8 @@ export function helpSections(locale: Locale): HelpSection[] {
           title: t(`How much does ${brand} cost?`, `Was kostet ${brand}?`),
           answer:
             t(
-              `The family documentary costs ${cost} in the US, paid once. There’s no subscription. You can review the whole storyboard in low resolution before you pay.`,
-              `Der US-Preis für den Familienfilm beträgt einmalig ${cost}. Es gibt kein Abo. Vor dem Kauf kannst du dir das ganze Storyboard in niedriger Auflösung ansehen.`,
+              `The family documentary costs ${cost}, paid once. There’s no subscription. You can review the whole storyboard in low resolution before you pay.`,
+              `Der Familienfilm kostet einmalig ${cost}. Es gibt kein Abo. Vor dem Kauf kannst du dir das ganze Storyboard in niedriger Auflösung ansehen.`,
             ) +
             (proposedPricing
               ? t(
@@ -73,8 +86,8 @@ export function helpSections(locale: Locale): HelpSection[] {
             "Wie lang wird der Film und wie viele Fotos brauche ich?",
           ),
           answer: t(
-            `The family documentary runs for ${main.from}–${main.to} seconds and uses ${main.min}–${main.max} different photos. You can include up to ${main.notes} voice notes. If a recording is longer than the time you planned for a photo, allow the picture to stay on screen until the voice finishes.`,
-            `Der Familienfilm dauert ${main.from}–${main.to} Sekunden. Dafür brauchst du ${main.min}–${main.max} verschiedene Fotos und kannst bis zu ${main.notes} Sprachnachrichten hinzufügen. Wenn eine Aufnahme länger dauert als geplant, zeig das Bild bis zum Ende der Aufnahme.`,
+            `The family documentary runs for ${durationLabel(main)} seconds and uses ${main.min}–${main.max} different photos. You can include up to ${main.notes} voice notes. If a recording is longer than the time you planned for a photo, allow the picture to stay on screen until the voice finishes.`,
+            `Der Familienfilm dauert ${durationLabel(main)} Sekunden. Dafür brauchst du ${main.min}–${main.max} verschiedene Fotos und kannst bis zu ${main.notes} Sprachnachrichten hinzufügen. Wenn eine Aufnahme länger dauert als geplant, zeig das Bild bis zum Ende der Aufnahme.`,
           ),
           path: "/tools/birthday-video-planner",
           link: t("Calculate your running time", "Filmlänge berechnen"),

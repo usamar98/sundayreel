@@ -1,136 +1,224 @@
 "use client";
 import { useState } from "react";
+import { Check, Globe2, ChevronDown, Film } from "lucide-react";
 import { Start } from "../ui";
-import { Billing } from "../billing";
 import { useLocale } from "../locale";
 import {
-  main,
   price,
-  claims,
   enabled,
   offers,
+  cinemaPricing,
   proposedPricing,
   planName,
   quote,
+  clock,
   availableMarkets,
+  defaultMarket,
   type Market,
+  type Tier,
 } from "@/lib/catalog";
+import "./editions.css";
 
-export function Plans() {
-  const [market, setMarket] = useState<Market>("US");
-  const { locale, t, de } = useLocale();
-  const q = quote({ tier: "family", market });
-  const cost = price("family", market, locale) + " " + q.currency.toUpperCase();
+const frames = {
+  short: ["first-pancake-1", "first-pancake-2", "first-pancake-3"],
+  family: ["strip-1", "strip-3", "strip-5", "strip-8"],
+  extended: [
+    "kitchen-dance-1",
+    "strip-4",
+    "strip-2",
+    "strip-7",
+    "kitchen-dance-3",
+  ],
+};
+
+function Reel({ tier }: { tier: Tier }) {
   return (
-    <>
-      <p className="intro">
-        {de ? (
-          <>
-            {proposedPricing ? "Das Paket Family" : "Die Familiendokumentation"}{" "}
-            kostet einmalig {cost}. Kein Abo. Probiere die ersten{" "}
-            {claims.opening} Sekunden mit einem Foto und einer Erinnerung
-            kostenlos aus. Du brauchst weder eine Kreditkarte noch ein Konto.
-          </>
-        ) : (
-          <>
-            The {main.name.toLowerCase()} is {cost}, paid once. There’s no
-            subscription. Your first {claims.opening} seconds with one photo and
-            one memory are free. No card or signup required.
-          </>
+    <span className="lengthReel" aria-hidden="true">
+      {frames[tier].map((src) => (
+        <img
+          key={src}
+          src={
+            (src.startsWith("strip") ? "/stills/" : "/films/") + src + ".webp"
+          }
+          alt=""
+          loading="lazy"
+          width={156}
+          height={140}
+        />
+      ))}
+    </span>
+  );
+}
+
+export function Plans({
+  home = false,
+  sixty = false,
+}: {
+  home?: boolean;
+  sixty?: boolean;
+}) {
+  const { locale, t, de, href } = useLocale();
+  const [market, setMarket] = useState<Market>(defaultMarket(locale));
+  const [choice, pick] = useState<Tier>(cinemaPricing ? "extended" : "family");
+  const choices = enabled.filter((k) => availableMarkets(k).includes(market));
+  const tier = choices.includes(choice) ? choice : "family";
+  const o = offers[tier];
+  const places = availableMarkets("family");
+  const names = new Intl.DisplayNames([locale], { type: "region" });
+  const path =
+    "/studio?edition=" +
+    tier +
+    (places.length > 1 ? "&market=" + market : "") +
+    (sixty ? "&occasion=sixty" : "");
+  const features = [
+    o.height + "p MP4 " + t("with captions", "mit Untertiteln"),
+    o.gift && t("Private gift link", "Privater Geschenklink"),
+    o.qr && t("Printable QR gift card", "QR-Karte zum Ausdrucken"),
+    o.book && t("Interactive memory book", "Interaktives Erinnerungsbuch"),
+    o.offline && t("Offline book download", "Buch zum Herunterladen"),
+    o.replies && t("Private replies", "Persönliche Antworten"),
+    o.timeline && t("Family timeline", "Familienchronik"),
+    o.vertical && t("30-second vertical cut", "30 Sekunden im Hochformat"),
+    o.restorations > 0 &&
+      o.restorations + " " + t("photo restorations", "Fotorestaurierungen"),
+    o.revisions > 0 &&
+      o.revisions +
+        " " +
+        (o.revisions === 1
+          ? t("revised export", "überarbeitete Fassung")
+          : t("revised exports", "überarbeitete Fassungen")),
+    o.contributions + " " + t("family contributions", "Familienbeiträge"),
+  ].filter(Boolean);
+  const Heading = home ? "h2" : "h1";
+  return (
+    <section className="editions" id="prices" aria-labelledby="editions-title">
+      <div className="editionHead">
+        <div>
+          <div className="eyebrow">
+            <Film size={16} /> {t("Film editions", "Filmfassungen")}
+          </div>
+          <Heading id="editions-title">
+            {t("One film.")} <em>{t("One payment.")}</em>
+          </Heading>
+          <p>
+            {t(
+              "Your first 15 seconds are free. No card, no signup, no subscription.",
+              "Die ersten 15 Sekunden sind kostenlos. Ohne Kreditkarte, Anmeldung oder Abo.",
+            )}
+          </p>
+        </div>
+        {places.length > 1 && (
+          <label className="editionMarket">
+            <Globe2 size={16} />
+            {names.of(market)} ·{" "}
+            {quote({ tier, market }).currency.toUpperCase()}{" "}
+            <ChevronDown size={15} />
+            <select
+              aria-label={t(
+                "Billing region and currency",
+                "Rechnungsland und Währung",
+              )}
+              value={market}
+              onChange={(e) => setMarket(e.target.value as Market)}
+            >
+              {places.map((m) => (
+                <option key={m} value={m}>
+                  {names.of(m)} ·{" "}
+                  {quote({ tier: "family", market: m }).currency.toUpperCase()}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
-      </p>
+      </div>
       {proposedPricing && (
-        <div className="mt-4">
-          <Billing tier="family" market={market} onChange={setMarket} />
+        <p>
+          {t(
+            "Package preview for testing. No real charges.",
+            "Paketvorschau zum Testen. Es wird kein Geld abgebucht.",
+          )}
+        </p>
+      )}
+      <fieldset className="lengths" data-count={choices.length}>
+        <legend className="sr-only">
+          {t("Choose your film length", "Wähle die Filmlänge")}
+        </legend>
+        {choices.map((k) => {
+          const v = offers[k];
+          return (
+            <label className="editionChoice" key={k} data-picked={k === tier}>
+              <input
+                type="radio"
+                className="sr-only"
+                name="edition"
+                value={k}
+                checked={k === tier}
+                onChange={() => pick(k)}
+              />
+              <span className="editionTitle">
+                <span className="pickDot">
+                  {tier === k && <Check size={14} strokeWidth={3} />}
+                </span>
+                {planName(v.name, locale)}
+                {choices.length > 1 &&
+                  k === (cinemaPricing ? "extended" : "family") && (
+                    <span className="editorsPick">
+                      {t("Recommended", "Empfohlen")}
+                    </span>
+                  )}
+              </span>
+              <Reel tier={k} />
+              <span className="editionFigures">
+                <strong>
+                  {clock(v.from).replace(/^0/, "")}
+                  {v.to !== v.from
+                    ? "–" + clock(v.to).replace(/^0/, "")
+                    : ""}{" "}
+                  <small>min</small>
+                </strong>
+                <b>{price(k, market, locale)}</b>
+              </span>
+              <span className="editionLimits">
+                {v.min}–{v.max} {t("photos", "Fotos")} · {v.notes}{" "}
+                {v.notes === 1
+                  ? t("voice note", "Sprachnachricht")
+                  : t("voice notes", "Sprachnachrichten")}
+              </span>
+            </label>
+          );
+        })}
+      </fieldset>
+      <div className="editionDetails">
+        <div aria-live="polite">
+          <h3>
+            {de
+              ? "Im Paket „" + planName(o.name, locale) + "“ enthalten"
+              : "Included in your " + o.name.toLowerCase()}
+          </h3>
+          <ul>
+            {features.map((item) => (
+              <li key={String(item)}>
+                <Check size={16} />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="editionAction">
+          <Start path={path} />
           <small>
             {t(
-              "Package preview for testing. No real charges.",
-              "Paketvorschau zum Testen. Es wird kein Geld abgebucht.",
+              "Pay after you review the film.",
+              "Erst nach der Vorschau bezahlen.",
             )}
           </small>
         </div>
-      )}
-      <div className="offerList">
-        {enabled
-          .filter((k) => availableMarkets(k).includes(market))
-          .map((k) => {
-            const o = offers[k];
-            return (
-              <article className="sheet stack" key={k}>
-                <h3>
-                  {planName(o.name, locale)}
-                  {proposedPricing && k === "family" && (
-                    <small> · {t("Recommended", "Empfohlen")}</small>
-                  )}
-                </h3>
-                <strong className="price">{price(k, market, locale)}</strong>
-                <p>
-                  {o.min}–{o.max} {t("photos", "Fotos")} ·{" "}
-                  {o.from === o.to ? o.to : o.from + "–" + o.to}{" "}
-                  {t("seconds", "Sekunden")} · {t("Up to", "Bis zu")} {o.notes}{" "}
-                  {o.notes === 1
-                    ? t("voice note", "Sprachnachricht")
-                    : t("voice notes", "Sprachnachrichten")}
-                </p>
-                <p>
-                  {o.height}p {claims.format}{" "}
-                  {t(
-                    "download with captions.",
-                    "zum Herunterladen mit Untertiteln.",
-                  )}{" "}
-                  {o.gift &&
-                    o.qr &&
-                    t(
-                      "Private reveal and printable QR gift card. ",
-                      "Private Übergabe und QR-Geschenkkarte zum Ausdrucken. ",
-                    )}
-                  {o.gift &&
-                    !o.qr &&
-                    t("Private gift link. ", "Privater Geschenklink. ")}
-                  {o.vertical &&
-                    t(
-                      "A vertical 30-second cut. ",
-                      "30 Sekunden im Hochformat. ",
-                    )}
-                  {o.revisions}{" "}
-                  {o.revisions === 1
-                    ? t("revised export.", "überarbeitete Fassung.")
-                    : t("revised exports.", "überarbeitete Fassungen.")}
-                </p>
-                {(proposedPricing || o.book) && (
-                  <p>
-                    {t("Family contributions", "Familienbeiträge")} ·{" "}
-                    {t("Up to", "Bis zu")} {o.contributions}
-                    {o.book && t(" · Interactive book", " · Interaktives Buch")}
-                    {o.offline &&
-                      t(
-                        " · Offline book download",
-                        " · Offline-Buch zum Herunterladen",
-                      )}
-                    {o.timeline &&
-                      t(" · Family timeline", " · Familienchronik")}
-                    {o.replies &&
-                      t(" · Private replies", " · Persönliche Antworten")}
-                    {!!o.restorations && (
-                      <>
-                        {" "}
-                        · {o.restorations}{" "}
-                        {t("photo restorations", "Fotorestaurierungen")}
-                      </>
-                    )}
-                  </p>
-                )}
-                <Start
-                  path={
-                    "/studio?edition=" +
-                    k +
-                    (proposedPricing ? "&market=" + market : "")
-                  }
-                />
-              </article>
-            );
-          })}
       </div>
-    </>
+      {home && (
+        <a className="inlineLink" href={href("/pricing")}>
+          {t("Pricing and revisions", "Preise und Änderungen")} ↗
+        </a>
+      )}
+    </section>
   );
 }

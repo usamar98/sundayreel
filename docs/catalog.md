@@ -1,5 +1,7 @@
 # Pricing, purchased editions and photograph restoration
 
+See [cinema pricing and fal configuration](fal-and-cinema.md) for the new 90, 120 and 180 second editions. The original catalog remains the default. The separate `2026` experiment remains restricted to testing.
+
 ## Review an edition locally
 
 The default catalog remains the original one-time Family documentary at US$69, with 8–15 photographs and a 90–150 second film. The optional original Short and Extended editions still use `NEXT_PUBLIC_SHORT` and `NEXT_PUBLIC_EXTENDED`. The Family book is included by default. `NEXT_PUBLIC_FAMILY_BOOK` controls it for the original catalog. A quote gets its amount, limits, currency and export options from [the pricing module](../lib/pricing.ts).
@@ -38,7 +40,7 @@ Essential and Legacy stay USD-only in a region until that region has an explicit
 
 The original upload and normalized source stay intact. The owner can compare a separate private JPEG, explicitly approve its use, or return the scene to the original. Server-side scene validation rejects unapproved alternatives. Each approved source counts once against its edition even if it is later restored to the original in the storyboard. Up to three different previews per source are retained, with an overall limit of three times the edition allowance. Identical previews reuse their stored asset. Project deletion includes these variants.
 
-Optional colorization requires `ENABLE_COLORIZATION`, `COLORIZATION_URL`, `COLORIZATION_TOKEN`, `COLORIZATION_RESERVE_CENTS` and the cloud budget guard `DAILY_CAP_CENTS`. Use an approved HTTPS processor with retention and deletion terms. Each photo requires a separate explicit transfer permission. The endpoint receives a metadata-free JPEG POST, bearer authorization and an opaque idempotency key. It must return the same dimensions as JPEG or PNG within 20 seconds. The handler refuses redirects, invalid image formats, excessive sizes and mismatched dimensions. No provider was contacted. Disable the feature to hide the external option and continue using local controls.
+Optional colorization uses [Bria through fal](https://fal.ai/models/bria/fibo-edit/colorize). Follow [the fal setup](fal-and-cinema.md). Each photo requires a separate explicit transfer permission. The service receives a JPEG without metadata. The server validates the returned image and preserves the original. The customer reviews and approves the result. Disable `ENABLE_COLORIZATION` to keep only local controls.
 
 ## Validation
 

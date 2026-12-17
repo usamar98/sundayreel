@@ -129,8 +129,8 @@ export function Restoration({
                   onChange={(e) => permit(e.target.checked)}
                 />
                 {t(
-                  "I consent to sending this photograph to the external colorization provider. Colors are estimates.",
-                  "Ich bin einverstanden, dass dieses Foto zum Einfärben an den externen Dienst gesendet wird. Die Farben sind Schätzungen.",
+                  "I consent to sending this photograph to fal.ai (Bria). Colors are estimates.",
+                  "Ich bin einverstanden, dass dieses Foto zum Einfärben an fal.ai (Bria) gesendet wird. Die Farben sind Schätzungen.",
                 )}
               </label>
             )}

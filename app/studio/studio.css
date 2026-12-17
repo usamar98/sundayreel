@@ -295,6 +295,19 @@
   background: #171511;
   transition: opacity 100ms linear;
 }
+.browserCut .rush video {
+  position: absolute;
+  inset: 0;
+  width:100%;
+  height:100%;
+  opacity:0;
+  pointer-events:none;
+  object-fit:contain;
+  background:#19140f;
+  transition:opacity .1s linear;
+}
+.photoMotion summary svg {display:inline-block;vertical-align:middle;color:var(--copper)}
+.photoMotion .stack {padding:14px 0}
 .browserCut .plate {
   position: relative;
   overflow: hidden;

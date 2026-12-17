@@ -1,7 +1,8 @@
 import { serverLocale } from "@/lib/server-locale";
 import { ArrowUpRight, Film, ImagePlus, AudioLines, Gift } from "lucide-react";
-import { main, price, sampleLines, samplePath } from "@/lib/catalog";
+import { main, sampleLines, samplePath } from "@/lib/catalog";
 import { Featured, HeroFilm } from "./showcase";
+import { Plans } from "./plans";
 import { Print } from "./interactive";
 import { Start } from "../ui";
 export function Strip() {
@@ -26,7 +27,12 @@ export function Strip() {
   );
 }
 export async function Home({ sixty = false }: { sixty?: boolean }) {
-  const { de, t, href, locale } = await serverLocale();
+  const { de, t, href } = await serverLocale();
+  const motion =
+    process.env.REEL_MODE === "cloud" &&
+    process.env.ENABLE_AI === "1" &&
+    process.env.ENABLE_PHOTO_MOTION === "1" &&
+    !!process.env.FAL_KEY?.trim();
   const path = sixty ? "/studio?occasion=sixty" : "/studio";
   return (
     <>
@@ -48,17 +54,17 @@ export async function Home({ sixty = false }: { sixty?: boolean }) {
               </>
             ) : (
               <>
-                {t("Give them a")} <br />
-                {t("birthday film")}
-                {de ? "," : ""} <br />
-                <em>{t("only your family")}</em> <br />
-                {t("could make.")}
+                {de ? "Ein Film," : "Give them a"} <br />
+                {de ? "den nur eure" : "film only"} <br />
+                <em>{de ? "Familie" : "your family"}</em> <br />
+                {de ? "erzählen kann." : "could make."}
               </>
             )}
           </h1>
           <p>
             {t(
-              "Start with one photo and the story behind it. Watch your first 15 seconds free.",
+              "Start with one photo and the story behind it. Watch the first 15 seconds free.",
+              "Ein Foto und eine Erinnerung genügen. Die ersten 15 Sekunden sind kostenlos.",
             )}
           </p>
         </div>
@@ -141,7 +147,7 @@ export async function Home({ sixty = false }: { sixty?: boolean }) {
           <h2>
             {t("From your camera roll")} <em>{t("to the big screen.")}</em>
           </h2>
-          <div className="three">
+          <div className="three storySequence">
             {[
               [
                 ImagePlus,
@@ -166,7 +172,18 @@ export async function Home({ sixty = false }: { sixty?: boolean }) {
               ],
             ].map(([Icon, t, p], i) => (
               <article key={i}>
-                <Icon />
+                <div className="storyFrame">
+                  <img
+                    src={"/films/the-old-bicycle-" + (i + 1) + ".webp"}
+                    alt=""
+                    loading="lazy"
+                    width="506"
+                    height="335"
+                  />
+                  <span>
+                    <Icon size={17} />0{i + 1}
+                  </span>
+                </div>
                 <h3>{String(t)}</h3>
                 <p>{String(p)}</p>
               </article>
@@ -187,20 +204,23 @@ export async function Home({ sixty = false }: { sixty?: boolean }) {
             {t("Save a seat")} <em>{t("beside them.")}</em>
           </h2>
           <p>
-            {main.book
-              ? t(
-                  "One family story. A movie to watch together and an interactive memory book to keep. The",
-                  "Eine Familiengeschichte. Ein Film zum gemeinsamen Anschauen und ein interaktives Erinnerungsbuch zum Aufbewahren. Das Paket",
-                )
-              : t("A dedication, a private link and a film to keep. The")}{" "}
-            {de ? t(main.name) : main.name.toLowerCase()} {t("includes")}{" "}
-            {main.min}–{main.max} {t("photos, up to")} {main.notes}{" "}
-            {t("voice notes and a")} {main.height}
-            {t("p download for")} {price("family", "US", locale)} {t("once.")}
+            {t(
+              "Write the last line yourself. Set a time for the private reveal, then sit down together and press play.",
+              "Schreib den letzten Satz selbst. Bestimme, wann sich das Geschenk öffnen lässt. Setzt euch zusammen und drückt auf Play.",
+            )}
+            {main.book &&
+              t(
+                " Keep the letters, photos and familiar voices in an interactive memory book.",
+                " Im interaktiven Erinnerungsbuch bleiben eure Briefe, Fotos und vertrauten Stimmen beisammen.",
+              )}
           </p>
           <div className="row">
             <Start path={path} />
-            <a href={href("/pricing")}>{t("See what’s included")}</a>
+            {main.book && (
+              <a href={href("/examples/memory-book")}>
+                {t("Explore a memory book", "Erinnerungsbuch entdecken")}
+              </a>
+            )}
           </div>
         </article>
         <img
@@ -212,6 +232,11 @@ export async function Home({ sixty = false }: { sixty?: boolean }) {
           height={335}
         />
       </section>
+      <div className="editionBand">
+        <div className="wrap">
+          <Plans home sixty={sixty} />
+        </div>
+      </div>
       <section className="wrap narrow section">
         <h2>{t("Before you begin")}</h2>
         <details id="first-memory">
@@ -264,6 +289,22 @@ export async function Home({ sixty = false }: { sixty?: boolean }) {
             )}
           </p>
         </details>
+        {motion && (
+          <details>
+            <summary>
+              {t(
+                "Can I bring a still photo to life?",
+                "Kann ich ein Foto in Bewegung bringen?",
+              )}
+            </summary>
+            <p>
+              {t(
+                "Yes. Keep your free opening and confirm your email. In the storyboard, choose up to six photos to animate, one at a time. With your permission, fal.ai creates a short, silent clip from each photo. Check faces and gestures before you decide which clips belong in the film.",
+                "Ja. Behalte deine kostenlose Vorschau und bestätige deine E-Mail-Adresse. Wähle im Storyboard nacheinander bis zu sechs Fotos aus. Mit deiner Einwilligung erstellt fal.ai kurze, stumme Clips. Prüfe Gesichter und Gesten, bevor du entscheidest, welche Clips in den Film kommen.",
+              )}
+            </p>
+          </details>
+        )}
         {main.book && (
           <details>
             <summary>

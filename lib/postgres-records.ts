@@ -21,8 +21,10 @@ export function postgresRecords(sql: Sql) {
           workOnly
             ? sql`and (
           body @? '$.jobs[*] ? (@.status == "queued" || @.status == "running")'
+          or body @? '$.motions[*] ? (@.status == "queued" || @.status == "running")'
           or case when jsonb_typeof(body) = 'string' then
             (body #>> '{}')::jsonb @? '$.jobs[*] ? (@.status == "queued" || @.status == "running")'
+            or (body #>> '{}')::jsonb @? '$.motions[*] ? (@.status == "queued" || @.status == "running")'
           else false end
         )`
             : sql``

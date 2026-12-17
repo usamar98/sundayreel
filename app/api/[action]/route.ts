@@ -41,6 +41,7 @@ import { live } from "@/lib/projects";
 import { generate } from "@/lib/ai";
 import { extra, grantBinding } from "@/lib/extra";
 import { restoration } from "@/lib/restoration";
+import { motionAction } from "@/lib/motion";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ action: string }> };
@@ -194,6 +195,8 @@ async function handle(req: NextRequest, action: string) {
       });
     case "restore":
       return restoration(p, s, b);
+    case "motion":
+      return motionAction(p, s, b);
     case "ai":
       return generate(p, s, b);
     case "save": {

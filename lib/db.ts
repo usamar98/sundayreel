@@ -77,7 +77,7 @@ export async function list<T>(kind: string, workOnly = false) {
         .prepare(
           "select * from records where kind=?" +
             (workOnly
-              ? ` and exists(select 1 from json_each(body,'$.jobs') where json_extract(value,'$.status') in ('queued','running'))`
+              ? ` and (exists(select 1 from json_each(body,'$.jobs') where json_extract(value,'$.status') in ('queued','running')) or exists(select 1 from json_each(body,'$.motions') where json_extract(value,'$.status') in ('queued','running')))`
               : ""),
         )
         .all(kind) as Row[]);

@@ -24,7 +24,7 @@ export type Order = {
   hash: string;
   amount: number;
   tier: Tier;
-  catalog?: "original" | "2026";
+  catalog?: "original" | "2026" | "cinema";
   terms?: Terms;
   market?: Market;
   currency?: Currency;
@@ -92,7 +92,19 @@ export type Ticket = {
   expires: number;
   bytes: number;
 };
+export type MotionJob = {
+  id: string;
+  scene: string;
+  photo: string;
+  created: number;
+  status: "queued" | "running" | "failed" | "ready";
+  lease: number;
+  claim?: string;
+  request?: string;
+  asset?: string;
+};
 export type Project = {
+  motions?: MotionJob[];
   id: string;
   created: number;
   expires: number;
@@ -137,6 +149,8 @@ export type Studio = Pick<
   local: boolean;
   ai: boolean;
   narrator: boolean;
+  motionEnabled: boolean;
+  motions: Pick<MotionJob, "id" | "scene" | "photo" | "status" | "asset">[];
   fundingEnabled: boolean;
   funded: number;
   hasFunding: boolean;

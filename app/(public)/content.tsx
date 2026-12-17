@@ -10,6 +10,9 @@ import {
   limits,
   main,
   price,
+  defaultMarket,
+  durationLabel,
+  planName,
   sampleLines,
   samplePath,
   sampleTitle,
@@ -176,8 +179,9 @@ async function Example() {
         {t(
           "Begin with one detail, bring in photographs and voices that explain it, and end with a message for the person watching. The full",
         )}{" "}
-        {de ? t(main.name) : main.name.toLowerCase()} {t("runs")} {main.from}–
-        {main.to} {t("seconds for")} {price("family", "US", locale)}.
+        {de ? planName(main.name, locale) : main.name.toLowerCase()} {t("runs")}{" "}
+        {durationLabel(main)} {t("seconds for")}{" "}
+        {price("family", defaultMarket(locale), locale)}.
       </p>
       <a className="inlineLink" href={href(planner)}>
         {t("Plan the three chapters →")}
@@ -196,8 +200,9 @@ async function Maker() {
         {t(
           "Start alone with a photograph and one memory. Record a voice note, type a caption or invite family after your free 15-second preview. The",
         )}{" "}
-        {de ? t(main.name) : main.name.toLowerCase()} {t("costs")}{" "}
-        {price("family", "US", locale)} {t("once.")}
+        {de ? planName(main.name, locale) : main.name.toLowerCase()}{" "}
+        {t("costs")} {price("family", defaultMarket(locale), locale)}{" "}
+        {t("once.")}
       </p>
       <div className="two">
         <article>
@@ -275,9 +280,6 @@ async function Pricing() {
   const { t, href } = await serverLocale();
   return (
     <>
-      <h1>
-        {t("One film.")} <em>{t("One payment.")}</em>
-      </h1>
       <Plans />
       <Q id="revisions" title={t("When does an edit count as a revision?")}>
         {t(
@@ -410,7 +412,7 @@ async function Privacy() {
       </p>
       <p>
         {t(
-          "When enabled, optional suggestions send only the selected text, page or recording to OpenAI. Licensed AI speech sends the selected line to ElevenLabs. Check the result before approval. You can type every line yourself.",
+          "With your permission, fal.ai and its model providers process the text, page, recording or photo you select. OpenRouter handles story suggestions and handwriting, ElevenLabs handles voice and transcription, Bria adds color and LongCat animates photos. We ask fal.ai to turn off request history and expire hosted files after one hour. Provider processing and retention terms apply. AI may change details. Review results before use or keep your originals.",
         )}
       </p>
       <h3>{t("Measurement choices")}</h3>

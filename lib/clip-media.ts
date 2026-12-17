@@ -45,7 +45,7 @@ async function inspect(input: string) {
 }
 
 // Only short uploads are normalized in the intake route. Documentary renders stay on the worker.
-export async function normalizeClip(bytes: Buffer) {
+export async function normalizeClip(bytes: Buffer, animation = false) {
   const dir = await mkdtemp(path.join(tmpdir(), "reel-clip-"));
   const input = path.join(dir, "original"),
     output = path.join(dir, "clip.mp4");
@@ -53,7 +53,7 @@ export async function normalizeClip(bytes: Buffer) {
     await writeFile(input, bytes, { flag: "wx", mode: 0o600 });
     const info = await inspect(input);
     const first = info.streams.find((s) => s.codec_type === "video");
-    const audio = info.streams.some((s) => s.codec_type === "audio");
+    const audio = !animation && info.streams.some((s) => s.codec_type === "audio");
     const duration = Number(first?.duration || info.format.duration || 0);
     ensure(
       first &&
@@ -126,7 +126,7 @@ export async function normalizeClip(bytes: Buffer) {
           ? ["-shortest"]
           : ["-af", "highpass=f=60,alimiter=limit=0.9"]),
         "-t",
-        "30.5",
+        animation ? "5" : "30.5",
         "-movflags",
         "+faststart",
         output,

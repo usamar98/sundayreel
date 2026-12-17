@@ -120,11 +120,64 @@ export const proposedOffers: Catalog = {
     revisions: 3,
   },
 };
+// Opt-in fixed runtimes. Do not mutate historical tiers or order snapshots.
+export const cinemaOffers: Catalog = {
+  short: {
+    ...proposedOffers.short,
+    name: "Portrait",
+    dollars: 39.9,
+    min: 5,
+    max: 10,
+    from: 90,
+    to: 90,
+    height: 1080,
+  },
+  family: {
+    ...proposedOffers.family,
+    name: "Family film",
+    dollars: 54.9,
+    from: 120,
+    to: 120,
+  },
+  extended: {
+    ...proposedOffers.extended,
+    name: "Keepsake",
+    dollars: 59.9,
+    min: 12,
+    max: 30,
+    from: 180,
+    to: 180,
+    notes: 10,
+  },
+};
 export const catalogVersion =
-  process.env.NEXT_PUBLIC_CATALOG === "2026" ? "2026" : "original";
+  process.env.NEXT_PUBLIC_CATALOG === "cinema"
+    ? "cinema"
+    : process.env.NEXT_PUBLIC_CATALOG === "2026"
+      ? "2026"
+      : "original";
+export const cinemaPricing = catalogVersion === "cinema";
+export const regionalPricing = catalogVersion !== "original";
+export function defaultMarket(locale: string): Market {
+  if (!cinemaPricing) return "US";
+  return locale === "de-AT"
+    ? "AT"
+    : locale === "de-DE"
+      ? "DE"
+      : locale === "en-CA"
+        ? "CA"
+        : "US";
+}
+export function durationLabel(o: Terms) {
+  return o.from === o.to ? String(o.to) : o.from + "–" + o.to;
+}
 export const proposedPricing = catalogVersion === "2026";
-export const offers = proposedPricing ? proposedOffers : original;
-export const enabled: Tier[] = proposedPricing
+export const offers = cinemaPricing
+  ? cinemaOffers
+  : proposedPricing
+    ? proposedOffers
+    : original;
+export const enabled: Tier[] = regionalPricing
   ? ["short", "family", "extended"]
   : [
       "family",
@@ -148,32 +201,59 @@ const regional: Record<
   Partial<Record<Tier, number | undefined>>
 > = {
   CA: {
-    short: cents(process.env.NEXT_PUBLIC_ESSENTIAL_CA_CENTS),
-    family: cents(process.env.NEXT_PUBLIC_FAMILY_CA_CENTS, 8900),
-    extended: cents(process.env.NEXT_PUBLIC_LEGACY_CA_CENTS),
+    short: cents(
+      process.env.NEXT_PUBLIC_ESSENTIAL_CA_CENTS,
+      cinemaPricing ? 5490 : undefined,
+    ),
+    family: cents(
+      process.env.NEXT_PUBLIC_FAMILY_CA_CENTS,
+      cinemaPricing ? 7490 : 8900,
+    ),
+    extended: cents(
+      process.env.NEXT_PUBLIC_LEGACY_CA_CENTS,
+      cinemaPricing ? 8290 : undefined,
+    ),
   },
   DE: {
-    short: cents(process.env.NEXT_PUBLIC_ESSENTIAL_DE_CENTS),
-    family: cents(process.env.NEXT_PUBLIC_FAMILY_DE_CENTS, 6490),
-    extended: cents(process.env.NEXT_PUBLIC_LEGACY_DE_CENTS),
+    short: cents(
+      process.env.NEXT_PUBLIC_ESSENTIAL_DE_CENTS,
+      cinemaPricing ? 3990 : undefined,
+    ),
+    family: cents(
+      process.env.NEXT_PUBLIC_FAMILY_DE_CENTS,
+      cinemaPricing ? 5490 : 6490,
+    ),
+    extended: cents(
+      process.env.NEXT_PUBLIC_LEGACY_DE_CENTS,
+      cinemaPricing ? 5990 : undefined,
+    ),
   },
   AT: {
-    short: cents(process.env.NEXT_PUBLIC_ESSENTIAL_AT_CENTS),
-    family: cents(process.env.NEXT_PUBLIC_FAMILY_AT_CENTS, 6490),
-    extended: cents(process.env.NEXT_PUBLIC_LEGACY_AT_CENTS),
+    short: cents(
+      process.env.NEXT_PUBLIC_ESSENTIAL_AT_CENTS,
+      cinemaPricing ? 3990 : undefined,
+    ),
+    family: cents(
+      process.env.NEXT_PUBLIC_FAMILY_AT_CENTS,
+      cinemaPricing ? 5490 : 6490,
+    ),
+    extended: cents(
+      process.env.NEXT_PUBLIC_LEGACY_AT_CENTS,
+      cinemaPricing ? 5990 : undefined,
+    ),
   },
 };
 type Selection = { tier: Tier; market?: Market };
 export function availableMarkets(tier: Tier): Market[] {
   return (["US", "CA", "DE", "AT"] as Market[]).filter(
-    (m) => m === "US" || (proposedPricing && !!regional[m][tier]),
+    (m) => m === "US" || (regionalPricing && !!regional[m][tier]),
   );
 }
 export function quote({ tier, market = "US" }: Selection): Quote {
   const amount =
     market === "US"
-      ? offers[tier].dollars * 100
-      : proposedPricing && regional[market]?.[tier];
+      ? Math.round(offers[tier].dollars * 100)
+      : regionalPricing && regional[market]?.[tier];
   if (!amount) throw Error("Price unavailable for this billing region.");
   return {
     market,
@@ -221,6 +301,9 @@ export function planName(name: string, locale: string) {
   return (
     (
       {
+        Portrait: "Porträt",
+        "Family film": "Familienfilm",
+        Keepsake: "Erinnerungsfilm",
         "Short film": "Kurzfilm",
         "Family documentary": "Familiendokumentation",
         "Extended edition": "Langfassung",

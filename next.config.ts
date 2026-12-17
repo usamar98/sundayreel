@@ -21,7 +21,6 @@ const config: NextConfig = {
     "music-metadata",
     "file-type",
     "stripe",
-    "openai",
     "@supabase/supabase-js",
   ],
   async rewrites() {

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { guides } from "@/lib/guides";
 import { films, storyData } from "@/lib/films";
 import { serverLocale } from "@/lib/server-locale";
-import { main, price } from "@/lib/catalog";
+import { main, price, defaultMarket, durationLabel } from "@/lib/catalog";
 import { Start } from "@/app/ui";
 import { Trail, publication } from "../editorial";
 type Props = { params: Promise<{ subject: string }> };
@@ -84,9 +84,10 @@ export default async function Guide(props: Props) {
           {de
             ? "Die ersten 15 Sekunden sind kostenlos."
             : "Your first 15 seconds are free."}{" "}
-          {de ? "Der Familienfilm dauert" : "The Family film runs"} {main.from}–
-          {main.to} {de ? "Sekunden. Einmalig" : "seconds. One payment of"}{" "}
-          {price("family", "US", locale)}.{" "}
+          {de ? "Der Familienfilm dauert" : "The Family film runs"}{" "}
+          {durationLabel(main)}{" "}
+          {de ? "Sekunden. Einmalig" : "seconds. One payment of"}{" "}
+          {price("family", defaultMarket(locale), locale)}.{" "}
           <a className="inlineLink" href={href("/pricing")}>
             {de ? "Ausgaben vergleichen" : "See editions"} →
           </a>

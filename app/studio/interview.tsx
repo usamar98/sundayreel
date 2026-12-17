@@ -183,8 +183,8 @@ export function Interview({
                 onChange={() => consent(!allow)}
               />
               {t(
-                "Let OpenAI choose the next question using this written answer and tone.",
-                "OpenAI darf anhand dieser schriftlichen Antwort und des Erzähltons die nächste Frage auswählen.",
+                "Let fal.ai (OpenRouter) choose the next question using this written answer and tone.",
+                "fal.ai (OpenRouter) darf anhand dieser schriftlichen Antwort und des Erzähltons die nächste Frage auswählen.",
               )}
             </label>
           )}

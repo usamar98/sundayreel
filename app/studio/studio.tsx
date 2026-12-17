@@ -4,6 +4,8 @@ import { useLocale, LanguageSwitch } from "@/app/locale";
 import { BookEditor } from "../book";
 import {
   activeTerms,
+  defaultMarket,
+  cinemaPricing,
   availableMarkets,
   quote,
   money,
@@ -248,7 +250,9 @@ export default function StudioApp() {
           const occasion = q.get("occasion") as Occasion;
           const tier = q.get("edition") as Tier;
           const selectedTier = enabled.includes(tier) ? tier : v.draft.tier;
-          const market = (q.get("market") || v.draft.market || "US") as Market;
+          const market = (q.get("market") ||
+            v.draft.market ||
+            (v.revision ? "US" : defaultMarket(locale))) as Market;
           const start: Draft = {
             ...v.draft,
             language: v.draft.language ?? (de ? "de" : "en"),
@@ -318,6 +322,7 @@ export default function StudioApp() {
   }, []);
   const awaitingPayment = !!p?.orders.some((o) => o.status === "pending");
   const working =
+    p?.motions?.some((m) => m.status === "queued" || m.status === "running") ||
     p?.jobs.some((j) => j.status === "running" || j.status === "queued") ||
     (p?.orders.some((o) => o.status === "pending") && !p?.local);
   useEffect(() => {
@@ -712,6 +717,19 @@ export default function StudioApp() {
               <p>
                 {t("Make the first 15 seconds. No account or card needed.")}
               </p>
+              {cinemaPricing && (
+                <p className="selectedEdition">
+                  {planName(o.name, locale)} · {clock(o.to)} · {balance}{" "}
+                  {q?.currency.toUpperCase()}
+                  <br />
+                  <small>
+                    {t(
+                      "Change the edition after your free preview.",
+                      "Nach der kostenlosen Vorschau kannst du das Paket wechseln.",
+                    )}
+                  </small>
+                </p>
+              )}
               {d.plan && (
                 <p>
                   {t("Your plan ·")} {planLabel(d.plan, locale)}
@@ -927,7 +945,9 @@ export default function StudioApp() {
                       }
                     >
                       {audio ? t("Update AI narration") : t("Add AI narration")}{" "}
-                      {p.local ? t("on this computer") : t("using ElevenLabs")}
+                      {p.local
+                        ? t("on this computer")
+                        : t("via fal.ai · ElevenLabs")}
                     </button>
                     <small>
                       {t(
@@ -1175,6 +1195,7 @@ export default function StudioApp() {
                 </p>
               )}
               <p>
+                {cinemaPricing && <>{clock(stats.seconds)} · </>}
                 {o.height}
                 {t("p MP4 ·")} {o.revisions} {t("revised export")}
                 {o.revisions === 1 ? "" : de ? "en" : "s"}{" "}

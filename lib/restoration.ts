@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { dataUri, falMedia, runFal } from "./fal";
 import { z } from "zod";
 import { activeTerms, limits } from "./catalog";
 import { colorizationEnabled } from "./restore-policy";
@@ -123,57 +124,30 @@ export async function enhance(input: Buffer, options: Effects) {
   return image.jpeg({ quality: 94, mozjpeg: true }).toBuffer();
 }
 
-// Optional authenticated provider contract: accept one metadata-free JPEG,
-// return the same dimensions as JPEG or PNG. No project IDs or links leave the service.
-async function colorized(input: Buffer, key: string) {
+// Only the metadata-free working copy leaves storage. Retain native crop coordinates.
+async function colorized(input: Buffer) {
   ensure(colorizationEnabled(), "Colorization is unavailable.", 503);
   await reserve(Number(process.env.COLORIZATION_RESERVE_CENTS));
-  const res = await fetch(process.env.COLORIZATION_URL!, {
-    method: "POST",
-    cache: "no-store",
-    redirect: "error",
-    headers: {
-      "Content-Type": "image/jpeg",
-      "Idempotency-Key": key,
-      Authorization: "Bearer " + process.env.COLORIZATION_TOKEN,
-    },
-    body: new Uint8Array(input),
-    signal: AbortSignal.timeout(20000),
+  const result = await runFal("colorize", {
+    image_url: dataUri(input, "image/jpeg"),
+    color: "contemporary color",
   });
-  ensure(
-    res.ok &&
-      res.body &&
-      /^image\/(png|jpeg)(;|$)/i.test(res.headers.get("content-type") ?? ""),
-    "Colorization could not finish.",
-    503,
-  );
-  const reader = res.body.getReader(),
-    chunks: Buffer[] = [];
-  let bytes = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
-      ensure(bytes <= limits.maxBytes, "Colorization could not finish.", 503);
-      chunks.push(Buffer.from(value));
-    }
-  } finally {
-    await reader.cancel().catch(() => {});
-  }
+  const bytes = await falMedia(result, "image", limits.maxBytes);
   const original = await sharp(input).metadata();
-  const output = sharp(Buffer.concat(chunks), {
-    limitInputPixels: 3840 * 3840,
-  });
+  const output = sharp(bytes, { limitInputPixels: 4096 * 4096 });
   const meta = await output.metadata();
   ensure(
     ["jpeg", "png"].includes(meta.format ?? "") &&
-      meta.width === original.width &&
-      meta.height === original.height,
+      Math.abs(
+        meta.width / meta.height / (original.width / original.height) - 1,
+      ) < 0.04,
     "Colorization could not finish.",
     503,
   );
-  return output.jpeg({ quality: 94 }).toBuffer();
+  return output
+    .resize(original.width, original.height, { fit: "fill" })
+    .jpeg({ quality: 94 })
+    .toBuffer();
 }
 
 function validateBase(p: Project, base: string, create: boolean) {
@@ -247,7 +221,7 @@ export async function restoration(
   await limit("restore-" + p.id, 40, day);
   await limit("restore-" + base, 6, day);
   let source = await load(base);
-  if (fx.colorize) source = await colorized(source, hash);
+  if (fx.colorize) source = await colorized(source);
   const output = await enhance(source, fx);
   const id = token();
   const asset: Asset = {

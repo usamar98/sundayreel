@@ -14,6 +14,7 @@ import {
   hasFunding,
   refundFunding,
 } from "./funding";
+import { falEnabled, motionEnabled } from "./fal";
 import { colorizationEnabled } from "./restore-policy";
 import { attribution, campaigns, type EventKey } from "./measurement";
 import { publicPath } from "./measurement-server";
@@ -41,8 +42,7 @@ import type {
 import { empty, type Draft, uid } from "./timeline";
 import { remove } from "./store";
 import { localNarrator } from "./narrator";
-export const ai =
-  cloud && process.env.ENABLE_AI === "1" && !!process.env.OPENAI_API_KEY;
+export const ai = falEnabled();
 export const live =
   cloud &&
   process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_") &&
@@ -162,15 +162,16 @@ export function studio(p: Project): Studio {
     hasFunding: hasFunding(p),
     fundingEnabled: fundingEnabled(),
     colorization: colorizationEnabled(),
+    motionEnabled: motionEnabled() && !demo,
+    motions: (p.motions ?? []).map(({ id, scene, photo, status, asset }) => ({
+      id, scene, photo, status, asset,
+    })),
     canUndo: p.history.length > 0,
     local,
     ai,
     narrator:
       localNarrator ||
-      (ai &&
-        process.env.NARRATOR_LICENSED === "1" &&
-        !!process.env.ELEVENLABS_STOCK_VOICE &&
-        !!process.env.ELEVENLABS_KEY),
+      (ai && process.env.NARRATOR_LICENSED === "1"),
     hash: version(draft),
     openingHash: version(draft, true),
     orders: p.orders.map((o) => ({

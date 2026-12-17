@@ -56,7 +56,7 @@ The local adapter uses SQLite with WAL and an unserved directory. The cloud adap
 3. Verify [private storage](https://supabase.com/docs/guides/storage/buckets/fundamentals) and [scoped uploads](https://supabase.com/docs/reference/javascript/storage-from-createsigneduploadurl). Use the Supabase hostname allowed by next.config.ts or add the operator’s exact storage origin. Test upload CORS, service limits, audio decoding, HEIC fallback and range playback. Cloud originals go directly to random signed destinations. The web process rechecks declared size, detected format and image decode or audio metadata. FFmpeg decodes audio during proof rendering. Purchased movies are served via 120-second signed URLs after a fresh scope check. Revocation cannot recall a still-valid URL, buffered video or downloaded file. The worker reaps abandoned upload keys after the upload grant window.
 4. Build from the repository root with `docker build -f worker/Dockerfile -t scenes-of-us-worker .`. Run as a separate non-root process with ephemeral scratch storage, current patched FFmpeg/ffprobe, restricted network access, CPU and memory limits, and the same cloud configuration. No listening port is needed. Keep at least one worker active for the heartbeat, leases, bounded retries, output validation, metadata delivery and expiry cleanup. Long jobs stay outside [Vercel Functions](https://vercel.com/docs/functions/limitations). Docker was installed but its daemon was unavailable, so the container itself was not built. Windows tests used the packaged local binaries.
 5. Configure Stripe test keys and sign the endpoint at /api/webhook. Subscribe to checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, checkout.session.expired and charge.refunded. Validate full and delayed payment, wrong currency/amount, duplicate event, expired checkout, abandonment and full refund with [Stripe fulfillment](https://docs.stripe.com/checkout/fulfillment) and [webhook signing](https://docs.stripe.com/webhooks). The local adapters and signed-payload unit test do not replace a provider sandbox run. Full refunds revoke access. Partial adjustments require operator reconciliation.
-6. Configure the optional providers only after approving cost, retention and processing terms. The OpenAI adapter uses [structured output](https://developers.openai.com/api/docs/guides/structured-outputs), [vision](https://developers.openai.com/api/docs/guides/images-vision) and [transcription](https://developers.openai.com/api/docs/guides/speech-to-text). Enable [ElevenLabs speech](https://elevenlabs.io/docs/api-reference/text-to-speech/convert) only with a commercially licensed stock voice. No cloned voice is required.
+6. Review costs, privacy and processing terms before using [the hosted fal integration](fal-and-cinema.md). Enable narration only for a commercially licensed stock voice. Confirm that the private media worker and the web application share the selected catalog, storage, budget and motion settings.
 7. Cloud checkout requires an active worker heartbeat, verified organizer, project approval and proof, configured Stripe and storage, HTTPS origin, support and a positive budget reservation. The daily UTC cap starts at zero. Reservations are conservative admission controls, not invoice reconciliation. Set worst-case reserves for retries and provider costs. Test rate limits and reconcile costs with billing exports. The queue currently uses a project scan with an atomic job claim. Measure and move to indexed scheduling before increasing concurrency substantially.
 
 ## Configuration inventory
@@ -68,7 +68,7 @@ Values are absent from this list. The repository includes an example template wi
 | Site and availability | NEXT_PUBLIC_ORIGIN, NEXT_PUBLIC_SUPPORT, NEXT_PUBLIC_SHORT, NEXT_PUBLIC_EXTENDED, REEL_STAGE, REEL_MODE, REEL_DATA, VERIFIED_BRAND, ALLOW_TRAINING |
 | Database and storage | DATABASE_URL, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY |
 | Payments | STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, ENABLE_LIVE |
-| Story and narration | ENABLE_AI, OPENAI_API_KEY, STORY_MODEL, TRANSCRIPTION_MODEL, ELEVENLABS_KEY, ELEVENLABS_STOCK_VOICE, NARRATOR_LICENSED |
+| Hosted AI and motion | ENABLE_AI, FAL_KEY, FAL_STORY_MODEL, FAL_VOICE, NARRATOR_LICENSED, ENABLE_PHOTO_MOTION, MOTION_RESERVE_CENTS, ENABLE_COLORIZATION, COLORIZATION_RESERVE_CENTS |
 | Worker and cost | FFMPEG_PATH, FFPROBE_PATH, RENDER_USD_PER_SECOND, DAILY_CAP_CENTS, PREVIEW_RESERVE_CENTS, EXPORT_RESERVE_CENTS, AI_RESERVE_CENTS |
 | Campaign measurement | ENABLE_META, META_TOKEN, META_PIXEL_ID, META_VERSION, EXPERIMENT_START |
 
@@ -79,14 +79,14 @@ No paid API call, card transaction, email or advertising spend was made. Local h
 | Component | Illustrative usage | Estimated variable cost |
 |---|---|---|
 | Literal opening | No model tokens or generated video seconds | $0 in model fees. Worker and storage separate |
-| Optional story cut | 4,000 input and 800 output tokens at $0.75 and $4.50 per million with [GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) | $0.0066 |
-| Optional transcription | Five minutes at $0.0045/minute with [GPT Transcribe](https://developers.openai.com/api/docs/models/gpt-transcribe) | $0.0225 |
-| Optional narrator | 1,000 characters at $0.04 per thousand using [Flash/Turbo](https://elevenlabs.io/pricing/api) | $0.0400 plus any account minimum or license |
+| Optional photo animation | Six 162-frame [LongCat shots](https://fal.ai/models/fal-ai/longcat-video/image-to-video/720p) at 30 fps and $0.04 per generated second | $1.296 |
+| Optional story, reading and transcription | [Language model](https://fal.ai/models/openrouter/router) and [Scribe](https://fal.ai/models/fal-ai/elevenlabs/speech-to-text/scribe-v2) through fal | Depends on model, usage and plan |
+| Optional narrator | 1,000 characters using [Turbo v2.5](https://fal.ai/models/fal-ai/elevenlabs/tts/turbo-v2.5) via fal | $0.05 plus any licensing costs |
 | Payment | One $69 US domestic card at [2.9% plus $0.30](https://stripe.com/pricing) | About $2.30 |
 | Local measured worker time | Example records include 1.59–1.98 s for openings, about 10 s for proofs and 38–46 s for finals. Hardware, retries and load matter | Unknown hosted rate |
 | Other | Reading an image, storage, egress, email, backups, observability, refunds, taxes, international fees and custom licenses | Unknown |
 
-Those modeled API calls and the domestic card total about **$2.37**. That leaves roughly $6.63 under the proposed $9 ceiling for everything else. This is a budget hypothesis. The $0.10 opening ceiling also remains unverified on hosted infrastructure. No conversion, revenue or return estimate is implied.
+Six animated photos and 1,000 narrated characters total about $1.35 in these two services. This excludes attempts that require replacement, all other processing, fees and hosting. Compare reserved spend to provider billing before setting margins.
 
 ## Production launch checklist
 

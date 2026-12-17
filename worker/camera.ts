@@ -278,6 +278,8 @@ export async function* frames({
           : 0.48;
   for (const [i, s] of cuts.entries()) {
     const clip=s.clip?footage(files.get(s.clip)!,w,h,s.length,signal):undefined;
+    let clipLayer: import("@napi-rs/canvas").Canvas | undefined;
+    let elapsed = -1;
     const before = overlap(i),
       after = overlap(i + 1);
     try{for (
@@ -308,9 +310,21 @@ export async function* frames({
         ctx.drawImage(blend, 0, 0);
         ctx.globalAlpha = 1;
       }
-      if(clip){
-        const decoded=await clip.next();
-        if(!decoded.done)ctx.putImageData(decoded.value,0,0);
+      if (clip) {
+        const decoded = await clip.next();
+        // Blend the last decoded frame back to the original camera move.
+        // Keep all narration and captions on the original timeline.
+        if (!decoded.done) {
+          clipLayer ??= createCanvas(w, h);
+          clipLayer.getContext("2d").putImageData(decoded.value, 0, 0);
+          elapsed = u;
+        }
+        if (clipLayer && u - elapsed < 0.42) {
+          ctx.globalAlpha =
+            ease(u / 0.34) * ease(v / 0.45) * ease(1 - (u - elapsed) / 0.42);
+          ctx.drawImage(clipLayer, 0, 0);
+          ctx.globalAlpha = 1;
+        }
       }
       if (title && t < 4.6)
         drawLayer(title, ease((t - 0.12) / 0.77) * ease((4.6 - t) / 0.95), 0);

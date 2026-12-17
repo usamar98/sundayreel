@@ -3,6 +3,7 @@ import { mailboxes } from "./contact";
 import Stripe from "stripe";
 import {
   proposedPricing,
+  regionalPricing,
   quote,
   planName,
   orderTerms,
@@ -115,7 +116,7 @@ export async function checkout(
     const amount = existing ? existing.amount : q.amount - funded(p);
     // A second family member could change the remaining amount while this
     // customer was reading the review. Never issue a different checkout.
-    if (expected !== undefined || proposedPricing || funded(p) > 0) {
+    if (expected !== undefined || regionalPricing || funded(p) > 0) {
       ensure(
         !!expected &&
           typeof expected === "object" &&

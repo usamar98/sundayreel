@@ -106,6 +106,17 @@ test("cloud records preserve Studio sessions, old drafts, job visibility and rev
     assert.equal(await type("project", p.id), "object");
     assert.equal((await store.list("project", true)).length, 0);
 
+    // An animation alone must wake the cloud worker. No output film is queued yet.
+    await store.write(
+      "project",
+      "photo-only",
+      JSON.stringify({ motions: [{ status: "running" }] }),
+    );
+    assert.deepEqual(
+      (await store.list("project", true)).map((r) => r.id),
+      ["photo-only"],
+    );
+    await store.write("project", "photo-only", undefined, 1);
     draft.draft = append(draft.draft, crypto.randomUUID(), "Our first Monday.");
     draft.draft.book = proposed(draft.draft);
     draft.draft = draftSchema.parse(draft.draft);

@@ -119,17 +119,6 @@
 .copy {
   max-width: 840px;
 }
-.offerList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-}
-.offerList .sheet {
-  flex: 1 1 300px;
-}
-.content .price {
-  font: 500 50px var(--serif);
-}
 .content .sheet h3 {
   margin-top: 0;
 }

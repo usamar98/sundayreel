@@ -304,6 +304,50 @@ export function Movie({
     </video>
   );
 }
+function CutVideo({
+  id,
+  time,
+  playing,
+  muted,
+  length,
+}: {
+  id: string;
+  time: number;
+  playing: boolean;
+  muted: boolean;
+  length: number;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const sync = () => {
+      const span = Math.min(el.duration || 0, length);
+      if (!span) return;
+      const at = Math.max(time, 0);
+      el.style.opacity = String(
+        Math.min(1, at / 0.34, Math.max(0, (span - at) / 0.45)),
+      );
+      if (Math.abs(el.currentTime - Math.min(at, span)) > 0.24)
+        el.currentTime = Math.min(at, span);
+      if (playing && at < span && el.paused) void el.play().catch(() => {});
+      if (!playing || at >= span) el.pause();
+    };
+    sync();
+    el.addEventListener("loadedmetadata", sync);
+    return () => el.removeEventListener("loadedmetadata", sync);
+  }, [playing, time, length]);
+  return (
+    <video
+      aria-hidden="true"
+      ref={ref}
+      playsInline
+      muted={muted}
+      preload="metadata"
+      src={media(id)}
+    />
+  );
+}
 export function BrowserCut({
   d,
   played,
@@ -407,6 +451,16 @@ export function BrowserCut({
                     />
                   </span>
                 ),
+              )}
+              {shot.clip && shot === s && (
+                <CutVideo
+                  key={shot.clip}
+                  id={shot.clip}
+                  muted={s.muted || !!s.voice}
+                  time={t - s.start}
+                  playing={on}
+                  length={shot.length}
+                />
               )}
             </span>
           );
