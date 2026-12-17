@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { api, media } from "@/lib/client";
 import { append } from "@/lib/timeline";
-import { activeTerms, brand } from "@/lib/catalog";
+import { editionLocked, activeTerms, brand } from "@/lib/catalog";
 import type { Studio, Contribution } from "@/lib/model";
 import type { Tools } from "./board";
 import { Sun } from "../ui";
@@ -464,9 +464,7 @@ export function Guests({ d, p, run, edit, flush, refresh }: Tools) {
             )}
           </small>
           {p.fundingEnabled &&
-            !p.orders.some(
-              (o) => o.status === "paid" || o.status === "pending",
-            ) && (
+            !p.orders.some(editionLocked) && (
               <label className="check">
                 <input
                   type="checkbox"

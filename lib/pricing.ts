@@ -215,6 +215,11 @@ export function price(
   return money(q.amount, q.currency, locale);
 }
 type Purchase = { tier: Tier; terms?: Terms; status: string };
+// A test export unlocks the selected edition but is never a payment.
+export const fulfilled = (o: { status: string }) =>
+  o.status === "paid" || o.status === "test";
+export const editionLocked = (o: { status: string }) =>
+  fulfilled(o) || o.status === "pending";
 export function orderTerms(order: Pick<Purchase, "tier" | "terms">) {
   // Orders from before versioning always retain the original package limits.
   return order.terms ?? unversionedTerms[order.tier];
@@ -223,9 +228,7 @@ export function activeTerms(p: {
   draft: Selection;
   orders: readonly Purchase[];
 }): Terms {
-  const saved = p.orders.find(
-    (o) => o.status === "paid" || o.status === "pending",
-  );
+  const saved = p.orders.find(editionLocked);
   return saved ? orderTerms(saved) : offers[p.draft.tier];
 }
 export function planName(name: string, locale: string) {

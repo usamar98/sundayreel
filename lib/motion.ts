@@ -1,3 +1,4 @@
+import { providersAllowed } from "./admin-test";
 import { activeTerms, assetCapacity, limits } from "./catalog";
 import { day, ensure, get, limit, token } from "./db";
 import { motionEnabled } from "./fal";
@@ -41,7 +42,7 @@ export async function motionAction(
     );
   }
   ensure(
-    b.operation === "animate" && b.permission === true && enabled,
+    b.operation === "animate" && b.permission === true && enabled && providersAllowed(p),
     "Allow photo animation first.",
     403,
   );
@@ -76,7 +77,8 @@ export async function motionAction(
         (a) => a.id === scene?.photo && a.kind === "photo" && !a.guest,
       );
       ensure(
-        v.rights &&
+        providersAllowed(v) &&
+          v.rights &&
           v.kept &&
           !v.demo &&
           v.email === p.email &&

@@ -29,7 +29,7 @@ export type Order = {
   market?: Market;
   currency?: Currency;
   funded?: number;
-  status: "pending" | "failed" | "paid" | "refunded" | "expired";
+  status: "pending" | "failed" | "paid" | "refunded" | "expired" | "test";
   created: number;
   approval: Draft;
   event: string;
@@ -104,6 +104,8 @@ export type MotionJob = {
   asset?: string;
 };
 export type Project = {
+  adminTest?: boolean;
+  adminAI?: boolean;
   readingAttempts?: number;
   readingClaims?: { key: string; attempt: string; until: number }[];
   motions?: MotionJob[];
@@ -148,6 +150,9 @@ export type Studio = Pick<
   | "demo"
   | "rights"
 > & {
+  adminTest?: boolean;
+  adminAI?: boolean;
+  adminAIAvailable?: boolean;
   local: boolean;
   ai: boolean;
   narrator: boolean;
@@ -166,6 +171,7 @@ export type Studio = Pick<
   openingHash: string;
 };
 export type Session = {
+  verifiedAdmin?: string;
   pid: string;
   epoch: number;
   until: number;

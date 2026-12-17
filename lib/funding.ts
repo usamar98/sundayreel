@@ -1,6 +1,6 @@
 import { digest, ensure, local } from "./db";
 import type { Fund, Project, Session } from "./model";
-import { quote } from "./catalog";
+import { editionLocked, quote } from "./catalog";
 
 type Ledger = Pick<Project, "funds">;
 export const fundingEnabled = () =>
@@ -30,7 +30,7 @@ export function fundingView(p: Project, s: Session) {
   return {
     currency,
     available,
-    closed: p.orders.some((o) => o.status === "pending" || o.status === "paid"),
+    closed: p.orders.some(editionLocked),
     mine: f
       ? {
           amount: f.amount,
@@ -52,7 +52,7 @@ export function changeFunding(
 ) {
   ensure(fundingEnabled());
   ensure(
-    !p.orders.some((o) => o.status === "pending" || o.status === "paid"),
+    !p.orders.some(editionLocked),
     "Payment is already in progress.",
     409,
   );

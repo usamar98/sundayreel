@@ -30,6 +30,8 @@ import {
   limits,
   occasions,
   enabled,
+  editionLocked,
+  fulfilled,
   clock,
   type Occasion,
   type Tier,
@@ -44,6 +46,7 @@ import {
   type Asset,
 } from "@/lib/timeline";
 import type { Studio } from "@/lib/model";
+import { AdminTools } from "./admin";
 import { Logo } from "../ui";
 import {
   BrowserCut,
@@ -247,7 +250,7 @@ export default function StudioApp() {
         const first = v.draft.scenes[0];
         if (!first) {
           record(v.assets.find((a) => a.id === v.draft.openingVoice));
-          const planned = browserValue("sr-plan");
+          const planned = v.adminTest ? null : browserValue("sr-plan");
           const occasion = q.get("occasion") as Occasion;
           const tier = q.get("edition") as Tier;
           const selectedTier = enabled.includes(tier) ? tier : v.draft.tier;
@@ -283,12 +286,12 @@ export default function StudioApp() {
           );
         }
         if (v.email) sendTo(v.email);
-        const order = v.orders.find((o) => o.status === "paid");
+        const order = v.orders.find(fulfilled);
         const pending = v.orders.find((o) => o.status === "pending");
         go(
           order || (!v.local && pending && hash === "#delivery")
             ? "delivery"
-            : hash === "#resume" && !first
+            : hash === "#resume" && !first && !v.adminTest
               ? "resume"
               : pending && v.local
                 ? "pay"
@@ -339,15 +342,10 @@ export default function StudioApp() {
               awaitingPayment &&
               !v.local &&
               step === "review" &&
-              v.orders.some((o) => o.status === "paid")
+              v.orders.some(fulfilled)
             )
               go("delivery");
-            if (
-              step === "delivery" &&
-              !v.orders.some(
-                (o) => o.status === "pending" || o.status === "paid",
-              )
-            ) {
+            if (step === "delivery" && !v.orders.some(editionLocked)) {
               go("review");
               warn("Payment did not complete. Your draft is saved.");
             }
@@ -376,7 +374,7 @@ export default function StudioApp() {
     stats = details(d),
     needs = projectRequirements(p, d),
     pace = fitPace(d, o);
-  const paid = p.orders.find((o) => o.status === "paid"),
+  const paid = p.orders.find(fulfilled),
     pending = p.orders.find((o) => o.status === "pending");
   const receipt = paid ?? pending;
   const q = receipt
@@ -385,7 +383,10 @@ export default function StudioApp() {
       ? quote(d)
       : undefined;
   const due = q
-    ? { currency: q.currency, amount: q.amount - (receipt ? 0 : p.funded) }
+    ? {
+        currency: q.currency,
+        amount: p.adminTest ? 0 : q.amount - (receipt ? 0 : p.funded),
+      }
     : undefined;
   const balance = due
     ? money(due.amount, due.currency, locale)
@@ -603,17 +604,20 @@ export default function StudioApp() {
   async function pay() {
     await flush();
     await api("reviewed", { id: proof?.id });
-    const res = await api<{ paid?: boolean; url?: string }>("checkout", {
-      hash: p!.hash,
-      locale,
-      expected: due,
-    });
+    const res = await api<{ paid?: boolean; test?: boolean; url?: string }>(
+      p!.adminTest ? "admin-export" : "checkout",
+      {
+        hash: p!.hash,
+        locale,
+        expected: due,
+      },
+    );
     if (res.url) {
       location.assign(res.url);
       return;
     }
     await refresh();
-    next(res.paid ? "delivery" : "pay");
+    next(res.paid || res.test ? "delivery" : "pay");
   }
   const jobStatus = (j?: Studio["jobs"][number]) =>
     step !== "delivery" &&
@@ -705,8 +709,14 @@ export default function StudioApp() {
   const permissions = (
     <>
       <small>
-        {t("Private guest drafts expire after")} {limits.guestDays}{" "}
-        {t("days.", "Tagen.")}{" "}
+        {p.adminTest ? (
+          t("Private admin draft.", "Privater Admin-Entwurf.")
+        ) : (
+          <>
+            {t("Private guest drafts expire after")} {limits.guestDays}{" "}
+            {t("days.", "Tagen.")}
+          </>
+        )}{" "}
         <a href={href("/privacy")}>{t("Storage & deletion")}</a>
       </small>
       <label className="check">
@@ -746,6 +756,30 @@ export default function StudioApp() {
         </div>
       </header>
       <main className="work wrap">
+        {p.adminTest && (
+          <AdminTools
+            {...{ p, busy, service }}
+            tier={d.tier}
+            choose={
+              step === "start" && !first
+                ? (tier) => fields({ tier })
+                : undefined
+            }
+            toggle={(enabled) =>
+              run(async () => {
+                await flush();
+                update(await api<Studio>("admin-ai", { enabled }));
+              })
+            }
+            logout={() =>
+              run(async () => {
+                await flush();
+                await api("admin-logout");
+                location.replace(href("/studio?admin=1"));
+              })
+            }
+          />
+        )}
         <UploadMeter />
         {busy && status.startsWith("Reading scene ") && (
           <div className="transferProgress" aria-hidden="true">
@@ -1164,7 +1198,8 @@ export default function StudioApp() {
               <div>
                 <strong>
                   {stats.photos} {t("of")} {o.min}–{o.max} {t("photos ·")}{" "}
-                  {clock(stats.seconds)} · {paid ? t("Paid") : balance}
+                  {clock(stats.seconds)} ·{" "}
+                  {paid && !p.adminTest ? t("Paid") : balance}
                 </strong>
                 <p>
                   {planName(o.name, locale)} · {stats.notes} {t("of")} {o.notes}{" "}
@@ -1176,7 +1211,7 @@ export default function StudioApp() {
             <Board
               {...{ d, p, edit, run, files, flush, refresh, busy }}
               samples={
-                demo &&
+                (demo || p.adminTest) &&
                 (!example || example === films[0] || d.scenes.length < 3)
                   ? () =>
                       run(async () =>
@@ -1338,7 +1373,9 @@ export default function StudioApp() {
                 {t("· Digital delivery")}
               </p>
               <label>
-                {t("Keep the paid project for")}
+                {p.adminTest
+                  ? t("Keep this test film for", "Testfilm aufbewahren für")
+                  : t("Keep the paid project for")}
                 <select
                   value={d.days}
                   onChange={(e) =>
@@ -1360,12 +1397,17 @@ export default function StudioApp() {
                 )}
               </label>
               <small>
-                {p.local
-                  ? t("Simulated payment. No card or real charges.")
-                  : t("Checkout opens securely with Stripe.")}{" "}
+                {p.adminTest
+                  ? t(
+                      "Admin export. No payment or purchase event.",
+                      "Admin-Export ohne Zahlung oder Kaufereignis.",
+                    )
+                  : p.local
+                    ? t("Simulated payment. No card or real charges.")
+                    : t("Checkout opens securely with Stripe.")}{" "}
                 {paid
                   ? t("This uses one included revision when the film changes.")
-                  : t("One payment. No subscription.")}
+                  : !p.adminTest && t("One payment. No subscription.")}
               </small>
               <button
                 className="btn"
@@ -1380,7 +1422,11 @@ export default function StudioApp() {
                 }
                 onClick={() => run(pay)}
               >
-                {paid ? t("Export revision") : t("Checkout · ") + balance}
+                {paid
+                  ? t("Export revision")
+                  : (p.adminTest
+                      ? t("Generate as admin · ", "Als Admin erstellen · ")
+                      : t("Checkout · ")) + balance}
                 <ArrowRight size={16} />
               </button>
               {!played && (
@@ -1445,8 +1491,11 @@ export default function StudioApp() {
             </h1>
             {paid && (
               <p>
-                {planName(o.name, locale)} · {t("Paid", "Bezahlt")} {balance}{" "}
-                {(paid.currency ?? "usd").toUpperCase()}
+                {planName(o.name, locale)} ·{" "}
+                {p.adminTest
+                  ? t("Admin test", "Admin-Test")
+                  : t("Paid", "Bezahlt")}{" "}
+                {balance} {(paid.currency ?? "usd").toUpperCase()}
                 {!!paid.funded && (
                   <>
                     {" "}
@@ -1470,7 +1519,14 @@ export default function StudioApp() {
             )}
             {jobStatus(latestJob)}
             {latestJob && !latestJob.output && (
-              <p>{t("You can close this page and return through My films.")}</p>
+              <p>
+                {p.adminTest
+                  ? t(
+                      "Return through the admin test link to check your export.",
+                      "Öffne den Admin-Testlink erneut, um deinen Export zu prüfen.",
+                    )
+                  : t("You can close this page and return through My films.")}
+              </p>
             )}
             {finals
               .filter((j) => !!j.output)
@@ -1533,7 +1589,7 @@ export default function StudioApp() {
               ? t("Local mode · Literal story adapter")
               : t("Private studio")}
           </small>
-          {step === "start" && !first && (
+          {step === "start" && !p.adminTest && !first && (
             <button className="plain" onClick={() => next("resume")}>
               {t("Find a saved film")}
             </button>
@@ -1553,7 +1609,9 @@ export default function StudioApp() {
                     await api("delete", { confirm: true });
                     dirty.current = false;
                     latest.current = saved.current;
-                    location.replace(href("/studio"));
+                    location.replace(
+                      href(p.adminTest ? "/studio?admin=1" : "/studio"),
+                    );
                   })
                 }
               >

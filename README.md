@@ -6,6 +6,8 @@ Private family films and interactive memory books from real family stories. Engl
 
 See the [implementation report](SCENES_OF_US_IMPLEMENTATION.md) for review links, test results, deployment checks and limitations. The [example library](docs/example-library.md) lists the original photographs, all film files and captions. See [language settings](docs/locale.md), [edition prices and purchase terms](docs/catalog.md), [family and gift controls](docs/family.md) and [measurement](docs/measurement.md) for configuration.
 
+Use the [private admin test guide](docs/admin-test.md) to verify one email address and render test films on the deployed site without charging a card.
+
 ## Local run
 
 Use Node 22.14 or a compatible recent Node 22 patch, npm and Chrome. The tested Windows setup has Node 22.14.0 and npm 10.9.2. Use a fresh local folder for private data. Do not share .private, .env.local or browser traces.

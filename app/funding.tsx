@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { api } from "@/lib/client";
-import { money, type Currency } from "@/lib/catalog";
+import { editionLocked, money, type Currency } from "@/lib/catalog";
 import { useLocale } from "./locale";
 import type { Tools } from "./studio/board";
 import type { fundingView } from "@/lib/funding";
@@ -155,9 +155,7 @@ export function OwnerFunding({
   refresh,
 }: Pick<Tools, "p" | "run" | "refresh">) {
   const { t, locale } = useLocale();
-  const locked = p.orders.some(
-    (o) => o.status === "pending" || o.status === "paid",
-  );
+  const locked = p.orders.some(editionLocked);
   if (!p.funds?.length) return null;
   return (
     <details>

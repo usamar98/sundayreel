@@ -1,3 +1,4 @@
+import { providersAllowed } from "./admin-test";
 import sharp from "sharp";
 import { dataUri, falMedia, runFal } from "./fal";
 import { z } from "zod";
@@ -208,7 +209,7 @@ export async function restoration(
   const base = z.string().max(80).parse(b.id);
   const fx = effects.parse(b.effects);
   ensure(
-    !fx.colorize || (b.permission === true && colorizationEnabled()),
+    !fx.colorize || (b.permission === true && providersAllowed(p) && colorizationEnabled()),
     "Permission is required for external colorization.",
     403,
   );

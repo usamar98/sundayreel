@@ -1,7 +1,7 @@
 import { hostedOrigin } from "./domain";
 import { ensure, Problem, token, digest, limit, get, set, day } from "./db";
 import { auth, issue } from "./auth";
-import { update, studio, grantFor, paid, event } from "./projects";
+import { update, studio, grantFor, entitledOrder, event } from "./projects";
 import type { Project, Session, Grant } from "./model";
 import { projectBook } from "./book";
 import { activeTerms, orderTerms } from "./catalog";
@@ -52,7 +52,7 @@ function giftView(p: Project, g: Grant) {
   const j = p.jobs.find(
       (j) => j.id === g.job && j.status === "ready" && j.kind === "final",
     ),
-    order = paid(p);
+    order = entitledOrder(p);
   ensure(j && order && j.order === order.id);
   const terms = orderTerms(order);
   const book = terms.book
@@ -174,7 +174,7 @@ export async function extra(
         const j = p.jobs.find(
           (j) => j.id === id && j.kind === "final" && j.status === "ready",
         );
-        const order = paid(p);
+        const order = entitledOrder(p);
         ensure(j && order && j.order === order.id && orderTerms(order).gift);
         ensure(
           !cover || j.snapshot.scenes.some((scene) => scene.photo === cover),
@@ -232,7 +232,7 @@ export async function extra(
               (j) =>
                 j.id === id &&
                 j.order &&
-                j.order === paid(v)?.id &&
+                j.order === entitledOrder(v)?.id &&
                 j.status === "ready",
             ),
           );
@@ -350,7 +350,7 @@ export async function extra(
           ensure(
             grant.played &&
               terms.replies &&
-              paid(v) &&
+              entitledOrder(v) &&
               !photo &&
               !chapter &&
               v.queue.filter((c) => c.kind === "thanks").length < 3,

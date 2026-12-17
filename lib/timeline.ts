@@ -2,6 +2,7 @@ import { bookSchema, validBook } from "./book";
 import { z } from "zod";
 import {
   activeTerms,
+  editionLocked,
   offers,
   enabled,
   availableMarkets,
@@ -251,9 +252,7 @@ type PricedDraft = {
   orders: Pick<Order, "status" | "terms" | "tier" | "market">[];
 };
 export function selectionAllowed(p: PricedDraft, d: Draft, hasFunding = false) {
-  const prior = p.orders.find(
-    (order) => order.status === "paid" || order.status === "pending",
-  );
+  const prior = p.orders.find(editionLocked);
   const market = d.market ?? "US";
   if (prior) return d.tier === prior.tier && market === (prior.market ?? "US");
   if (

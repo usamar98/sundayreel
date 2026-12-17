@@ -129,7 +129,7 @@ async function processNext(pid: string) {
     });
     committed = true;
     if(j.kind==="opening")await event(done.project,"preview_ready",{ms:Date.now()-j.created},j.id);
-    if (done.order) {
+    if (done.order && !done.project.adminTest && done.order.status === "paid") {
       await change<Record<string, unknown>, void>(
         "ledger",
         done.order.id,
@@ -190,7 +190,7 @@ async function cleanup() {
       continue;
     }
     for (const o of p.orders)
-      if (o.status === "paid" && p.consent && !o.metaSent)
+      if (!p.adminTest && o.status === "paid" && p.consent && !o.metaSent)
         await metaPurchase(p, o).catch(() => {});
     const expired = p.tickets.filter((t) => t.expires < Date.now());
     if (expired.length) {

@@ -14,14 +14,16 @@ export default function Resume() {
     ready(false);
     try {
       const parts = new URLSearchParams(location.hash.slice(1));
-      await api("verify", {
+      const result = await api<{ adminTest?: boolean }>("verify", {
         secret:
           parts.get("request") ||
           new URLSearchParams(location.search).get("request") ||
           location.hash.slice(1),
         otp: parts.get("token_hash"),
       });
-      location.replace(href("/studio#review"));
+      location.replace(
+        href(result.adminTest ? "/studio?admin=1" : "/studio#review"),
+      );
     } catch (e) {
       ready(true);
       set((e as Error).message);

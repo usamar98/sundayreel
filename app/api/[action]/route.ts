@@ -2,7 +2,8 @@ import { isLocale } from "@/lib/locales";
 import { isDeepStrictEqual } from "node:util";
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { auth, mail, verify } from "@/lib/auth";
+import { auth, mail, verify, requestTestLink, signOutTest } from "@/lib/auth";
+import { requireTestOwner } from "@/lib/admin-test";
 import { Problem, ensure, local, limit, reserve, day } from "@/lib/db";
 import {
   event,
@@ -12,7 +13,8 @@ import {
   schedule,
   transition,
   purge,
-  paid,
+  entitledOrder,
+  ai,
 } from "@/lib/projects";
 import {
   cancelCheckout,
@@ -131,7 +133,15 @@ async function handle(req: NextRequest, action: string) {
   }
   if (action === "verify") {
     await limit("verify" + ip, 20);
-    await verify(str(b.secret), str(b.otp));
+    return verify(str(b.secret), str(b.otp));
+  }
+  if (action === "admin-login") {
+    await limit("admin-login:" + ip, 5, 600000);
+    const locale = req.headers.get("x-reel-locale");
+    return requestTestLink(str(b.email), isLocale(locale) ? locale : "en-US");
+  }
+  if (action === "admin-logout") {
+    await signOutTest();
     return {};
   }
   if (action === "open") {
@@ -189,9 +199,16 @@ async function handle(req: NextRequest, action: string) {
       if (!current.revision) await event(current, "start", {}, current.id);
       return { ...studio(current), previewService: await previewService() };
     }
+    case "admin-ai":
+      return mutate((v) => {
+        requireTestOwner(v, s);
+        ensure(typeof b.enabled === "boolean" && (!b.enabled || ai));
+        v.adminAI = b.enabled;
+        return studio(v);
+      });
     case "demo":
       return mutate((p) => {
-        p.demo = true;
+        if (!p.adminTest) p.demo = true;
         return {};
       });
     case "restore":
@@ -341,6 +358,7 @@ async function handle(req: NextRequest, action: string) {
       await event(updated, "storyboard_completed", {}, id);
       return {};
     }
+    case "admin-export":
     case "checkout":
       // originCheck already matched this exact HTTPS host. Keep legacy owners
       // on their cookie's domain when returning from Stripe.
@@ -350,9 +368,10 @@ async function handle(req: NextRequest, action: string) {
         str(b.locale),
         b.expected,
         req.headers.get("origin")!,
+        action === "admin-export",
       );
     case "pay": {
-      ensure(local);
+      ensure(local && !p.adminTest);
       const order = p.orders.find((o) => o.id === id);
       ensure(order && ["pending", "paid"].includes(order.status));
       await transition(
@@ -368,11 +387,14 @@ async function handle(req: NextRequest, action: string) {
       await cancelCheckout(p, id);
       return {};
     case "retry": {
-      if (p.jobs.find((j) => j.id === id)?.kind === "final") await ready();
+      if (p.jobs.find((j) => j.id === id)?.kind === "final")
+        await ready(!!p.adminTest);
       return mutate((p) => {
         const j = p.jobs.find((j) => j.id === id);
         ensure(
-          j && j.status === "failed" && (!j.order || paid(p)?.id === j.order),
+          j &&
+            j.status === "failed" &&
+            (!j.order || entitledOrder(p)?.id === j.order),
         );
         j.status = "queued";
         j.attempts = 0;
@@ -383,6 +405,7 @@ async function handle(req: NextRequest, action: string) {
     case "delete":
       ensure(b.confirm === true);
       await purge(p.id, s);
+      if (p.adminTest) await signOutTest();
       return {};
     default:
       return extra(action, b, p, s);

@@ -32,6 +32,7 @@ export function saveConsent(
   p: Project,
   choice: ReturnType<typeof readConsent>,
 ) {
+  if (p.adminTest) return;
   if (!choice.consent) {
     for (const o of p.orders) o.measured = false;
     p.journey = undefined;
@@ -59,6 +60,7 @@ export function conversion(
 export function eligible(p: Project, o: Order) {
   return !!(
     p.consent &&
+    !p.adminTest &&
     !p.demo &&
     p.journey &&
     o.measured &&

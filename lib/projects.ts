@@ -1,6 +1,9 @@
 import { bookPhotos, bookSchema, projectBook } from "./book";
+import { providersAllowed, requireTestOwner, testAccount } from "./admin-test";
 import {
   activeTerms,
+  fulfilled,
+  editionLocked,
   catalogVersion,
   limits,
   offers,
@@ -73,8 +76,8 @@ export const live =
   cloud &&
   process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_") &&
   process.env.ENABLE_LIVE === "1";
-export const scope = (p: Pick<Project, "demo">) =>
-  p.demo ? "demo" : live ? "paid" : "test";
+export const scope = (p: Pick<Project, "demo" | "adminTest">) =>
+  p.adminTest ? "test" : p.demo ? "demo" : live ? "paid" : "test";
 export const version = (d: Draft, opening = false) =>
   digest(
     JSON.stringify({
@@ -147,12 +150,15 @@ export function authorized(
       p.expires > Date.now() &&
       s.epoch === p.epoch,
   );
+  if (s.scope === "owner" && (p.adminTest || s.verifiedAdmin))
+    requireTestOwner(p, s);
   if (s.scope !== "owner") {
     const g = p.grants.find((g) => g.hash === s.grant && g.kind === s.scope);
     ensure(g && g.release <= Date.now() && g.expires > Date.now());
   }
 }
 export function studio(p: Project): Studio {
+  const providers = providersAllowed(p);
   const {
     id,
     created,
@@ -193,8 +199,11 @@ export function studio(p: Project): Studio {
     funded: funded(p),
     hasFunding: hasFunding(p),
     fundingEnabled: fundingEnabled(),
-    colorization: colorizationEnabled(),
-    motionEnabled: motionEnabled() && !demo,
+    ...(p.adminTest
+      ? { adminTest: true, adminAI: !!p.adminAI, adminAIAvailable: ai }
+      : {}),
+    colorization: providers && colorizationEnabled(),
+    motionEnabled: providers && motionEnabled() && !demo,
     motions: (p.motions ?? []).map(({ id, scene, photo, status, asset }) => ({
       id,
       scene,
@@ -204,8 +213,8 @@ export function studio(p: Project): Studio {
     })),
     canUndo: p.history.length > 0,
     local,
-    ai,
-    narrator: localNarrator || cloudNarrator,
+    ai: providers && ai,
+    narrator: localNarrator || (providers && cloudNarrator),
     readings: readingsFor(p),
     hash: version(draft),
     openingHash: version(draft, true),
@@ -254,12 +263,12 @@ export async function update<R>(
   });
 }
 export async function event(
-  p: Pick<Project, "consent" | "campaign" | "demo" | "journey" | "attribution">,
+  p: Pick<Project, "consent" | "campaign" | "demo" | "journey" | "attribution" | "adminTest">,
   name: EventKey,
   extra: Pick<EventRow, "ms" | "path" | "value" | "currency"> = {},
   id = uid(),
 ) {
-  if (!p.consent || !analyticsEvents.includes(name)) return;
+  if (p.adminTest || !p.consent || !analyticsEvents.includes(name)) return;
   const row: EventRow = {
     event: name,
     at: Date.now(),
@@ -372,8 +381,8 @@ export function schedule(
   p.jobs.push(job);
   return job;
 }
-export function paid(p: Project) {
-  return p.orders.find((o) => o.status === "paid");
+export function entitledOrder(p: Project) {
+  return p.orders.find(fulfilled);
 }
 export function settle(
   p: Project,
@@ -385,7 +394,12 @@ export function settle(
 ) {
   const o = p.orders.find((o) => o.id === id);
   ensure(
-    o && amount === o.amount && currency === (o.currency ?? "usd"),
+    !p.adminTest &&
+      status !== "test" &&
+      o &&
+      o.status !== "test" &&
+      amount === o.amount &&
+      currency === (o.currency ?? "usd"),
     "Order mismatch.",
     400,
   );
@@ -479,7 +493,7 @@ export function allowedFile(
     if (a && (!a.guest || submitted(p, id))) return a.format;
   } else if (s.scope === "gift" && book) {
     const g = grantFor(p, s);
-    const order = paid(p);
+    const order = entitledOrder(p);
     const j = p.jobs.find(
       (j) =>
         j.id === g.job &&
@@ -517,17 +531,21 @@ export function allowedFile(
       job.kind === "final" && job.id === g.job && (!download || g.download),
     );
   }
-  if (job.kind === "final") ensure(job.order && paid(p)?.id === job.order);
+  if (job.kind === "final") ensure(job.order && entitledOrder(p)?.id === job.order);
   return job.vtt === id ? "text/vtt" : "video/mp4";
 }
-export function newOrder(p: Project): Order {
+export function newOrder(p: Project, testSession?: Session): Order {
+  if (testSession) {
+    requireTestOwner(p, testSession);
+    ensure(!hasFunding(p) && !p.orders.length);
+  } else ensure(!p.adminTest);
   const hash = version(p.draft);
   const pending = p.orders.find(
     (o) => o.hash === hash && o.status === "pending",
   );
   if (pending) return pending;
   ensure(
-    !p.orders.some((o) => ["pending", "paid"].includes(o.status)),
+    !p.orders.some(editionLocked),
     "Complete or cancel your existing checkout first.",
     409,
   );
@@ -535,13 +553,13 @@ export function newOrder(p: Project): Order {
   const o: Order = {
     id: uid(),
     hash,
-    status: "pending",
-    amount: applyFunding(p, q.amount, q.currency),
+    status: testSession ? "test" : "pending",
+    amount: testSession ? 0 : applyFunding(p, q.amount, q.currency),
     funded: funded(p),
     currency: q.currency,
     market: q.market,
     catalog: catalogVersion,
-    measured: !!p.consent && !p.demo && !!p.journey,
+    measured: !testSession && !!p.consent && !p.demo && !!p.journey,
     terms: structuredClone(offers[p.draft.tier]),
     tier: p.draft.tier,
     created: Date.now(),
@@ -549,6 +567,10 @@ export function newOrder(p: Project): Order {
     event: token(),
   };
   p.orders.push(o);
+  if (testSession) {
+    p.expires = Date.now() + day * o.approval.days;
+    schedule(p, "final", o.approval, o.id);
+  }
   return o;
 }
 export function keys(p: Project) {
@@ -580,11 +602,15 @@ export async function purge(pid: string, s?: Session) {
       return [undefined, v];
     },
   );
-  if (p.email)
-    await change<{ pid: string }, void>("account", digest(p.email), (v) => [
+  if (p.email) {
+    const key = p.adminTest && p.user
+      ? testAccount(p.email, p.user)
+      : digest(p.email);
+    await change<{ pid: string }, void>("account", key, (v) => [
       v?.pid === pid ? undefined : v,
       undefined,
     ]);
+  }
   const objects = keys(old || p);
   if (cloud)
     for (const t of p.tickets)

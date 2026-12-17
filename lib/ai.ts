@@ -1,8 +1,9 @@
+import { providersAllowed } from "./admin-test";
 import { dataUri, falText, exactJson, falTranscript, falVoice } from "./fal";
 import { z } from "zod";
 import { parseBuffer } from "music-metadata";
 import { load, put, remove } from "./store";
-import { ai, usage, update } from "./projects";
+import { ai as hostedAI, usage, update } from "./projects";
 import { ensure, Problem, token, reserve } from "./db";
 import type { Project, Session } from "./model";
 import { followUp, interviewQuestions } from "./interview";
@@ -72,6 +73,7 @@ export async function generate(
   b: Record<string, unknown>,
 ) {
   ensure(s.scope === "owner" && p.id === s.pid);
+  const ai = hostedAI && providersAllowed(p);
   const language = p.draft.language ?? "en";
   if (b.operation === "question") {
     const source = p.draft.sources.find((m) => m.id === b.id);

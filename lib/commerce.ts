@@ -1,7 +1,8 @@
 import { hostedOrigin } from "./domain";
 import { mailboxes } from "./contact";
 import Stripe from "stripe";
-import { quote, planName, orderTerms, brand } from "./catalog";
+import { quote, planName, orderTerms, brand, editionLocked } from "./catalog";
+import { requireTestOwner } from "./admin-test";
 import {eligible,conversion} from "./measurement-server";
 import { funded } from "./funding";
 import { ensure, local, cloud, get, set, digest, reserve } from "./db";
@@ -10,7 +11,7 @@ import {
   event,
   live,
   newOrder,
-  paid,
+  entitledOrder,
   schedule,
   transition,
   update,
@@ -47,18 +48,18 @@ export async function previewService() {
     ? "ready"
     : "unconfigured";
 }
-export async function ready() {
+export async function ready(test = false) {
   ensure(
     await workerOnline(),
     "Rendering is offline. Your film is saved. Try again when the worker is available.",
     503,
   );
   if (!local) {
-    stripe();
+    if (!test) stripe();
     ensure(
       origin.startsWith("https://") &&
         process.env.SUPABASE_PUBLISHABLE_KEY &&
-        mailboxes().support,
+        (test || mailboxes().support),
       "Delivery is being configured.",
       503,
     );
@@ -92,10 +93,13 @@ export async function checkout(
   locale = "en-US",
   expected?: unknown,
   returnOrigin = origin,
+  test = false,
 ) {
   const de = locale === "de-DE" || locale === "de-AT";
-  await ready();
+  ensure(s.scope === "owner" && !!s.verifiedAdmin === test);
   function verify(p: Project) {
+    if (test) requireTestOwner(p, s);
+    else ensure(!p.adminTest);
     ensure(
       p.email &&
         p.rights &&
@@ -116,15 +120,20 @@ export async function checkout(
       "Watch the final preview first.",
       409,
     );
-    if (paid(p)) return;
+    const completed = entitledOrder(p);
+    if (completed) {
+      ensure((completed.status === "test") === test);
+      return;
+    }
     const existing = p.orders.find((o) => o.status === "pending");
+    if (test) ensure(!existing && !p.funds?.length);
     ensure(
-      !live || (existing?.catalog !== "2026" && !p.demo),
+      test || !live || (existing?.catalog !== "2026" && !p.demo),
       "This package is available in test checkout only.",
       409,
     );
     const q = existing ?? quote(p.draft);
-    const amount = existing ? existing.amount : q.amount - funded(p);
+    const amount = test ? 0 : existing ? existing.amount : q.amount - funded(p);
     // A second family member could change the remaining amount while this
     // customer was reading the review. Never issue a different checkout.
     ensure(
@@ -142,18 +151,17 @@ export async function checkout(
     s.pid,
     (p) => {
       verify(p);
-      return p.orders.find(
-        (o) => o.hash === hash && ["pending", "paid"].includes(o.status),
-      );
+      return p.orders.find((o) => o.hash === hash && editionLocked(o));
     },
     s,
   );
+  await ready(test);
   if (!existing) await reserve(Number(process.env.EXPORT_RESERVE_CENTS));
   const { p, o } = await update(
     s.pid,
     (p) => {
       verify(p);
-      const prev = paid(p);
+      const prev = entitledOrder(p);
       if (prev) {
         ensure(
           prev.tier === p.draft.tier,
@@ -172,10 +180,14 @@ export async function checkout(
         }
         return { p, o: prev };
       }
-      return { p, o: newOrder(p) };
+      return { p, o: newOrder(p, test ? s : undefined) };
     },
     s,
   );
+  if (test) {
+    ensure(p.adminTest && o.status === "test" && o.amount === 0);
+    return { id: o.id, test: true };
+  }
   if (o.status === "paid") return { id: o.id, paid: true };
   await set("orderRef", o.id, { pid: p.id });
   await event(p, "checkout", {}, o.event + "-checkout");

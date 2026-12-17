@@ -13,6 +13,7 @@ import {
 import { api, media } from "@/lib/client";
 import {
   clock,
+  editionLocked,
   enabled,
   price,
   offers,
@@ -319,9 +320,7 @@ export function Board({
           />
         </label>
         {(enabled.length > 1 || !enabled.includes(d.tier)) &&
-          !p.orders.some(
-            (o) => o.status === "paid" || o.status === "pending",
-          ) && (
+          !p.orders.some(editionLocked) && (
             <label>
               {t("Edition")}
               <select
@@ -353,14 +352,17 @@ export function Board({
                     {offers[k].from === offers[k].to && (
                       <>{clock(offers[k].to)} · </>
                     )}
-                    {price(
-                      k,
-                      availableMarkets(k).includes(d.market ?? "US")
-                        ? d.market
-                        : "US",
-                      locale,
-                    )}
-                    {!availableMarkets(k).includes(d.market ?? "US")
+                    {p.adminTest
+                      ? t("Admin test", "Admin-Test")
+                      : price(
+                          k,
+                          availableMarkets(k).includes(d.market ?? "US")
+                            ? d.market
+                            : "US",
+                          locale,
+                        )}
+                    {!p.adminTest &&
+                    !availableMarkets(k).includes(d.market ?? "US")
                       ? " USD"
                       : ""}
                   </option>
@@ -368,10 +370,9 @@ export function Board({
               </select>
             </label>
           )}
-        {!p.orders.some(
-          (o) => o.status === "paid" || o.status === "pending",
-        ) && (
+        {!p.orders.some(editionLocked) && (
           <Billing
+            adminTest={p.adminTest}
             tier={d.tier}
             market={d.market}
             disabled={p.hasFunding}

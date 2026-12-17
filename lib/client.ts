@@ -6,14 +6,21 @@ import {
   safeVisitor,
   type EventKey,
 } from "./measurement";
+// The routing key only selects a cookie namespace. The API authenticates the
+// corresponding session, including for uploads, media and book downloads.
+export const adminStudio = () =>
+  typeof window !== "undefined" &&
+  englishPath(location.pathname) === "/studio" &&
+  new URLSearchParams(location.search).get("admin") === "1";
 export const sampleMode = () =>
   typeof window !== "undefined" &&
   englishPath(location.pathname) === "/studio" &&
   new URLSearchParams(location.search).get("sample") === "1";
 export function sampleKey() {
+  if (adminStudio()) return "admin-test";
   if (!sampleMode()) return "";
   const key = new URLSearchParams(location.search).get("template");
-  return key && /^[a-z-]{1,64}$/.test(key) ? key : "1";
+  return key && key !== "admin-test" && /^[a-z-]{1,64}$/.test(key) ? key : "1";
 }
 // A tab may outlive its cookie when another invitation is opened. This marker
 // can only reject stale posts. It cannot grant access to any media or project.
@@ -64,7 +71,7 @@ export const media = (id: string, download = false, gift = false) =>
   "/api/media?id=" +
   encodeURIComponent(id) +
   (download ? "&download=1" : "") +
-  (gift ? "&gift=1" : sampleMode() ? "&sample=" + sampleKey() : "");
+  (gift ? "&gift=1" : sampleKey() ? "&sample=" + sampleKey() : "");
 // Private browsing and some in-app browsers deny Web Storage. Editing still works with the session cookie.
 export function browserValue(key: string, value?: string | null) {
   try {
@@ -87,7 +94,7 @@ export function allowsMeasurement() {
   );
 }
 export function tracking() {
-  const consent = browserValue("sr-measure") === "yes" && allowsMeasurement();
+  const consent = !adminStudio() && browserValue("sr-measure") === "yes" && allowsMeasurement();
   if (!consent) return { consent: false, campaign: "" };
   const visitor =
     safeVisitor(browserValue("sr-visitor")) ??

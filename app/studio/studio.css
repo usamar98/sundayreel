@@ -28,6 +28,23 @@
   padding-block: 52px 80px;
   max-width: 1180px;
 }
+.adminTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  margin-bottom: 28px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--copper);
+  border-radius: 12px;
+  background: #fffcf6;
+}
+.adminTools > * { min-width: 0; }
+.adminTools .row { flex-wrap: wrap; }
+.adminTools select { max-width: 100%; }
+.adminTools small { margin-top: 4px; }
 .work h1 {
   font-size: clamp(44px, 5vw, 76px);
   overflow-wrap: anywhere;

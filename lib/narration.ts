@@ -1,3 +1,4 @@
+import { providersAllowed } from "./admin-test";
 import { parseBuffer } from "music-metadata";
 import { ensure, Problem, reserve, token } from "./db";
 import { falVoice } from "./fal";
@@ -54,7 +55,7 @@ export async function prepareReading(
           hold: scene.hold,
         };
       ensure(
-        enabled,
+        enabled && providersAllowed(v),
         "AI narration is unavailable. Try again or choose no AI voice.",
         503,
       );
