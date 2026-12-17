@@ -7,6 +7,67 @@ import type { Studio } from "../lib/model";
 import { attachVoiceFixture } from "./voice-browser";
 import { stockVoice } from "../lib/fal";
 
+test("early country and edition choices survive delayed scripts and reach Studio", async ({
+  page,
+}) => {
+  let release!: () => void;
+  const scripts = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/_next\/static\/.*\.js(?:\?|$)/, async (route) => {
+    await scripts;
+    await route.continue();
+  });
+  const form = page.locator("#prices");
+  try {
+    await page.goto("/60th-birthday-video", { waitUntil: "commit" });
+    await form.locator("select").selectOption("CA");
+    await form.locator(".editionChoice").first().click();
+    await expect(form.locator('input[value="short"]')).toBeChecked();
+  } finally {
+    release();
+  }
+  await expect(form.locator(".editionFigures b").first()).toHaveText(
+    price("short", "CA", "en-US"),
+  );
+  await expect(form.locator(".editionDetails h3")).toContainText("portrait");
+  await form.locator("button[type=submit]").click();
+  await expect(page.locator(".selectedEdition")).toContainText(
+    price("short", "CA", "en-US"),
+  );
+  await expect(page.getByLabel("Occasion")).toHaveValue("sixty");
+  const params = new URL(page.url()).searchParams;
+  expect(params.get("market")).toBe("CA");
+  expect(params.get("edition")).toBe("short");
+});
+
+test("pricing sends the chosen edition and region even before JavaScript starts", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  try {
+    await page.route("**/de/studio?*", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: "<html lang='de'></html>",
+      }),
+    );
+    await page.goto("/de/preise");
+    const form = page.locator("#prices");
+    await form.locator("select").selectOption("AT");
+    await form.locator(".editionChoice").last().click();
+    await form.locator("button[type=submit]").click();
+    const target = new URL(page.url());
+    expect(target.pathname).toBe("/de/studio");
+    expect(Object.fromEntries(target.searchParams)).toEqual({
+      market: "AT",
+      edition: "extended",
+    });
+  } finally {
+    await page.close();
+  }
+});
+
 test("filmstrips and regional prices match the edition received in Studio", async ({
   page,
 }) => {
@@ -65,10 +126,15 @@ test("filmstrips and regional prices match the edition received in Studio", asyn
         await expect(label.locator("b")).toHaveText(
           price(tier, market, de ? "de-DE" : "en-US"),
         );
-        await expect(chooser.locator(".btn")).toHaveAttribute(
-          "href",
-          (de ? "/de" : "") + "/studio?edition=" + tier + "&market=" + market,
+        await expect(chooser).toHaveAttribute(
+          "action",
+          de ? "/de/studio" : "/studio",
         );
+        expect(
+          await chooser.evaluate((form: HTMLFormElement) =>
+            Object.fromEntries(new FormData(form)),
+          ),
+        ).toEqual({ edition: tier, market });
       }
     }
     await chooser.locator(".btn").click();

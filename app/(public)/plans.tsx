@@ -1,7 +1,6 @@
 "use client";
-import { useState } from "react";
-import { Check, Globe2, ChevronDown, Film } from "lucide-react";
-import { Start } from "../ui";
+import { useLayoutEffect, useRef, useState } from "react";
+import { ArrowRight, Check, Globe2, ChevronDown, Film } from "lucide-react";
 import { useLocale } from "../locale";
 import {
   price,
@@ -56,8 +55,19 @@ export function Plans({
   sixty?: boolean;
 }) {
   const { locale, t, de, href } = useLocale();
+  const form = useRef<HTMLFormElement>(null);
   const [market, setMarket] = useState<Market>(defaultMarket(locale));
   const [choice, pick] = useState<Tier>("family");
+  // A visitor may have used the native controls while the scripts loaded.
+  // Read their selection once before painting the interactive prices.
+  useLayoutEffect(() => {
+    if (!form.current) return;
+    const values = new FormData(form.current);
+    const region = values.get("market") as Market;
+    const edition = values.get("edition") as Tier;
+    if (enabled.includes(edition)) pick(edition);
+    if (availableMarkets(edition).includes(region)) setMarket(region);
+  }, []);
   const choices = enabled.filter((k) => availableMarkets(k).includes(market));
   const tier = choices.includes(choice) ? choice : "family";
   const o = offers[tier];
@@ -69,11 +79,6 @@ export function Plans({
     currencyDisplay: "code",
     maximumFractionDigits: 0,
   });
-  const path =
-    "/studio?edition=" +
-    tier +
-    (places.length > 1 ? "&market=" + market : "") +
-    (sixty ? "&occasion=sixty" : "");
   const features = [
     o.height + "p MP4 " + t("with captions", "mit Untertiteln"),
     o.gift && t("Private gift link", "Privater Geschenklink"),
@@ -95,7 +100,14 @@ export function Plans({
   ].filter(Boolean);
   const Heading = home ? "h2" : "h1";
   return (
-    <section className="editions" id="prices" aria-labelledby="editions-title">
+    <form
+      ref={form}
+      className="editions"
+      id="prices"
+      aria-labelledby="editions-title"
+      action={href("/studio")}
+      method="get"
+    >
       <div className="editionHead">
         <div>
           <div className="eyebrow">
@@ -119,6 +131,7 @@ export function Plans({
             {quote({ tier, market }).currency.toUpperCase()}{" "}
             <ChevronDown size={15} />
             <select
+              name="market"
               aria-label={t(
                 "Billing region and currency",
                 "Rechnungsland und Währung",
@@ -154,7 +167,7 @@ export function Plans({
               />
               <span className="editionTitle">
                 <span className="pickDot">
-                  {tier === k && <Check size={14} strokeWidth={3} />}
+                  <Check size={14} strokeWidth={3} />
                 </span>
                 {planName(v.name, locale)}
                 {choices.length > 1 && k === "family" && (
@@ -208,7 +221,11 @@ export function Plans({
           </ul>
         </div>
         <div className="editionAction">
-          <Start path={path} />
+          {sixty && <input type="hidden" name="occasion" value="sixty" />}
+          <button type="submit" className="btn">
+            {t("Preview my film free")}
+            <ArrowRight size={19} />
+          </button>
           <small>
             {t(
               "Pay after you review the film.",
@@ -222,6 +239,6 @@ export function Plans({
           {t("Pricing and revisions", "Preise und Änderungen")} ↗
         </a>
       )}
-    </section>
+    </form>
   );
 }

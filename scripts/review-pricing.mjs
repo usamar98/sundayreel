@@ -1,4 +1,4 @@
-// Public, read-only check. Inspect links without opening a draft or a checkout.
+// Public, read-only check. Inspect form data without opening a draft or a checkout.
 import { chromium, expect } from "@playwright/test";
 import { mkdir, readFile } from "node:fs/promises";
 
@@ -54,6 +54,12 @@ try {
     });
     expect(response.status()).toBe(200);
     const section = page.locator("#prices");
+    await expect(section).toHaveAttribute(
+      "action",
+      de ? "/de/studio" : "/studio",
+    );
+    await expect(section).toHaveAttribute("method", "get");
+    await expect(section.locator('button[type="submit"]')).toBeVisible();
     await section.scrollIntoViewIfNeeded();
     const cards = section.locator(".editionChoice");
     await expect(cards).toHaveCount(3);
@@ -101,9 +107,10 @@ try {
       if (market === "US") await expect(base).toHaveCount(0);
       else
         await expect(base).toHaveText(
-          usd.map((n) =>
-            (de ? "Basis " : "Base ") +
-            (locale === "de-DE" ? n + " USD" : "USD " + n),
+          usd.map(
+            (n) =>
+              (de ? "Basis " : "Base ") +
+              (locale === "de-DE" ? n + " USD" : "USD " + n),
           ),
         );
       expect(
@@ -118,10 +125,12 @@ try {
       for (const [index, tier] of tiers.entries()) {
         await cards.nth(index).click();
         await expect(cards.nth(index).locator("input")).toBeChecked();
-        await expect(section.locator(".editionAction a")).toHaveAttribute(
-          "href",
-          (de ? "/de" : "") + "/studio?edition=" + tier + "&market=" + market,
-        );
+        await expect(cards.nth(index)).toHaveAttribute("data-picked", "true");
+        expect(
+          await section.evaluate((form) =>
+            Object.fromEntries(new FormData(form)),
+          ),
+        ).toEqual({ edition: tier, market });
       }
       console.log(
         response.url(),
