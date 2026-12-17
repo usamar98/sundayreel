@@ -1,3 +1,5 @@
+import rates from "./price-rates.json";
+
 // Shared read-only pricing rules. The server recalculates every checkout and
 // signs off on entitlements by storing its own snapshot with the order.
 export type Tier = "short" | "family" | "extended";
@@ -170,30 +172,26 @@ export function durationLabel(o: Terms) {
   return o.from === o.to ? String(o.to) : o.from + "–" + o.to;
 }
 
-// Regional prices are in minor units and are shared by all three editions.
-const euros = { short: 3990, family: 5490, extended: 5990 };
-const regional: Record<Exclude<Market, "US">, Record<Tier, number>> = {
-  CA: { short: 5490, family: 7490, extended: 8290 },
-  DE: euros,
-  AT: euros,
+const currencies: Record<Market, Currency> = {
+  US: "usd",
+  CA: "cad",
+  DE: "eur",
+  AT: "eur",
 };
 type Selection = { tier: Tier; market?: Market };
 export function availableMarkets(tier: Tier): Market[] {
-  return (["US", "CA", "DE", "AT"] as Market[]).filter(
-    (m) => m === "US" || !!regional[m][tier],
-  );
+  return enabled.includes(tier) ? (Object.keys(currencies) as Market[]) : [];
 }
 export function quote({ tier, market = "US" }: Selection): Quote {
-  const amount =
-    market === "US"
-      ? Math.round(offers[tier].dollars * 100)
-      : regional[market]?.[tier];
-  if (!amount) throw Error("Price unavailable for this billing region.");
-  return {
-    market,
-    currency: market === "US" ? "usd" : market === "CA" ? "cad" : "eur",
-    amount,
-  };
+  const currency = currencies[market];
+  // One ECB reference date for all surfaces, with no runtime FX requests.
+  // Use the integer cross-rate so CAD never passes through rounded euro cents.
+  const usdCents = offers[tier]?.dollars * 100;
+  const fx = rates.per10000EUR;
+  const amount = Math.round((usdCents * fx[currency]) / fx.usd);
+  if (!Number.isSafeInteger(amount) || amount <= 0)
+    throw Error("Price unavailable for this billing region.");
+  return { market, currency, amount };
 }
 export function money(
   amount: number,

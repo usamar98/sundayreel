@@ -63,6 +63,12 @@ export function Plans({
   const o = offers[tier];
   const places = availableMarkets("family");
   const names = new Intl.DisplayNames([locale], { type: "region" });
+  const basePrice = new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: "USD",
+    currencyDisplay: "code",
+    maximumFractionDigits: 0,
+  });
   const path =
     "/studio?edition=" +
     tier +
@@ -166,7 +172,14 @@ export function Plans({
                     : ""}{" "}
                   <small>min</small>
                 </strong>
-                <b>{price(k, market, locale)}</b>
+                <span className="editionCost">
+                  <b>{price(k, market, locale)}</b>
+                  {market !== "US" && (
+                    <small>
+                      {t("Base", "Basis")} {basePrice.format(v.dollars)}
+                    </small>
+                  )}
+                </span>
               </span>
               <span className="editionLimits">
                 {v.min}–{v.max} {t("photos", "Fotos")} · {v.notes}{" "}

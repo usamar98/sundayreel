@@ -229,6 +229,14 @@
   letter-spacing: 0;
   color: var(--muted);
 }
+.editionCost {
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+}
+.editionCost small {
+  font-size: 13px;
+}
 .editionFigures b {
   font-size: clamp(18px, 1.6vw, 25px);
   font-weight: 600;

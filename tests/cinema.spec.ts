@@ -73,6 +73,9 @@ test("filmstrips and regional prices match the edition received in Studio", asyn
     }
     await chooser.locator(".btn").click();
     await expect(page.locator(".selectedEdition")).toContainText("01:30");
+    await expect(page.locator(".selectedEdition")).toContainText(
+      price("short", "DE", de ? "de-DE" : "en-US"),
+    );
     await expect(page.locator(".selectedEdition")).toContainText("EUR");
   }
 });
@@ -83,15 +86,15 @@ for (const variant of [
     seconds: 90,
     market: "DE",
     currency: "eur",
-    amount: 3990,
+    previousAmount: 3990,
   },
   {
     tier: "extended",
     label: "Keepsake",
     seconds: 180,
-    market: "US",
-    currency: "usd",
-    amount: 4500,
+    market: "CA",
+    currency: "cad",
+    previousAmount: 8290,
   },
 ] as const) {
   test(`local German ${variant.label} checkout rejects stale amounts, delivers one ${variant.seconds}-second movie and deletes it`, async ({
@@ -217,7 +220,10 @@ for (const variant of [
       (
         await request.post("/api/checkout", {
           headers,
-          data: { hash, expected: { ...expected, amount: 1 } },
+          data: {
+            hash,
+            expected: { ...expected, amount: variant.previousAmount },
+          },
         })
       ).status(),
     ).toBe(409);
@@ -226,7 +232,7 @@ for (const variant of [
     await call("pay", { id });
     const final = await wait("final");
     expect(p.orders[0]).toMatchObject({
-      amount: variant.amount,
+      amount: expected.amount,
       currency: variant.currency,
       catalog: "cinema",
       tier: variant.tier,

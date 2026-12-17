@@ -66,6 +66,26 @@ export async function ready() {
     ensure(!error, "Storage is not ready.", 503);
   }
 }
+// The buyer has already chosen the currency. Use the order snapshot even if
+// the current catalog or exchange rate changes before the session is opened.
+export function checkoutPricing(o: Order, de: boolean) {
+  return {
+    adaptive_pricing: { enabled: false },
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: o.currency ?? "usd",
+          unit_amount: o.amount,
+          product_data: {
+            name:
+              brand + " · " + planName(orderTerms(o).name, de ? "de-DE" : "en-US"),
+          },
+        },
+      },
+    ],
+  };
+}
 export async function checkout(
   s: Session,
   hash: string,
@@ -171,21 +191,7 @@ export async function checkout(
           client_reference_id: o.id,
           metadata: { order: o.id },
           payment_intent_data: { metadata: { order: o.id } },
-          line_items: [
-            {
-              quantity: 1,
-              price_data: {
-                currency: o.currency ?? "usd",
-                unit_amount: o.amount,
-                product_data: {
-                  name:
-                    brand +
-                    " · " +
-                    planName(orderTerms(o).name, de ? "de-DE" : "en-US"),
-                },
-              },
-            },
-          ],
+          ...checkoutPricing(o, de),
           success_url: returnOrigin + (de ? "/de" : "") + "/studio#delivery",
           cancel_url: returnOrigin + (de ? "/de" : "") + "/studio#review",
         },

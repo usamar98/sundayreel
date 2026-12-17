@@ -5,6 +5,7 @@
     "test": "tsx --test tests/*.test.ts",
     "dev": "next dev --webpack -H 127.0.0.1 -p 3210",
     "build": "next build --webpack",
+    "prices:refresh": "tsx scripts/refresh-prices.ts",
     "brand:assets": "tsx scripts/brand-assets.ts",
     "test:brand": "tsx --test tests/brand.test.ts",
     "test:layout": "node scripts/layout-audit.mjs",

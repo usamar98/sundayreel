@@ -54,13 +54,13 @@ The [listed LongCat rate](https://fal.ai/models/fal-ai/longcat-video/image-to-vi
 
 ## One-time cinema prices
 
-The homepage and pricing page display all three editions. New customer quotes come from [lib/pricing.ts](../lib/pricing.ts) and are independent of environment variables. Canada, Germany and Austria have separate prices in local currency. Confirm tax settings and costs for your market separately.
+The homepage and pricing page display all three editions. New customer quotes come from [lib/pricing.ts](../lib/pricing.ts) and are independent of environment variables. The amounts below use the [17 December 2026 reference rates](../lib/price-rates.json) of 1.0711 USD and 1.5465 CAD per EUR. Read the [refresh instructions](catalog.md#billing-region-and-purchase-protection) before updating the snapshot. Confirm tax settings and costs for your market separately.
 
 | Edition | Runtime | Photos | Voice notes | US | Germany and Austria | Canada |
 |---|---:|---:|---:|---:|---:|---:|
-| Portrait | 90 s | 5–10 | 2 | US$29 | €39.90 | CA$54.90 |
-| Family film | 120 s | 8–20 | 5 | US$39 | €54.90 | CA$74.90 |
-| Keepsake | 180 s | 12–30 | 10 | US$45 | €59.90 | CA$82.90 |
+| Portrait | 90 s | 5–10 | 2 | US$29 | €27.07 | CA$41.87 |
+| Family film | 120 s | 8–20 | 5 | US$39 | €36.41 | CA$56.31 |
+| Keepsake | 180 s | 12–30 | 10 | US$45 | €42.01 | CA$64.97 |
 
 Every edition includes a 1080p export and a private gift link. Family film adds the interactive book and replies. Keepsake includes a vertical cut, timeline and offline book. The server recalculates the quote and freezes purchased entitlements.
 
@@ -87,7 +87,7 @@ LOCAL_NARRATOR=0
 
 - Lint, standalone type checking and production builds for both the default and cinema catalogs passed. All 44 Node tests passed, including the model contracts, private queue, SQLite, PostgreSQL compatibility and frozen order terms.
 - 37 existing Playwright scenarios passed with the original catalog. Two cinema scenarios passed with the new catalog. One additional Playwright scenario passed on both builds with simulated provider availability and a local movie. It checked consent, private playback, approval, saving, reloading and detachment. These are 40 distinct browser tests across the two configurations.
-- The local German checkout rejected a changed amount, accepted the €39.90 test payment, handled a duplicate and produced one 90-second 1920 × 1080 H.264/AAC export. The private file was inaccessible after deletion. The rendering test used fixture media.
+- The local German checkout rejected a changed amount, accepted the test payment, handled a duplicate and produced one 90-second 1920 × 1080 H.264/AAC export. The private file was inaccessible after deletion. The rendering test used fixture media.
 - Checked the English and German homepage and pricing pages at 320, 375, 390, 430, 768, 1024, 1240 and 1440 pixels. Mobile touch selection passed. The final screenshot run reported no page errors.
 - The tests used mock fal responses and real FFmpeg processing. No paid inference, real checkout, deployment or Vercel environment change was performed. Model quality, provider billing, hosted storage and the live worker still need a staging check.
 

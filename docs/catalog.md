@@ -12,7 +12,11 @@ Each edition includes a private gift link. Portrait accepts three family contrib
 
 ## Billing region and purchase protection
 
-The billing selector also offers Canada, Germany and Austria. See [regional prices](fal-and-cinema.md#one-time-cinema-prices) for the amounts in CAD and EUR. All prices are fixed in code. The app doesn't convert currencies or calculate local taxes.
+The three USD prices above are the basis for every market. Canada uses CAD. Germany and Austria both use EUR. [Regional prices](fal-and-cinema.md#one-time-cinema-prices) use a shared [ECB rate snapshot](../lib/price-rates.json), expressed as units per 10,000 EUR to keep the rate ratios exact. Divide the rate for the selected currency by the USD rate, multiply by the base price in cents and round once to the nearest local cent. The app adds no regional markup and does not calculate local tax.
+
+Prices stay fixed between releases. To review the latest [ECB reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html), run `npm run prices:refresh -- --check`. Run `npm run prices:refresh` to update the snapshot locally. Check the diff, update the dated price table, run the validation below and ship the snapshot with the application. No API key, Vercel setting or runtime rate request is required.
+
+New Stripe Checkout sessions use the saved amount and currency with [Adaptive Pricing](https://docs.stripe.com/payments/currencies/localize-prices/adaptive-pricing?payment-ui=stripe-hosted) disabled for the session. This keeps the selected currency through checkout. A card issuer may still apply its own exchange rate if the card uses another currency.
 
 - The server rebuilds the quote, checks the approved draft and proof, and compares the displayed amount and currency with the remaining balance. A concurrent funding change forces a fresh review. [Group gift details](family.md) cover the test-only funding path.
 - Each new pending order stores a copy of the server edition, market, currency, amount, funding and approved draft. The paid order determines revisions, resolution, portrait delivery, QR access, book export, replies and restoration allowances. Existing records without terms resolve to the original edition. Duplicate paid callbacks reuse the order and rendering job. Refunds cancel that order's deliverables and gift grants.
