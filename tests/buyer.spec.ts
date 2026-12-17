@@ -1,6 +1,6 @@
 import { attachVoiceFixture } from "./voice-browser";
 import { brand, bookName, filmName } from "../lib/brand";
-import { cinemaPricing, main, price } from "../lib/catalog";
+import { main, price } from "../lib/catalog";
 import QRCode from "qrcode";
 import sharp from "sharp";
 import { execFileSync } from "node:child_process";
@@ -131,8 +131,7 @@ test("personal preview, review, checkout, watch and delete", async ({
   await page.getByLabel("Milestone title").fill("Driving lesson");
   await page.getByLabel("Location", { exact: true }).fill("Portland");
   await expect(page.locator(".thumb").nth(1)).toContainText("Driving lesson");
-  if (cinemaPricing)
-    await page.getByRole("button", { name: /Fit unlocked scenes to/ }).click();
+  await page.getByRole("button", { name: /Fit unlocked scenes to/ }).click();
   await page.locator(".thumb").first().click();
   await expect(btn("Approve scene")).toBeEnabled();
   await btn("Approve scene").click();

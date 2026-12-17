@@ -1,59 +1,78 @@
-// Use only the second, isolated local review instance with proposed packages enabled.
+// Public, read-only check. Inspect links without opening a draft or a checkout.
 import { chromium, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
-const baseURL = "http://127.0.0.1:3211";
-await mkdir("docs/qa/proposed", { recursive: true });
-const b = await chromium.launch({ channel: "chrome" });
+
+const live = process.argv.includes("--live");
+const baseURL = live
+  ? "https://scenesofus.com"
+  : process.env.BASE || "http://127.0.0.1:3210";
+const dir = "tmp/pricing-" + (live ? "live" : "local");
+const tiers = ["short", "family", "extended"];
+const amounts = ["$29", "$39", "$45"];
+await mkdir(dir, { recursive: true });
+const browser = await chromium.launch({ channel: "chrome" });
 try {
-  for (const [locale, market, amount] of [
-    ["en", "US", "$69"],
-    ["en", "CA", "CA$89"],
-    ["de", "DE", "64,90"],
-    ["de", "AT", "64,90"],
+  for (const [path, width] of [
+    ["/pricing", 1440],
+    ["/pricing", 390],
+    ["/", 1440],
+    ["/de/preise", 390],
   ]) {
-    const de = locale === "de",
-      p = await b.newPage({
-        baseURL,
-        viewport: { width: 390, height: 844 },
-        reducedMotion: "reduce",
-      });
-    p.setDefaultTimeout(35000);
-    await p.goto(de ? "/de/preise" : "/pricing", {
-      waitUntil: "networkidle",
-      timeout: 90000,
+    const de = path.startsWith("/de");
+    const page = await browser.newPage({
+      baseURL,
+      viewport: { width, height: 930 },
+      reducedMotion: "reduce",
+      locale: de ? "de-DE" : "en-US",
     });
-    const plans = p.locator(".offerList article");
-    await expect(plans).toHaveCount(3);
-    await expect(plans.nth(0)).toContainText("Essential");
-    await expect(plans.nth(2)).toContainText("Legacy");
-    await p
-      .getByLabel(de ? /Rechnungsland/ : /Billing region/)
-      .selectOption(market);
-    const family = plans
-      .filter({ hasText: "Family" })
-      .filter({ hasText: de ? "Empfohlen" : "Recommended" });
-    await expect(family.locator(".price")).toContainText(amount);
-    await p.screenshot({
-      path: "docs/qa/proposed/" + market + ".png",
-      fullPage: true,
+    page.setDefaultTimeout(15000);
+    const response = await page.goto(path, {
+      waitUntil: "domcontentloaded",
+      timeout: 45000,
     });
-    await family
-      .locator("a[href*='edition=family']")
-      .first()
-      .click({ timeout: 90000 });
-    await p.waitForURL((url) => url.pathname.endsWith("/studio"));
-    const consent = p.getByRole("textbox").first();
-    await consent.fill("Review");
-    const saved = await p.waitForResponse(
-      (r) => r.url().endsWith("/api/save") && r.request().method() === "POST",
+    expect(response.status()).toBe(200);
+    const section = page.locator("#prices");
+    await section.scrollIntoViewIfNeeded();
+    const cards = section.locator(".editionChoice");
+    await expect(cards).toHaveCount(3);
+    const prices = cards.locator(".editionFigures b");
+    await expect(prices).toHaveText(
+      de ? ["39,90 €", "54,90 €", "59,90 €"] : amounts,
     );
-    expect(saved.status()).toBe(200);
-    const { draft } = await saved.json();
-    expect([draft.market, draft.tier]).toEqual([market, "family"]);
-    expect(draft.language).toBe(locale);
-    console.log(locale, market, amount, "Family quote and draft OK");
-    await p.close();
+    await expect(cards.locator(".editionFigures strong")).toHaveText([
+      "1:30 min",
+      "2:00 min",
+      "3:00 min",
+    ]);
+    await page.evaluate(() => document.fonts.ready);
+    await section
+      .locator("img")
+      .evaluateAll((images) =>
+        Promise.all(images.map((image) => image.decode())),
+      );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    const file =
+      dir + "/" + (path.split("/").pop() || "home") + "-" + width + ".png";
+    await section.screenshot({ path: file });
+    const select = section.locator("select");
+    await expect(select).toHaveValue(de ? "DE" : "US");
+    if (de) await select.selectOption("US");
+    await expect(prices).toHaveText(de ? ["29 $", "39 $", "45 $"] : amounts);
+    for (const [index, tier] of tiers.entries()) {
+      await cards.nth(index).click();
+      await expect(cards.nth(index).locator("input")).toBeChecked();
+      await expect(section.locator(".editionAction a")).toHaveAttribute(
+        "href",
+        (de ? "/de" : "") + "/studio?edition=" + tier + "&market=US",
+      );
+    }
+    console.log(response.url(), width, await prices.allTextContents(), file);
+    await page.close();
   }
 } finally {
-  await b.close();
+  await browser.close();
 }

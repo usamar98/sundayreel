@@ -1,14 +1,7 @@
 import { hostedOrigin } from "./domain";
 import { mailboxes } from "./contact";
 import Stripe from "stripe";
-import {
-  proposedPricing,
-  regionalPricing,
-  quote,
-  planName,
-  orderTerms,
-  brand,
-} from "./catalog";
+import { quote, planName, orderTerms, brand } from "./catalog";
 import {eligible,conversion} from "./measurement-server";
 import { funded } from "./funding";
 import { ensure, local, cloud, get, set, digest, reserve } from "./db";
@@ -106,9 +99,7 @@ export async function checkout(
     if (paid(p)) return;
     const existing = p.orders.find((o) => o.status === "pending");
     ensure(
-      !live ||
-        (!(existing ? existing.catalog === "2026" : proposedPricing) &&
-          !p.demo),
+      !live || (existing?.catalog !== "2026" && !p.demo),
       "This package is available in test checkout only.",
       409,
     );
@@ -116,18 +107,16 @@ export async function checkout(
     const amount = existing ? existing.amount : q.amount - funded(p);
     // A second family member could change the remaining amount while this
     // customer was reading the review. Never issue a different checkout.
-    if (expected !== undefined || regionalPricing || funded(p) > 0) {
-      ensure(
-        !!expected &&
-          typeof expected === "object" &&
-          "amount" in expected &&
-          "currency" in expected &&
-          expected.amount === amount &&
-          expected.currency === (q.currency ?? "usd"),
-        "The balance has changed. Refresh your draft and review the price.",
-        409,
-      );
-    }
+    ensure(
+      !!expected &&
+        typeof expected === "object" &&
+        "amount" in expected &&
+        "currency" in expected &&
+        expected.amount === amount &&
+        expected.currency === (q.currency ?? "usd"),
+      "The balance has changed. Refresh your draft and review the price.",
+      409,
+    );
   }
   const existing = await update(
     s.pid,

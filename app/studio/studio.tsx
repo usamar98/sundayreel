@@ -7,7 +7,6 @@ import { NarrationNotice, VoiceChoice } from "./voice-choice";
 import {
   activeTerms,
   defaultMarket,
-  cinemaPricing,
   availableMarkets,
   quote,
   money,
@@ -794,19 +793,17 @@ export default function StudioApp() {
               <p>
                 {t("Make the first 15 seconds. No account or card needed.")}
               </p>
-              {cinemaPricing && (
-                <p className="selectedEdition">
-                  {planName(o.name, locale)} · {clock(o.to)} · {balance}{" "}
-                  {q?.currency.toUpperCase()}
-                  <br />
-                  <small>
-                    {t(
-                      "Change the edition after your free preview.",
-                      "Nach der kostenlosen Vorschau kannst du das Paket wechseln.",
-                    )}
-                  </small>
-                </p>
-              )}
+              <p className="selectedEdition">
+                {planName(o.name, locale)} · {clock(o.to)} · {balance}{" "}
+                {q?.currency.toUpperCase()}
+                <br />
+                <small>
+                  {t(
+                    "Change the edition after your free preview.",
+                    "Nach der kostenlosen Vorschau kannst du das Paket wechseln.",
+                  )}
+                </small>
+              </p>
               {d.plan && (
                 <p>
                   {t("Your plan ·")} {planLabel(d.plan, locale)}
@@ -1335,8 +1332,7 @@ export default function StudioApp() {
                 </p>
               )}
               <p>
-                {cinemaPricing && <>{clock(stats.seconds)} · </>}
-                {o.height}
+                {clock(stats.seconds)} · {o.height}
                 {t("p MP4 ·")} {o.revisions} {t("revised export")}
                 {o.revisions === 1 ? "" : de ? "en" : "s"}{" "}
                 {t("· Digital delivery")}

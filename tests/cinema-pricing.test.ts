@@ -1,9 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-process.env.NEXT_PUBLIC_CATALOG = "cinema";
-for (const market of ["CA", "DE", "AT"])
-  for (const key of ["ESSENTIAL", "FAMILY", "LEGACY"])
-    delete process.env["NEXT_PUBLIC_" + key + "_" + market + "_CENTS"];
+// Even installations that selected the former test catalog must use
+// the published price list for new draft quotes and product metadata.
+process.env.NEXT_PUBLIC_CATALOG = "2026";
 
 test("all cinema editions use exact minor units, feasible timing, localized metadata and frozen purchases", async () => {
   const {

@@ -7,7 +7,6 @@ import {
   price,
   enabled,
   offers,
-  proposedPricing,
   planName,
   quote,
   clock,
@@ -131,14 +130,6 @@ export function Plans({
           </label>
         )}
       </div>
-      {proposedPricing && (
-        <p>
-          {t(
-            "Package preview for testing. No real charges.",
-            "Paketvorschau zum Testen. Es wird kein Geld abgebucht.",
-          )}
-        </p>
-      )}
       <fieldset className="lengths" data-count={choices.length}>
         <legend className="sr-only">
           {t("Choose your film length", "Wähle die Filmlänge")}

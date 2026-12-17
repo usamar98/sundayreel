@@ -4,7 +4,7 @@
 
 - New cloud drafts use a female narrator when fal narration is configured. Customers can select male, female or no AI voice and choose English or German. The preview action discloses the transfer of written text. The service skips personal recordings, clips with audio and muted scenes. Approved narration stays in the private project and is reused for delivery.
 - The homepage, pricing, Studio, metadata and checkout use the same cinema catalog. The US prices are $29 for 1:30, $39 for 2:00 and $45 for 3:00. Canadian and European prices and previous purchases retain their terms.
-- Use the [Vercel settings](docs/vercel-narration.env.example) and [setup and test guide](docs/fal-and-cinema.md). The separate worker needs the matching catalog. The new fields live in existing project records. There is no new SQL migration.
+- Use the [Vercel settings](docs/vercel-narration.env.example) and [setup and test guide](docs/fal-and-cinema.md). All three prices are built into the application and work without pricing environment variables. The new fields live in existing project records. There is no new SQL migration.
 - Local verification used an isolated SQLite database, a simulated fal audio response, test payments and real FFmpeg rendering. Lint, type checking, 45 Node tests and the production build passed. No hosted provider quality or production configuration was verified.
 - Thirteen distinct Playwright checks passed across the local runs. The English and German price selectors fit eight viewport widths from 320 to 1440 pixels. FFprobe found H.264 video at 1920 × 1080 and AAC audio in the 90, 120 and 180 second MP4 downloads. The three-minute test prepared twelve German lines and rejected an incorrect checkout amount. Replaying the payment confirmation created a single final render.
 
@@ -134,15 +134,7 @@ Private counterparts include `/de/studio`, `/de/fortsetzen`, `/de/mitmachen` and
 
 ## Commerce, events and architecture
 
-**The existing default price is US$69.** I retained the original photo minimums and the original 90–150 second Family duration. I included the book and offline export for that original Family offer by default, with a separate book switch. The original optional Short and Extended packages retain their prices. The proposed catalog is a separate opt-in test build. It cannot run through the live charge path.
-
-| Proposed edition | US price | Length | Photos | Voice notes | Revised exports |
-| --- | --- | --- | --- | --- | --- |
-| Essential | $39 | 60 seconds | 4–8 | 2 | 1 |
-| Family | $69 | 120–180 seconds | 8–20 | 5 | 2 |
-| Legacy | $109 | 240–360 seconds | 15–50 | 15 | 3 |
-
-Family also has review prices of CA$89 and €64.90 for Germany and Austria. Other markets for Essential and Legacy require explicit prices. No tax assumption or automatic currency exchange is applied. An isolated Chrome run checked three US editions and the selected Family quote and saved draft in each of four markets. I used three submissions for basic contributions, twenty for the other editions and three reserved upload slots for eligible replies. The Legacy portrait export is a 30-second social cut. In the proposed catalog, interactive timelines and offline books belong to Legacy. [Pricing and restoration details](docs/catalog.md) explain switches and allowances.
+The current [edition list](docs/catalog.md) replaces the original and test offers. Portrait costs US$29 for 90 seconds, Family film costs US$39 for 120 seconds and Keepsake costs US$45 for 180 seconds. The price selector also offers the built-in Canadian and European prices. The server checks the displayed balance before starting checkout. Old settings cannot change which packages appear or the price of a new order.
 
 **Data compatibility.** The application keeps the current [private records migration](supabase/migrations/20261216182530_private_records.sql). No SQL migration or production write was performed. New fields live on JSON records for projects, scene and book data, contribution and session actors, grant options, restored asset provenance, checkout snapshots, test pledges, consent, attribution, ledger and worker usage. The server checks the quote and current approval. New orders retain their terms and an approval snapshot. Existing unversioned orders resolve to the original catalog. Duplicate payment requests for one order schedule one final export.
 
@@ -195,7 +187,7 @@ The default local adapter requires no service credentials. [Configuration refere
 | Use | Names |
 | --- | --- |
 | Brand and address | `NEXT_PUBLIC_ORIGIN`, `NEXT_PUBLIC_SUPPORT` |
-| Original and review catalogs | `NEXT_PUBLIC_SHORT`, `NEXT_PUBLIC_EXTENDED`, `NEXT_PUBLIC_CATALOG`, `NEXT_PUBLIC_FAMILY_BOOK`, `NEXT_PUBLIC_FAMILY_CA_CENTS`, `NEXT_PUBLIC_FAMILY_DE_CENTS`, `NEXT_PUBLIC_FAMILY_AT_CENTS`, `NEXT_PUBLIC_ESSENTIAL_CA_CENTS`, `NEXT_PUBLIC_ESSENTIAL_DE_CENTS`, `NEXT_PUBLIC_ESSENTIAL_AT_CENTS`, `NEXT_PUBLIC_LEGACY_CA_CENTS`, `NEXT_PUBLIC_LEGACY_DE_CENTS`, `NEXT_PUBLIC_LEGACY_AT_CENTS` |
+| Film editions | No pricing environment variables are used. |
 | Optional image provider | `ENABLE_COLORIZATION`, `COLORIZATION_URL`, `COLORIZATION_TOKEN`, `COLORIZATION_RESERVE_CENTS` |
 | Application, local data and trust switches | `REEL_MODE`, `REEL_STAGE`, `REEL_DATA`, `ENABLE_GROUP_GIFTING`, `ALLOW_TRAINING`, `VERIFIED_BRAND` |
 | Hosted persistence and recovery | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY` |

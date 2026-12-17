@@ -1,7 +1,7 @@
 import { list } from "../lib/db";
 import type { EventRow, Usage } from "../lib/model";
 import { campaigns } from "../lib/catalog";
-import { original } from "../lib/pricing";
+import { orderTerms } from "../lib/pricing";
 import { summarize, type Ledger } from "../lib/metrics";
 const arg = (name: string) =>
   process.argv.find((a) => a.startsWith("--" + name + "="))?.split("=")[1];
@@ -58,7 +58,7 @@ async function report() {
     ? orders.filter(
         (o) =>
           o.tier === "family" &&
-          o.amount === original.family.dollars * 100 &&
+          o.amount === orderTerms({ tier: "family" }).dollars * 100 &&
           (o.currency ?? "usd") === "usd" &&
           (o.catalog ?? "original") === "original",
       )

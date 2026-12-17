@@ -3,26 +3,37 @@ import assert from "node:assert/strict";
 import sharp from "sharp";
 import { readFile } from "node:fs/promises";
 
-// node --test gives this file its own process. Keep the proposed package switch
-// local to these tests so the live catalog remains the default everywhere else.
-process.env.NEXT_PUBLIC_CATALOG = "2026";
+// Simulate an old deployment with a stale catalog, disabled editions and
+// regional price overrides. They must have no effect on new orders.
+process.env.NEXT_PUBLIC_CATALOG = "original";
+process.env.NEXT_PUBLIC_SHORT = "0";
+process.env.NEXT_PUBLIC_EXTENDED = "0";
+process.env.NEXT_PUBLIC_FAMILY_BOOK = "0";
 process.env.NEXT_PUBLIC_ESSENTIAL_CA_CENTS = "5500";
-process.env.NEXT_PUBLIC_LEGACY_DE_CENTS = "";
+process.env.NEXT_PUBLIC_LEGACY_DE_CENTS = "invalid";
 process.env.NEXT_PUBLIC_FAMILY_CA_CENTS = "8900";
 process.env.NEXT_PUBLIC_FAMILY_DE_CENTS = "6490";
 process.env.NEXT_PUBLIC_FAMILY_AT_CENTS = "6490";
 process.env.ENABLE_GROUP_GIFTING = "1";
 
-test("opt-in catalog, regional prices, limits and immutable paid terms", async () => {
-  const { offers, enabled, activeTerms, quote, price, orderTerms, planName, assetCapacity } =
-    await import("../lib/catalog");
+test("old pricing settings cannot change new quotes, entitlements or checkout", async () => {
+  const {
+    offers,
+    enabled,
+    activeTerms,
+    quote,
+    price,
+    orderTerms,
+    planName,
+    assetCapacity,
+  } = await import("../lib/catalog");
   const { newOrder, project, settle } = await import("../lib/projects");
   const { selectionAllowed } = await import("../lib/timeline");
   assert.deepEqual(enabled, ["short", "family", "extended"]);
-  assert.equal(assetCapacity(offers.short, true),65);
-  assert.equal(assetCapacity(offers.family),65);
-  assert.equal(assetCapacity(offers.extended),85);
-  assert.equal(assetCapacity(offers.extended,true),88);
+  assert.equal(assetCapacity(offers.short, true), 65);
+  assert.equal(assetCapacity(offers.family), 65);
+  assert.equal(assetCapacity(offers.extended), 65);
+  assert.equal(assetCapacity(offers.extended, true), 68);
   assert.deepEqual(
     enabled.map((k) => {
       const o = offers[k];
@@ -43,33 +54,47 @@ test("opt-in catalog, regional prices, limits and immutable paid terms", async (
       ];
     }),
     [
-      ["Essential", 39, 60, 60, 8, 2, 1, 0, true, false, false, false, false],
-      ["Family", 69, 120, 180, 20, 5, 2, 3, true, true, true, false, false],
-      ["Legacy", 109, 240, 360, 50, 15, 3, 10, true, true, true, true, true],
+      ["Portrait", 29, 90, 90, 10, 2, 1, 0, true, false, false, false, false],
+      [
+        "Family film",
+        39,
+        120,
+        120,
+        20,
+        5,
+        2,
+        3,
+        true,
+        true,
+        true,
+        false,
+        false,
+      ],
+      ["Keepsake", 45, 180, 180, 30, 10, 3, 10, true, true, true, true, true],
     ],
   );
-  assert.equal(quote({ tier: "short", market: "CA" }).amount, 5500);
-  assert.equal(quote({ tier: "family", market: "CA" }).amount, 8900);
-  assert.equal(quote({ tier: "family", market: "DE" }).amount, 6490);
-  assert.equal(quote({ tier: "family", market: "AT" }).amount, 6490);
-  assert.match(price("family", "DE", "de-DE"), /^64,90\s*€/);
-  assert.equal(price("family", "CA", "en-US"), "CA$89");
+  assert.equal(quote({ tier: "short", market: "CA" }).amount, 5490);
+  assert.equal(quote({ tier: "family", market: "CA" }).amount, 7490);
+  assert.equal(quote({ tier: "family", market: "DE" }).amount, 5490);
+  assert.equal(quote({ tier: "family", market: "AT" }).amount, 5490);
+  assert.match(price("family", "DE", "de-DE"), /^54,90\s*€/);
+  assert.equal(price("family", "CA", "en-US"), "CA$74.90");
   assert.equal(
     planName("Family documentary", "de-AT"),
     "Familiendokumentation",
   );
-  assert.throws(() => quote({ tier: "extended", market: "DE" }));
+  assert.equal(quote({ tier: "extended", market: "DE" }).amount, 5990);
   const p = project();
   p.draft.market = "AT";
   const order = newOrder(p);
-  assert.equal(order.amount, 6490);
+  assert.equal(order.amount, 5490);
   assert.equal(order.currency, "eur");
-  assert.equal(order.catalog, "2026");
+  assert.equal(order.catalog, "cinema");
   assert.equal(newOrder(p).id, order.id);
-  assert.throws(() => settle(p, order.id, "paid", 6490, "usd"));
+  assert.throws(() => settle(p, order.id, "paid", 5490, "usd"));
   assert.throws(() => settle(p, order.id, "paid", 6900, "eur"));
-  assert.ok(settle(p, order.id, "paid", 6490, "eur"));
-  assert.ok(!settle(p, order.id, "paid", 6490, "eur"));
+  assert.ok(settle(p, order.id, "paid", 5490, "eur"));
+  assert.ok(!settle(p, order.id, "paid", 5490, "eur"));
   assert.equal(p.jobs.length, 1);
   assert.ok(!selectionAllowed(p, { ...p.draft, market: "US" }));
   assert.ok(!selectionAllowed(p, { ...p.draft, tier: "extended" }));
@@ -90,11 +115,22 @@ test("opt-in catalog, regional prices, limits and immutable paid terms", async (
   assert.equal(activeTerms(older).revisions, 1);
   assert.equal(activeTerms(older).from, 90);
   assert.ok(selectionAllowed(older, older.draft));
-  assert.ok(settle(p, order.id, "refunded", 6490, "eur"));
+  // A receipt that was already issued keeps its amount and its exact terms.
+  const snapshot = { ...orderTerms({ tier: "family" }) };
+  const pending = project();
+  const receipt = newOrder(pending);
+  receipt.catalog = "original";
+  receipt.terms = snapshot;
+  receipt.amount = 6900;
+  assert.deepEqual(activeTerms(pending), snapshot);
+  assert.equal(newOrder(pending).amount, 6900);
+  assert.ok(settle(pending, receipt.id, "paid", 6900, "usd"));
+  assert.deepEqual(activeTerms(pending), snapshot);
+  assert.ok(settle(p, order.id, "refunded", 5490, "eur"));
   assert.equal(p.jobs[0].status, "cancelled");
 });
 
-test("proposed editions can reach valid timing without editing locked shots", async () => {
+test("all film editions can reach valid timing without editing locked shots", async () => {
   const { offers, enabled } = await import("../lib/catalog");
   const { append, empty, fitPace, requirements, details } =
     await import("../lib/timeline");
@@ -142,12 +178,12 @@ test("funded checkout charges the remainder once and refunds the whole test cont
   ];
   assert.ok(!selectionAllowed(p, { ...p.draft, market: "US" }, true));
   const first = newOrder(p);
-  assert.equal(first.amount, 5500);
+  assert.equal(first.amount, 4090);
   assert.equal(first.funded, 3400);
   assert.equal(p.funds[1].state, "cancelled");
   assert.equal(newOrder(p).id, first.id);
-  assert.ok(settle(p, first.id, "paid", 5500, "cad"));
-  assert.ok(settle(p, first.id, "refunded", 5500, "cad"));
+  assert.ok(settle(p, first.id, "paid", 4090, "cad"));
+  assert.ok(settle(p, first.id, "refunded", 4090, "cad"));
   assert.equal(p.funds[0].state, "refunded");
 });
 

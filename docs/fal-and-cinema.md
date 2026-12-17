@@ -10,12 +10,12 @@
 
 ## Enabling the new version
 
-This change introduces one hosted AI credential and a selectable price list. It leaves the existing Stripe integration, Supabase database, authentication, private bucket, domain and local editor in place. The new motion records live in the existing project JSON. There is no new SQL migration.
+This change introduces one hosted AI credential and three built-in film editions. It leaves the existing Stripe integration, Supabase database, authentication, private bucket, domain and local editor in place. The new motion records live in the existing project JSON. There is no new SQL migration.
 
 1. Review fal pricing, account spending controls, processing terms for family media and commercial rights for the selected models. Create a server API key in [fal Keys](https://fal.ai/dashboard/keys). Never put the key in a public variable, a browser request or a committed file.
 2. Use the [Vercel settings file](vercel-fal.env.example) for the **updated** app. In the [Vercel project settings](https://vercel.com/docs/environment-variables/managing-environment-variables), add or edit each key under Environment Variables for the target environment. Mark `FAL_KEY` sensitive. Keep existing database, storage, payments, domain, auth, Google and tracking values unchanged. Start with isolated staging data and Stripe test mode. Use the real secret only in the hosting consoles.
-3. Apply [the worker settings](worker-fal.env.example) to the separate media worker using the same project, database, fal account, bucket and catalog. Keep its existing `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, origin, stage and storage settings. Build the image from the repository root with `docker build -f worker/Dockerfile -t scenes-of-us-worker .`, then run it as an always-on private service with environment variables supplied by the host. Alternatively use Node 22.13+ with FFmpeg and FFprobe and run `npm run worker` on a persistent host. The container listens on no port. Vercel web deployments alone do not start this process.
-4. Restart the updated worker and redeploy the updated web build with the same catalog. A public environment value is compiled into the Next.js client bundle. If Vercel changes without a new build, customers may still see the previous prices. After the rollback window, retire `OPENAI_API_KEY`, `STORY_MODEL`, `TRANSCRIPTION_MODEL`, `ELEVENLABS_KEY`, `ELEVENLABS_STOCK_VOICE`, `COLORIZATION_URL` and `COLORIZATION_TOKEN` if no other service uses them.
+3. Apply [the worker settings](worker-fal.env.example) to the separate media worker using the same project, database, fal account and bucket. Keep its existing `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, origin, stage and storage settings. Build the image from the repository root with `docker build -f worker/Dockerfile -t scenes-of-us-worker .`, then run it as an always-on private service with environment variables supplied by the host. Alternatively use Node 22.13+ with FFmpeg and FFprobe and run `npm run worker` on a persistent host. The container listens on no port. Vercel web deployments alone do not start this process.
+4. Use the same release for the web app and the worker. Prices are defined in the code for all deployments. After the rollback window, retire `OPENAI_API_KEY`, `STORY_MODEL`, `TRANSCRIPTION_MODEL`, `ELEVENLABS_KEY`, `ELEVENLABS_STOCK_VOICE`, `COLORIZATION_URL` and `COLORIZATION_TOKEN` if no other service uses them.
 5. Leave `NARRATOR_LICENSED=0` until the selected stock voice is cleared for your product, then set it to `1` on the web application and redeploy. The default multilingual voices are Elara and Darian. There is no voice cloning. For an AI-free staging check use `ENABLE_AI=0`; the film editor, original recordings, score, camera moves and free preview still work.
 6. Keep a positive supervised budget. The example `DAILY_CAP_CENTS=1000` allows US$10 in **internal reservations** across the whole site per UTC day. The app debits the configured estimated amount before each hosted operation. This also covers previews and paid exports. Hitting the cap can block processing. Keep existing working values where appropriate, set separate provider-side spend controls, compare billing to actual traffic and adjust the reservations. No spending limit is changed just by these files.
 
@@ -40,7 +40,7 @@ A new cloud draft defaults to the female narrator when the service is configured
 
 The web app prepares one line per request and stores the resulting MP3 in the existing private bucket. A project reuses takes for identical text, voice selection and language. A new guest may try eight readings before keeping the opening. After that the project allows twice the edition's maximum photo count plus twelve total attempts. Each uncached attempt uses one AI reservation. Automatic narration does not use the personal recording quota. If a line runs long, shorten it or allow more time in that scene and recheck the film duration. When the provider fails, retry or switch to **No AI voice** and preview again.
 
-The worker mixes the saved takes just like uploaded recordings. The final film uses the exact reviewed audio without a second generation charge. No new database tables or worker speech keys are needed. Keep the catalog in sync with the web deployment. Set fal credentials on the worker only for operations that call fal there, such as photo animation. Test both languages with non-sensitive fixtures before going live.
+The worker mixes the saved takes just like uploaded recordings. The final film uses the exact reviewed audio without a second generation charge. No new database tables or worker speech keys are needed. Prices need no worker settings. Set fal credentials on the worker only for operations that call fal there, such as photo animation. Test both languages with non-sensitive fixtures before going live.
 
 ## Making a motion shot
 
@@ -54,7 +54,7 @@ The [listed LongCat rate](https://fal.ai/models/fal-ai/longcat-video/image-to-vi
 
 ## One-time cinema prices
 
-Set `NEXT_PUBLIC_CATALOG=cinema` for the filmstrip chooser on the homepage and pricing page. It uses the three-length format of [the pricing reference](https://www.unser-weihnachtsfilm.de/#preise) with Scenes of Us family photography and year-round stories. The updated amounts apply to USD. Canadian and European prices are unchanged. Existing regional overrides take precedence. Clear any unwanted `NEXT_PUBLIC_{ESSENTIAL,FAMILY,LEGACY}_{CA,DE,AT}_CENTS` overrides before rebuilding. These controls map to Portrait, Family film and Keepsake respectively. Confirm tax settings and costs for your market separately.
+The homepage and pricing page display all three editions. New customer quotes come from [lib/pricing.ts](../lib/pricing.ts) and are independent of environment variables. Canada, Germany and Austria have separate prices in local currency. Confirm tax settings and costs for your market separately.
 
 | Edition | Runtime | Photos | Voice notes | US | Germany and Austria | Canada |
 |---|---:|---:|---:|---:|---:|---:|
@@ -62,7 +62,7 @@ Set `NEXT_PUBLIC_CATALOG=cinema` for the filmstrip chooser on the homepage and p
 | Family film | 120 s | 8–20 | 5 | US$39 | €54.90 | CA$74.90 |
 | Keepsake | 180 s | 12–30 | 10 | US$45 | €59.90 | CA$82.90 |
 
-Every edition includes a 1080p export and a private gift link. Family film adds the interactive book and replies. Keepsake includes a vertical cut, timeline and offline book. The server recalculates the quote and freezes purchased entitlements. The earlier `2026` experiment remains test-only. Select `original` explicitly to restore the legacy catalog. The default is `cinema`.
+Every edition includes a 1080p export and a private gift link. Family film adds the interactive book and replies. Keepsake includes a vertical cut, timeline and offline book. The server recalculates the quote and freezes purchased entitlements.
 
 ## Testing narration without paid calls
 
@@ -74,7 +74,6 @@ REEL_STAGE=local
 REEL_DATA=tmp/voice-check
 NEXT_PUBLIC_ORIGIN=http://127.0.0.1:3210
 BASE=http://127.0.0.1:3210
-NEXT_PUBLIC_CATALOG=cinema
 ENABLE_AI=0
 ENABLE_LIVE=0
 LOCAL_NARRATOR=0
@@ -95,6 +94,6 @@ LOCAL_NARRATOR=0
 ## Validation and rollback
 
 - With a local-only database and no hosted credentials, run `npm run test`, `npm run lint`, `npm run typecheck` and `npm run build`. The fal tests intercept network calls, exercise restricted media, normalize a fixture with FFmpeg, test approval and render a short film. They do not establish live model quality.
-- Run the server and worker with the same `NEXT_PUBLIC_CATALOG` and `REEL_DATA`. Use `npm start` and `npm run worker` in separate terminals. With the original catalog run `npm run e2e`. With a rebuilt cinema catalog run `npm run e2e -- tests/cinema.spec.ts tests/photo-motion.spec.ts`. Use loopback, local mode, test payments and synthetic photos only.
+- Run the server and worker with the same local `REEL_DATA`. Use `npm start` and `npm run worker` in separate terminals. Run `npm run e2e -- tests/cinema.spec.ts tests/photo-motion.spec.ts` with test payments and synthetic photos only.
 - With permission to spend, test a single consented staging photo, both narration languages, transcript, colorization and full checkout in test mode. Check the provider invoice, private playback and deletion before enabling production. Check price and currency in the browser and Stripe test checkout for all four markets.
-- For rollback, first stop new generation on the web app with `ENABLE_PHOTO_MOTION=0` and `ENABLE_COLORIZATION=0`. Set `ENABLE_AI=0` to disable hosted AI. Let accepted jobs finish on the updated worker. Restore `NEXT_PUBLIC_CATALOG=original` on both services, rebuild the site and restart the worker with the same AI flags. Keep the current order reader, database and media for existing customers.
+- For rollback, first stop new generation on the web app with `ENABLE_PHOTO_MOTION=0` and `ENABLE_COLORIZATION=0`. Set `ENABLE_AI=0` to disable hosted AI. Let accepted jobs finish on the updated worker. Use a reviewed release for both services when rolling back. Keep the current order reader, database and media for existing customers.

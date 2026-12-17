@@ -1,12 +1,12 @@
 import {
   defaultMarket,
   quote,
-  durationLabel,
+  enabled,
+  offers,
+  clock,
   brand,
   limits,
-  main,
   price,
-  proposedPricing,
 } from "./catalog";
 import type { Locale } from "./locales";
 import { translator } from "./translations";
@@ -27,10 +27,14 @@ type HelpSection = {
 export function helpSections(locale: Locale): HelpSection[] {
   const { t } = translator(locale);
   const market = defaultMarket(locale);
-  const cost =
-    price("family", market, locale) +
-    " " +
-    quote({ tier: "family", market }).currency.toUpperCase();
+  const currency = quote({ tier: "family", market }).currency.toUpperCase();
+  const prices = enabled.map((tier) => price(tier, market, locale));
+  const lengths = enabled.map((tier) =>
+    clock(offers[tier].to).replace(/^0/, ""),
+  );
+  const counts = enabled.map(
+    (tier) => offers[tier].min + "–" + offers[tier].max,
+  );
   return [
     {
       id: "start",
@@ -65,17 +69,10 @@ export function helpSections(locale: Locale): HelpSection[] {
         {
           id: "cost",
           title: t(`How much does ${brand} cost?`, `Was kostet ${brand}?`),
-          answer:
-            t(
-              `The family documentary costs ${cost}, paid once. There’s no subscription. You can review the whole storyboard in low resolution before you pay.`,
-              `Der Familienfilm kostet einmalig ${cost}. Es gibt kein Abo. Vor dem Kauf kannst du dir das ganze Storyboard in niedriger Auflösung ansehen.`,
-            ) +
-            (proposedPricing
-              ? t(
-                  " These packages are in test mode.",
-                  " Diese Pakete sind im Testmodus.",
-                )
-              : ""),
+          answer: t(
+            `Pay once in ${currency}. A ${lengths[0]} film costs ${prices[0]}, a ${lengths[1]} film costs ${prices[1]}, and a ${lengths[2]} film costs ${prices[2]}. Review the entire film before paying. There’s no subscription.`,
+            `Du zahlst einmalig in ${currency}. Ein Film mit ${lengths[0]} Minuten kostet ${prices[0]}, mit ${lengths[1]} Minuten ${prices[1]} und mit ${lengths[2]} Minuten ${prices[2]}. Du kannst den ganzen Film vor dem Kauf ansehen. Es gibt kein Abo.`,
+          ),
           path: "/pricing",
           link: t("See what’s included", "Preise und Leistungen"),
         },
@@ -86,8 +83,8 @@ export function helpSections(locale: Locale): HelpSection[] {
             "Wie lang wird der Film und wie viele Fotos brauche ich?",
           ),
           answer: t(
-            `The family documentary runs for ${durationLabel(main)} seconds and uses ${main.min}–${main.max} different photos. You can include up to ${main.notes} voice notes. If a recording is longer than the time you planned for a photo, allow the picture to stay on screen until the voice finishes.`,
-            `Der Familienfilm dauert ${durationLabel(main)} Sekunden. Dafür brauchst du ${main.min}–${main.max} verschiedene Fotos und kannst bis zu ${main.notes} Sprachnachrichten hinzufügen. Wenn eine Aufnahme länger dauert als geplant, zeig das Bild bis zum Ende der Aufnahme.`,
+            `Use ${counts[0]} photos for a ${lengths[0]} film, ${counts[1]} for ${lengths[1]} or ${counts[2]} for ${lengths[2]}. You can start your free preview with one photo and one memory.`,
+            `Für ${lengths[0]} Minuten brauchst du ${counts[0]} Fotos, für ${lengths[1]} Minuten ${counts[1]} und für ${lengths[2]} Minuten ${counts[2]}. Für die kostenlose Vorschau reichen ein Foto und eine Erinnerung.`,
           ),
           path: "/tools/birthday-video-planner",
           link: t("Calculate your running time", "Filmlänge berechnen"),

@@ -1,15 +1,7 @@
 import { answers } from "./answers";
 import { brandConfig } from "./brand";
 import { videoObject, watchFilm } from "./public-films";
-import {
-  cinemaPricing,
-  defaultMarket,
-  planName,
-  enabled,
-  offers,
-  proposedPricing,
-  quote,
-} from "./pricing";
+import { defaultMarket, planName, enabled, offers, quote } from "./pricing";
 import {
   localizedPath,
   alternates,
@@ -131,7 +123,7 @@ const germanRoutes: Record<string, PageInfo> = {
 export function pageInfo(path: string, locale: Locale) {
   const de = locale.startsWith("de");
   const info = (de ? germanRoutes : routes)[path];
-  if (path !== "/pricing" || !cinemaPricing) return info;
+  if (path !== "/pricing") return info;
   const startingPrice = price("short", defaultMarket(locale), locale);
   return {
     ...info,
@@ -225,6 +217,7 @@ function sale(tier: (typeof enabled)[number], locale: Locale) {
   const { amount, currency } = quote({ tier, market: defaultMarket(locale) });
   return {
     "@type": "Offer",
+    name: planName(offers[tier].name, locale),
     url: origin + localizedPath("/pricing", locale),
     price: (amount / 100).toFixed(2),
     priceCurrency: currency.toUpperCase(),
@@ -265,7 +258,7 @@ export function schema(path: string, locale: Locale = "en-US") {
         serviceType: de
           ? "Persönlicher Familienfilm"
           : "Personalized family documentary",
-        ...(!proposedPricing && { offers: sale("family", locale) }),
+        offers: enabled.map((tier) => sale(tier, locale)),
       },
     );
   } else
@@ -286,7 +279,7 @@ export function schema(path: string, locale: Locale = "en-US") {
         },
       ],
     });
-  if (path === "/pricing" && !proposedPricing) {
+  if (path === "/pricing") {
     for (const tier of enabled) {
       const name = planName(offers[tier].name, locale);
       data.push({

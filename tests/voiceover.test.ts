@@ -10,7 +10,6 @@ process.env.NEXT_PUBLIC_ORIGIN = "http://127.0.0.1:3210";
 process.env.REEL_DATA = "tmp/reading-test-" + process.pid;
 process.env.FAL_KEY = "mocked-test-key";
 process.env.ENABLE_AI = "0";
-process.env.NEXT_PUBLIC_CATALOG = "cinema";
 const ffmpeg = process.env.FFMPEG_PATH || encoder.path;
 const fixture = (seconds: number) =>
   execFileSync(

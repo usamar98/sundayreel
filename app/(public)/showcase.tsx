@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 import { LockKeyhole } from "lucide-react";
 import { categories, films, storyData, shot, type Story } from "@/lib/films";
-import { price, cinemaPricing, defaultMarket } from "@/lib/catalog";
+import { price, defaultMarket } from "@/lib/catalog";
 import { useLocale } from "../locale";
 import { Start } from "../ui";
 import { Player, PlayLink } from "./interactive";
@@ -73,13 +73,8 @@ export function HeroFilm({ path }: { path: string }) {
           <LockKeyhole size={15} />
           {t("Private")} <b>·</b> {t("No card needed")} <b>·</b>{" "}
           <a href="#prices">
-            {cinemaPricing
-              ? (de ? "Ab " : "From ") +
-                price("short", defaultMarket(locale), locale) +
-                " ↘"
-              : price("family", "US", locale) +
-                " " +
-                t("once for digital delivery")}
+            {de ? "Ab " : "From "}
+            {price("short", defaultMarket(locale), locale)} ↘
           </a>
         </div>
       </div>

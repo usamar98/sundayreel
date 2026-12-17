@@ -14,7 +14,7 @@ The application now identifies itself as **Scenes of Us** in English and German.
 - [Brand configuration](lib/brand.ts) owns the English display name, short name, SOU abbreviation, domain, URL, technical identifier `scenesofus`, slug `scenes-of-us`, code and component forms `scenesOfUs` and `ScenesOfUs`, asset paths, download prefix and analytics handshake. The shared logo still reads `brand` through the catalog. Stale display-name overrides cannot change public identity.
 - Updated titles for the studio, verification, family invitation and gift. Reused the shared logo on public navigation, footer, editor, private screens and missing-page view. Browser sharing, email draft subjects and messages, approved recipient resharing, print layouts and the QR gift card now identify the service. Sharing still requires an explicit user action. Clipboard buttons copy just the private link.
 - Rebranded the existing Supabase email in both languages and supplied its subject. Kept the one-time token in the fragment. The support, privacy and general contact selectors validate configured addresses. New-domain addresses require separate verification. The current provider controls outbound delivery and Stripe controls its receipts.
-- Changed the npm package name and lockfile root entries, implementation guide, operational docs, tests and sample asset paths. No package was added. The review-only pricing catalog, activation switches and historical entitlements were preserved. The default family documentary remains a one-time US$69 purchase.
+- Changed the npm package name and lockfile root entries, implementation guide, operational docs, tests and sample asset paths. No package was added. Historical entitlements are preserved. See the [current one-time prices](docs/catalog.md) for the three available editions.
 - Added source and browser regression tests, export checks and a wordmark collision check. No database migration, storage move, customer media rewrite or account conversion is required.
 
 ## 2. File inventory
@@ -70,7 +70,7 @@ The checked-in [.env.example](.env.example) contains empty placeholders and loca
 | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Optional ownership tag contents from the matching site properties. No placeholder tokens. Prefer DNS verification for a domain property. |
 | `VERIFIED_BRAND`, `NEXT_PUBLIC_PIXELS`, `ENABLE_META`, `ENABLE_LIVE`, `ENABLE_AI`, `ALLOW_TRAINING` | Retain existing approvals and consent gates. This change does not authorize activating any of them. |
 | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Preserve existing production identities and secrets. Update a webhook secret in the secret manager only if the destination changes its signing secret. |
-| `NEXT_PUBLIC_CATALOG`, `NEXT_PUBLIC_SHORT`, `NEXT_PUBLIC_EXTENDED`, `NEXT_PUBLIC_FAMILY_BOOK` and regional amount settings | No change. Keep the review catalog off in production. |
+| Film prices | Defined in the application. No price settings are needed. |
 | `ENABLE_GROUP_GIFTING`, `QA_DECODE_QR` | Local test controls only. The QR decoder in the extended browser test requires the locally installed Python OpenCV and NumPy. Normal application operation requires neither. |
 
 ## 7. Existing third-party dashboards

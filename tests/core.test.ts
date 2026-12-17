@@ -16,7 +16,6 @@ import {
 } from "../lib/timeline";
 import {
   enabled,
-  catalogVersion,
   main,
   offers,
   price,
@@ -71,7 +70,7 @@ test("all occasion/edition combinations respect prices, runtime, voice limits an
     }
   }
   assert.equal(routes["/pricing"].description.includes(price()), true);
-  assert.equal(main.dollars, catalogVersion === "cinema" ? 39 : 69);
+  assert.equal(main.dollars, 39);
 });
 test("source membership, verbatim quote, date conflict, locked crop and audio survive editing", () => {
   const d = example(),

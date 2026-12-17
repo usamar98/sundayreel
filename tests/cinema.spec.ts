@@ -1,16 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { inspect } from "../worker/render";
-import { cinemaPricing, quote, offers, price } from "../lib/catalog";
+import { quote, offers, price } from "../lib/catalog";
 import { append, fitPace, type Asset } from "../lib/timeline";
 import type { Studio } from "../lib/model";
 import { attachVoiceFixture } from "./voice-browser";
 import { stockVoice } from "../lib/fal";
-
-test.skip(
-  !cinemaPricing,
-  "Run with the cinema catalogue for both Next.js and Playwright.",
-);
 
 test("filmstrips and regional prices match the edition received in Studio", async ({
   page,
