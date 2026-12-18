@@ -95,6 +95,80 @@ test("a missing owner cookie never creates a replacement during retry or overwri
   await expect(field).toHaveValue("Mom");
 });
 
+test("choosing a photo during autosave waits for the edit and reuses a timed-out ticket", async ({
+  page,
+}) => {
+  let saved = false;
+  let tickets = 0;
+  let completions = 0;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  // Shorten just the first completion timeout after the server has saved its asset.
+  await page.addInitScript(() => {
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    let first = true;
+    AbortSignal.timeout = (ms) => {
+      if (ms !== 70_000 || !first) return realTimeout(ms);
+      first = false;
+      const controller = new AbortController();
+      window.addEventListener("test-timeout", () => controller.abort(), {
+        once: true,
+      });
+      return controller.signal;
+    };
+  });
+  await page.goto("/studio");
+  await page.route(
+    "**/api/save",
+    async (route) => {
+      await gate;
+      const response = await route.fetch();
+      saved = response.ok();
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/ticket")) {
+      expect(saved).toBe(true);
+      tickets++;
+    }
+  });
+  await page.route("**/api/complete", async (route) => {
+    completions++;
+    if (completions > 1) return route.continue();
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    await page.evaluate(() => window.dispatchEvent(new Event("test-timeout")));
+    await route.abort().catch(() => {});
+  });
+  const saving = page.waitForRequest("**/api/save");
+  await page.getByLabel("Who is the film for?").fill("Dad");
+  await page.getByText(/I’m 18/).click();
+  await saving;
+  await page
+    .locator("input[type=file]")
+    .first()
+    .setInputFiles("public/stills/0.webp");
+  expect(tickets).toBe(0);
+  release();
+  await expect(page.getByAltText("Your opening")).toBeVisible();
+  await expect(page.getByText("Saved privately")).toBeVisible();
+  expect(tickets).toBe(1);
+  expect(completions).toBe(2);
+  const state: Studio = await (
+    await page.request.post("/api/state", {
+      headers: { origin: base },
+      data: {},
+    })
+  ).json();
+  expect(state.assets).toHaveLength(1);
+  expect(state.draft.name).toBe("Dad");
+  expect(state.draft.scenes[0].photo).toBe(state.assets[0].id);
+});
+
 test("a lost save response can be retried without duplicating an upload or revision", async ({
   page,
 }) => {
@@ -148,7 +222,13 @@ test("an opening voice note survives a reload before the first photo", async ({
 }) => {
   await page.goto("/studio");
   await page.getByText(/I’m 18/).click();
-  const saved = page.waitForResponse("**/api/save");
+  // Uploading first flushes any pending setup edits. Check the actual voice
+  // attachment rather than assuming the first write contains its asset id.
+  const saved = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/save") &&
+      !!r.request().postDataJSON().draft.openingVoice,
+  );
   await page
     .locator("input[type=file][accept*=audio]")
     .first()
@@ -157,7 +237,11 @@ test("an opening voice note survives a reload before the first photo", async ({
   expect(first.draft.openingVoice).toBeTruthy();
   await page.reload();
   await expect(page.locator("audio")).toBeVisible();
-  const attached = page.waitForResponse("**/api/save");
+  const attached = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/save") &&
+      !!r.request().postDataJSON().draft.scenes[0],
+  );
   await page
     .locator("input[type=file]")
     .first()

@@ -344,27 +344,31 @@ export default function StudioApp({
     (p?.orders.some((o) => o.status === "pending") && !p?.local);
   useEffect(() => {
     if (!working) return;
-    const t = setInterval(
-      () =>
-        void refresh()
-          .then((v) => {
-            if (
-              awaitingPayment &&
-              !v.local &&
-              step === "review" &&
-              v.orders.some(fulfilled)
-            )
-              go("delivery");
-            if (step === "delivery" && !v.orders.some(editionLocked)) {
-              go("review");
-              warn("Payment did not complete. Your draft is saved.");
-            }
-          })
-          .catch(fail),
-      1300,
-    );
-    return () => clearInterval(t);
-  }, [working, step, awaitingPayment]);
+    // Only one status request at a time, even on a slow mobile connection.
+    const delay = p?.local ? 1300 : 2500;
+    let active = true;
+    let timer = setTimeout(check, delay);
+    async function check() {
+      try {
+        const v = await refresh();
+        if (!active) return;
+        if (awaitingPayment && !v.local && step === "review" && v.orders.some(fulfilled))
+          go("delivery");
+        if (step === "delivery" && !v.orders.some(editionLocked)) {
+          go("review");
+          warn("Payment did not complete. Your draft is saved.");
+        }
+      } catch (e) {
+        if (active) fail(e);
+      } finally {
+        if (active) timer = setTimeout(check, document.hidden ? 15000 : delay);
+      }
+    }
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [working, step, awaitingPayment, p?.local]);
   if (!p || !d)
     return (
       <main className="wrap section">
@@ -473,6 +477,12 @@ export default function StudioApp({
     for (const [n, file] of files.entries()) {
       let attached = false;
       try {
+        // Finish pending name, occasion or scene edits before requesting an
+        // upload ticket. A failed save leaves the selected files retryable.
+        if (n === 0) {
+          await flush();
+          current = latest.current!;
+        }
         say("Uploading " + (n + 1) + " of " + files.length);
         const a = await sendFile(file);
         if (a.kind !== "photo") throw Error("Choose a photograph.");
@@ -517,7 +527,7 @@ export default function StudioApp({
         // Never upload it a second time when retrying that save.
         const remaining = files.slice(attached ? n + 1 : n);
         retry(remaining.length ? remaining : undefined);
-        if (!attached) say("Upload interrupted");
+        if (!attached && !saveError.current) say("Upload interrupted");
         throw e;
       }
     }
@@ -976,6 +986,7 @@ export default function StudioApp({
                 max={15}
                 onFile={(file) =>
                   run(async () => {
+                    await flush();
                     const a = await sendFile(file);
                     if (a.kind !== "audio")
                       throw Error(t("Use an audio file."));

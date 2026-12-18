@@ -40,7 +40,7 @@ export async function api<T = Record<string, never>>(
   const room = scope === "invite" || scope === "gift" ? "sr-room-" + scope : "";
   const binding =
     room && action !== "open" ? (rooms.get(room) ?? browserValue(room)) : null;
-  const r = await fetch("/api/" + action, {
+  const options: RequestInit = {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -50,7 +50,23 @@ export async function api<T = Record<string, never>>(
     },
     body: JSON.stringify(binding ? { ...body, binding } : body),
     cache: "no-store",
-  }).catch(() => {
+  };
+  async function send() {
+    const url = "/api/" + action;
+    if (action !== "complete" || typeof AbortSignal.timeout !== "function")
+      return fetch(url, options);
+    // The server's upload processor has a 60s deadline. If the response is
+    // lost, reuse this exact ticket once. A completed ticket returns its
+    // saved asset. Never repeat a storage PUT, a payment or another action.
+    const signal = AbortSignal.timeout(70_000);
+    try {
+      return await fetch(url, { ...options, signal });
+    } catch (error) {
+      if (!signal.aborted) throw error;
+      return fetch(url, { ...options, signal: AbortSignal.timeout(70_000) });
+    }
+  }
+  const r = await send().catch(() => {
     throw Error(
       t("Connection interrupted. Check your internet and try again."),
     );

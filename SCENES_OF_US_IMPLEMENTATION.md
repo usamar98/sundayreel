@@ -5,6 +5,8 @@
 - Enabled the hosted renderer for guest openings, storyboard proofs, verified purchases and authorized admin tests. [Vercel free-mode settings](docs/vercel-free-render.env.example) replace old render overrides. The [worker guide](docs/hosted-worker.md) explains the allowance, costs and rollback.
 - Added shared reservations in the existing records table, priority for paid and admin exports, retry accounting, IP limits and an explicit free-mode block on paid providers. No new database table or change to checkout prices.
 - Local checks covered 57 automated tests, nine Chromium journeys, recovery after three failures and the production build. The new guest check decoded a 15-second opening and a 90-second review film, checked the subtitle timing, confirmed duplicate reuse and cross-browser isolation, and deleted the draft.
+- Production verification on 78ade75 exposed an upload stall when the first name save and ticket request overlapped. The direct API test succeeded. Saving first in the browser let both guest renders complete using five public sample photos. The 360p opening and review film used 12.9s and 28.6s of cloud compute respectively. No payment, email or paid AI request was made. The test removed the disposable project.
+- Studio now flushes pending edits before requesting photo or opening-audio tickets. A timed-out upload confirmation can reuse its original ticket once. Hosted render polling waits for each response and slows down in background tabs. Added a Chromium regression that holds a save open, loses the upload response and verifies a single ticket, asset and scene.
 
 ## 18 December 2026 · Studio opening and on-demand worker
 
