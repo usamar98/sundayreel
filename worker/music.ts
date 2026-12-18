@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
 // CC0 stereo samples, 22.05 kHz signed PCM16. See docs/media-rights.md.
@@ -7,6 +7,19 @@ const rate = 24000,
 const keys = [36, 40, 44, 48, 52, 56, 60, 64, 68, 72, 76],
   strings = [43, 50, 53, 57, 60, 64];
 const ramp = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x));
+
+export function checkInstruments() {
+  const required = [
+    ...keys.map((key) => "key" + key),
+    ...strings.map((key) => "bow" + key),
+  ];
+  for (const id of required) {
+    const file = path.resolve("worker/assets/instruments", id + ".pcm");
+    const info = statSync(file, { throwIfNoEntry: false });
+    if (!info?.size || info.size % 4 !== 0)
+      throw Error("Instrument samples missing or incomplete");
+  }
+}
 
 function perform(length: number,score?:'morning'|'waltz') {
   const l = new Float32Array(rate * length),

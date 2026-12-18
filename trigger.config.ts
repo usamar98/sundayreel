@@ -18,6 +18,7 @@ export default defineConfig({
       aptGet({ packages: ["fonts-dejavu-core"] }),
       additionalFiles({
         files: [
+          "./worker/assets/instruments/*.pcm",
           "./public/stills/0.webp",
           "./public/stills/1.webp",
           "./public/stills/2.webp",

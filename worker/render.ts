@@ -6,7 +6,7 @@ import { pipeline } from "node:stream/promises";
 import encoder from "@ffmpeg-installer/ffmpeg";
 import probe from "@ffprobe-installer/ffprobe";
 import { timeline, type Draft, vtt } from "../lib/timeline";
-import { soundtrack } from "./music";
+import { checkInstruments, soundtrack } from "./music";
 import { frames, fps, type Shot, type Camera } from "./camera";
 const ff = process.env.FFMPEG_PATH || encoder.path;
 const fp = process.env.FFPROBE_PATH || probe.path;
@@ -57,6 +57,7 @@ export async function inspect(file: string, cwd = process.cwd()) {
   };
 }
 export async function checkWorker() {
+  checkInstruments();
   await run(ff, ["-version"], process.cwd());
   await run(fp, ["-version"], process.cwd());
 }

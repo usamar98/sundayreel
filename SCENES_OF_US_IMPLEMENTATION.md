@@ -6,6 +6,8 @@
 - An authenticated admin visiting bare Studio resumes the separate test project. Explicit sample links, recovery links and customer checkout returns keep their own context.
 - The [Trigger.dev worker](docs/hosted-worker.md) uses the same FFmpeg pipeline as the local runner. Production worker access is pinned to the designated project and tasks. Customer rendering has a separate rollout switch.
 - Added tests for session switching, audio playback, no playback before keeping a draft, stale revisions, work isolation, lease expiry, cancellation and duplicate completion.
+- Verification covered 53 automated tests, nine local Chromium journeys, a three-failure recovery test and a disposable live guest draft saved in English, recovered in German and deleted. Local admin delivery used an isolated mailbox and produced a three-minute film with a vertical cut.
+- Trigger.dev version 20261218.5 authenticated successfully. Its automatic five-minute schedule checked in on production. The cloud diagnostic used three public stills, rendered 90 seconds at 1080p and 24 fps, verified H.264, AAC, WebVTT and a matching private download, then removed the test objects. The run took 58 seconds of compute and recorded $0.0099 in usage. The test used no paid AI or production admin login.
 
 ## 18 December 2026 · Automatic narration and one-time film prices
 
