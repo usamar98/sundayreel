@@ -1,9 +1,11 @@
 import { change, cloud, get, list, set } from "./db";
 import { production } from "./domain";
 import type { Project } from "./model";
-import { due } from "./render-jobs";
+import { nextJob, priority } from "./render-jobs";
 import { workerIdentity } from "./worker-identity";
 import { testMailbox } from "./admin-test";
+import { customerRendering, freeWorkerMode } from "./hosted-policy";
+import { availableRenders } from "./hosted-budget";
 
 type Beat = { at: number; trigger?: string };
 
@@ -17,24 +19,20 @@ export function hostedEnabled() {
   );
 }
 
-// Only the isolated test project is enabled on the free worker by default.
-// Customer delivery requires a deliberate rollout with a configured budget.
+// A test draft must still belong to the configured tester, even when every
+// customer can use the queue. A customer flag can never authorize a test.
 export function eligibleForCloud(p: Project) {
   return (
     (p.adminTest
       ? !!p.email && p.email === testMailbox() && !!p.user
-      : process.env.TRIGGER_ENABLE_CUSTOMERS === "1") &&
+      : customerRendering()) &&
     p.expires > Date.now() &&
     !!p.rights
   );
 }
 
 export async function cloudOnline(admin: boolean) {
-  if (
-    !hostedEnabled() ||
-    (!admin && process.env.TRIGGER_ENABLE_CUSTOMERS !== "1")
-  )
-    return false;
+  if (!hostedEnabled() || (!admin && !customerRendering())) return false;
   const beat = await get<Beat>("system", "hosted-worker");
   return !!beat && beat.at > Date.now() - 11 * 60_000;
 }
@@ -46,7 +44,7 @@ export async function pulse(trigger?: string) {
 // Optional animation uses the web app's existing, consent-checked fal
 // credentials. The remote FFmpeg machine never receives provider keys.
 export async function progressMotion(project?: Project) {
-  if (!hostedEnabled()) return;
+  if (!hostedEnabled() || freeWorkerMode()) return;
   const { motionDue, processMotion } = await import("../worker/motion");
   const pending = project
     ? [{ data: project }]
@@ -59,12 +57,15 @@ export async function progressMotion(project?: Project) {
 
 export async function nextRemote() {
   const pending = await list<Project>("project", true);
-  return pending
-    .filter(({ data: p }) => eligibleForCloud(p) && p.jobs.some(due))
-    .sort((a, b) => {
-      const created = (p: Project) => p.jobs.find(due)!.created;
-      return created(a.data) - created(b.data);
-    })[0]?.id;
+  const queue = pending.flatMap(({ id, data: p }) => {
+    const job = eligibleForCloud(p) && nextJob(p);
+    return job ? [{ id, job }] : [];
+  });
+  if (!queue.length) return;
+  const fits = freeWorkerMode() ? await availableRenders() : undefined;
+  return queue
+    .sort((a, b) => priority(a.job, b.job))
+    .find(({ id, job }) => !fits || job.attempts >= 3 || fits(id, job))?.id;
 }
 
 // A short-lived, trigger-only grant avoids a persistent Trigger.dev secret in

@@ -7,6 +7,14 @@ import { empty } from "./timeline";
 export const due = (j: Job) =>
   j.status === "queued" || (j.status === "running" && j.lease < Date.now());
 
+const rank = { final: 0, proof: 1, opening: 2 };
+export const priority = (a: Job, b: Job) =>
+  rank[a.kind] - rank[b.kind] || a.created - b.created;
+
+export function nextJob(p: Project) {
+  return p.jobs.filter(due).sort(priority)[0];
+}
+
 const leaseMs = 240_000;
 export async function claimNext(
   pid: string,
@@ -15,7 +23,7 @@ export async function claimNext(
   const key = token();
   return update(pid, (p) => {
     if (!allowed(p)) return;
-    const j = p.jobs.find(due);
+    const j = nextJob(p);
     if (!j) return;
     if (j.attempts >= 3) {
       j.status = "failed";

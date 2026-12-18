@@ -412,11 +412,12 @@ export default function StudioApp({
   const audio =
     (!first ? voice : undefined) || p.assets.find((a) => first?.voice === a.id);
   const line = first?.line ?? typed;
-  const showVoiceChoice = (p.ai && p.narrator) || !!voiceOf(d);
+  const voiceAvailable = p.ai && p.narrator;
+  const showVoiceChoice = voiceAvailable || !!voiceOf(d);
   const readOpening =
-    !!voiceOf(d) && (first ? canRead(first, p.assets) : !audio);
+    voiceAvailable && !!voiceOf(d) && (first ? canRead(first, p.assets) : !audio);
   const readFull =
-    !!voiceOf(d) && d.scenes.some((scene) => canRead(scene, p.assets));
+    voiceAvailable && !!voiceOf(d) && d.scenes.some((scene) => canRead(scene, p.assets));
   const cut =
     status === "Saved privately" ? withReadings(d, p.readings ?? []) : d;
   const openingTake =
@@ -729,6 +730,12 @@ export default function StudioApp({
           </>
         )}{" "}
         <a href={href("/privacy")}>{t("Storage & deletion")}</a>
+        {!p.local && !p.adminTest && service === "ready" && (
+          <>{" "}{t(
+            "Trigger.dev processes the media you select for your MP4.",
+            "Trigger.dev verarbeitet die für deinen Film ausgewählten Medien.",
+          )}</>
+        )}
       </small>
       <label className="check">
         <input
@@ -1010,7 +1017,7 @@ export default function StudioApp({
                 </>
               )}
               {showVoiceChoice && (
-                <VoiceChoice draft={d} recorded={!!audio} change={fields} />
+                <VoiceChoice draft={d} available={voiceAvailable} recorded={!!audio} change={fields} />
               )}
               {readOpening && <NarrationNotice full={false} />}
               <button
@@ -1079,6 +1086,7 @@ export default function StudioApp({
               {showVoiceChoice && (
                 <VoiceChoice
                   draft={d}
+                  available={voiceAvailable}
                   recorded={!!audio}
                   change={(patch) => {
                     fields(patch);

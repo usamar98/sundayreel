@@ -8,6 +8,7 @@ import {
   progressMotion,
 } from "@/lib/worker-service";
 import { workerIdentity } from "@/lib/worker-identity";
+import { customerRendering, freeWorkerMode } from "@/lib/hosted-policy";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -15,7 +16,11 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const available = await cloudOnline(true).catch(() => false);
   return Response.json(
-    { available },
+    {
+      available,
+      customers: available && customerRendering(),
+      freeMode: freeWorkerMode(),
+    },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }

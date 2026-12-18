@@ -2,6 +2,7 @@ import { isLocale } from "@/lib/locales";
 import { isDeepStrictEqual } from "node:util";
 import { NextRequest, after } from "next/server";
 import { hostedEnabled, wakeWorker, progressMotion } from "@/lib/worker-service";
+import { freeWorkerMode } from "@/lib/hosted-policy";
 import { z } from "zod";
 import { auth, mail, verify, requestTestLink, signOutTest } from "@/lib/auth";
 import { requireTestOwner } from "@/lib/admin-test";
@@ -304,13 +305,17 @@ async function handle(req: NextRequest, action: string) {
           422,
         );
       const hash = version(p.draft, kind === "opening");
-      if (!p.jobs.find((j) => j.hash === hash && j.kind === kind)) {
+      if (!p.jobs.some((j) => j.hash === hash && j.kind === kind && j.status !== "cancelled")) {
+        // Validate limits and required narration before reserving cloud time.
+        schedule(structuredClone(p), kind);
         ensure(
           (await previewService(!!p.adminTest)) === "ready",
           "MP4 rendering is unavailable. Play your browser preview and try rendering later.",
           503,
         );
-        await reserveRender("preview", !!p.adminTest);
+        if (!p.adminTest && freeWorkerMode())
+          await limit("hosted-previews:" + ip, 12, day);
+        await reserveRender(kind, !!p.adminTest, p.id, hash);
       }
       return mutate((p) => {
         ensure(hash === version(p.draft, kind === "opening"));
@@ -404,8 +409,14 @@ async function handle(req: NextRequest, action: string) {
       await cancelCheckout(p, id);
       return {};
     case "retry": {
-      if (p.jobs.find((j) => j.id === id)?.kind === "final")
+      const failed = p.jobs.find((j) => j.id === id);
+      ensure(failed?.status === "failed" && (!failed.order || entitledOrder(p)?.id === failed.order));
+      if (failed.kind === "final")
         await ready(!!p.adminTest);
+      if (hostedEnabled() && freeWorkerMode()) {
+        await limit("hosted-retries:" + ip, 6, day);
+        await reserveRender(failed.kind, !!p.adminTest, p.id, failed.hash);
+      }
       return mutate((p) => {
         const j = p.jobs.find((j) => j.id === id);
         ensure(

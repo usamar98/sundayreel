@@ -606,6 +606,7 @@
   "Project upload limit reached.": "Das Limit für Uploads in diesem Projekt ist erreicht.",
   "Storage is unavailable.": "Der Speicher ist nicht erreichbar.",
   "Preview limit reached. Keep editing with browser playback.": "Die Anzahl der Vorschauen ist ausgeschöpft. Du kannst im Browser weiterarbeiten.",
+  "Rendering capacity is full. Your draft is saved. Keep editing and try again later.": "Die Filmverarbeitung ist gerade ausgelastet. Dein Entwurf ist gespeichert. Du kannst weiterarbeiten und es später erneut versuchen.",
   "Order mismatch.": "Die Bestellung stimmt nicht überein.",
   "Complete or cancel your existing checkout first.": "Schließe deine offene Zahlung ab oder brich sie ab.",
   "Cancel or complete pending checkout first.": "Brich die offene Zahlung ab oder schließe sie zuerst ab.",

@@ -1,4 +1,5 @@
 import { serverLocale } from "@/lib/server-locale";
+import { freeWorkerMode } from "@/lib/hosted-policy";
 import { ArrowUpRight, Film, ImagePlus, AudioLines, Gift } from "lucide-react";
 import { main, sampleLines, samplePath } from "@/lib/catalog";
 import { Featured, HeroFilm } from "./showcase";
@@ -29,6 +30,7 @@ export function Strip() {
 export async function Home({ sixty = false }: { sixty?: boolean }) {
   const { de, t, href } = await serverLocale();
   const motion =
+    !freeWorkerMode() &&
     process.env.REEL_MODE === "cloud" &&
     process.env.ENABLE_AI === "1" &&
     process.env.ENABLE_PHOTO_MOTION === "1" &&

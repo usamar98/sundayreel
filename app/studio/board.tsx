@@ -408,6 +408,7 @@ export function Board({
         {((p.ai && p.narrator) || voiceOf(d)) && (
           <VoiceChoice
             draft={d}
+            available={p.ai && p.narrator}
             showLanguage={false}
             change={(patch) => edit({ ...d, ...patch })}
           />

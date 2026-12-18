@@ -4,6 +4,8 @@ import type { Project } from "./model";
 import { bucket, remove } from "./store";
 import { workerIdentity } from "./worker-identity";
 import { eligibleForCloud, nextRemote, pulse } from "./worker-service";
+import { freeWorkerMode } from "./hosted-policy";
+import { startRender, settleRender } from "./hosted-budget";
 import {
   advance,
   claimNext,
@@ -56,6 +58,16 @@ async function claim(run: string) {
   if (!job) return null;
   const { p, j, key } = job;
   try {
+    if (freeWorkerMode()) await startRender(pid, j, key);
+    if (j.kind === "final")
+      ensure(
+        j.order &&
+          p.orders.some(
+            (order) =>
+              order.id === j.order &&
+              order.status === (p.adminTest ? "test" : "paid"),
+          ),
+      );
     const cut = cutFor(p, j);
     const ids = [
       ...new Set(
@@ -92,6 +104,7 @@ async function claim(run: string) {
     return { key, cut, inputs };
   } catch (e) {
     await failRender(pid, key);
+    if (freeWorkerMode()) await settleRender(key).catch(() => {});
     throw e;
   }
 }
@@ -215,6 +228,7 @@ export async function workerRequest(
     ensure(operation === "failed");
     await failRender(pid, key);
   }
+  if (freeWorkerMode()) await settleRender(key).catch(() => {});
   await recordTime(p, j, lease.started).catch(() => {});
   return {};
 }

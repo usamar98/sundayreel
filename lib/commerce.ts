@@ -8,6 +8,8 @@ import { funded } from "./funding";
 import { ensure, local, cloud, get, set, digest, reserve, day, limit } from "./db";
 import { bucket } from "./store";
 import { cloudOnline } from "./worker-service";
+import { freeWorkerMode } from "./hosted-policy";
+import { holdRender, releaseRender } from "./hosted-budget";
 import {
   event,
   live,
@@ -18,7 +20,7 @@ import {
   update,
   version,
 } from "./projects";
-import type { Order, Project, Session } from "./model";
+import type { Job, Order, Project, Session } from "./model";
 import { projectRequirements } from "./timeline";
 const origin = hostedOrigin(process.env);
 function stripe() {
@@ -42,7 +44,7 @@ async function workerOnline() {
 export async function previewService(admin = false) {
   if (local) return "ready";
   const hosted = await cloudOnline(admin).catch(() => false);
-  if (admin && hosted) return "ready";
+  if (hosted && (admin || freeWorkerMode())) return "ready";
   if (!hosted && !(await workerOnline().catch(() => false))) return "offline";
   const cents = Number(process.env.PREVIEW_RESERVE_CENTS);
   return Number.isFinite(cents) &&
@@ -51,13 +53,17 @@ export async function previewService(admin = false) {
     ? "ready"
     : "unconfigured";
 }
-// The free worker has its own daily limit across all admin drafts. These
-// allowances never cover fal, provider calls, or a customer's checkout.
-export async function reserveRender(kind: "preview" | "export", admin: boolean) {
-  if (admin && await cloudOnline(true)) {
-    return limit("cloud-admin-" + kind, kind === "preview" ? 30 : 5, day);
+export async function reserveRender(
+  kind: Job["kind"], admin: boolean, pid: string, hash: string,
+) {
+  const preview = kind !== "final";
+  if (await cloudOnline(admin)) {
+    if (admin)
+      await limit("cloud-admin-" + (preview ? "preview" : "export"), preview ? 30 : 5, day);
+    if (freeWorkerMode()) return holdRender(pid, kind, hash);
+    if (admin) return;
   }
-  return reserve(Number(kind === "preview" ? process.env.PREVIEW_RESERVE_CENTS : process.env.EXPORT_RESERVE_CENTS));
+  return reserve(Number(preview ? process.env.PREVIEW_RESERVE_CENTS : process.env.EXPORT_RESERVE_CENTS));
 }
 export async function ready(test = false) {
   ensure(
@@ -158,16 +164,28 @@ export async function checkout(
       409,
     );
   }
-  const existing = await update(
+  const needsExport = await update(
     s.pid,
     (p) => {
       verify(p);
-      return p.orders.find((o) => o.hash === hash && editionLocked(o));
+      const prev = entitledOrder(p);
+      if (prev) {
+        const exports = p.jobs.filter((j) => j.order === prev.id);
+        if (exports.some((j) => j.hash === hash)) return false;
+        ensure(
+          exports.length <= orderTerms(prev).revisions &&
+            exports.every((j) => j.status === "ready"),
+          "No further revised export is available.",
+          409,
+        );
+      }
+      // Recover an expired reservation when reopening a pending checkout.
+      return freeWorkerMode() || !p.orders.some((o) => o.hash === hash && editionLocked(o));
     },
     s,
   );
   await ready(test);
-  if (!existing) await reserveRender("export", test);
+  if (needsExport) await reserveRender("final", test, s.pid, hash);
   const { p, o } = await update(
     s.pid,
     (p) => {
@@ -279,8 +297,9 @@ export async function webhook(body: string, signature: string) {
   if (!ref) return;
   const p = await get<Project>("project", ref.pid);
   if (!p) return;
+  const o = p.orders.find((order) => order.id === id);
   ensure(
-    cs.id === p.orders.find((o) => o.id === id)?.session &&
+    o && cs.id === o.session &&
       cs.client_reference_id === id &&
       cs.mode === "payment",
     "Checkout session not ready.",
@@ -298,7 +317,7 @@ export async function webhook(body: string, signature: string) {
   else if (
     e.type === "checkout.session.expired" ||
     e.type === "checkout.session.async_payment_failed"
-  )
+  ) {
     await transition(
       p.id,
       id,
@@ -306,12 +325,16 @@ export async function webhook(body: string, signature: string) {
       cs.amount_total!,
       cs.currency!,
     );
+    if (freeWorkerMode() && o.status === "pending")
+      await releaseRender(p.id, "final", o.hash);
+  }
 }
 export async function cancelCheckout(p: Project, id: string) {
   const o = p.orders.find((o) => o.id === id && o.status === "pending");
   ensure(o);
   if (!local && o.session) await stripe().checkout.sessions.expire(o.session);
   await transition(p.id, id, "expired", o.amount, o.currency ?? "usd");
+  if (freeWorkerMode()) await releaseRender(p.id, "final", o.hash);
 }
 export function metaEvent(journey:string,o:Order){
  const item=conversion(o);

@@ -34,7 +34,7 @@ https://www.scenesofus.com/resume?request=*
 https://www.scenesofus.com/de/fortsetzen?request=*
 ```
 
-- If rendering is offline, check [worker availability](https://www.scenesofus.com/api/worker) and the Trigger.dev production runs. The next check is within five minutes under normal conditions. Hosted admin tests have separate render limits. Customer renders still need `PREVIEW_RESERVE_CENTS`, `EXPORT_RESERVE_CENTS` and `DAILY_CAP_CENTS`.
+- If rendering is offline, check [worker availability](https://www.scenesofus.com/api/worker) and the Trigger.dev production runs. The next check is within five minutes under normal conditions. In [free mode](hosted-worker.md), admin tests and customer renders share one allowance. New paid provider requests are blocked and no separate preview or export reserve is required.
 - Optional AI requires the existing fal configuration. See [the environment template](../.env.example) for narration, animation and colorization settings. No test action enables these features globally.
 
 ## Disable access

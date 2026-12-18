@@ -407,6 +407,12 @@ async function Privacy() {
       <h3>{t("Consent and processing")}</h3>
       <p>
         {t(
+          "When you request an MP4, our video worker on Trigger.dev processes the selected photos, recordings, clips, captions and editing instructions. Temporary links let it read those files and save the finished video in private storage.",
+          "Wenn du eine MP4-Datei anforderst, verarbeitet unser Videodienst auf Trigger.dev die ausgewählten Fotos, Aufnahmen, Clips, Untertitel und Schnittangaben. Über zeitlich begrenzte Links kann er diese Dateien lesen und den fertigen Film im privaten Speicher ablegen.",
+        )}
+      </p>
+      <p>
+        {t(
           "Only adults should organize films. Get permission for every photo, voice and guest contribution, including a guardian’s permission for children. Keep originals private. Public examples are fictional. We don’t train on or advertise with your media.",
         )}
       </p>

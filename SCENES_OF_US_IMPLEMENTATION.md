@@ -1,5 +1,11 @@
 # Scenes of Us implementation and verification
 
+## 18 December 2026 · Customer rendering
+
+- Enabled the hosted renderer for guest openings, storyboard proofs, verified purchases and authorized admin tests. [Vercel free-mode settings](docs/vercel-free-render.env.example) replace old render overrides. The [worker guide](docs/hosted-worker.md) explains the allowance, costs and rollback.
+- Added shared reservations in the existing records table, priority for paid and admin exports, retry accounting, IP limits and an explicit free-mode block on paid providers. No new database table or change to checkout prices.
+- Local checks covered 57 automated tests, nine Chromium journeys, recovery after three failures and the production build. The new guest check decoded a 15-second opening and a 90-second review film, checked the subtitle timing, confirmed duplicate reuse and cross-browser isolation, and deleted the draft.
+
 ## 18 December 2026 · Studio opening and on-demand worker
 
 - Keeping an opening confirms the current saved revision. Listening to AI narration registers real playback. The review and delivery checks remain in place.

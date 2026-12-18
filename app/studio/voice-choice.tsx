@@ -8,11 +8,13 @@ export function VoiceChoice({
   change,
   showLanguage = true,
   recorded = false,
+  available,
 }: {
   draft: Draft;
   change: (patch: Partial<Draft>) => void;
   showLanguage?: boolean;
   recorded?: boolean;
+  available: boolean;
 }) {
   const { t } = useLocale();
   return (
@@ -39,26 +41,35 @@ export function VoiceChoice({
             change({ narration: e.target.value as Draft["narration"] })
           }
         >
-          <option value="female">{t("Female voice", "Weiblich")}</option>
-          <option value="male">{t("Male voice", "Männlich")}</option>
+          <option disabled={!available} value="female">
+            {t("Female voice", "Weiblich")}
+          </option>
+          <option disabled={!available} value="male">
+            {t("Male voice", "Männlich")}
+          </option>
           <option value="off">{t("No AI voice", "Ohne KI")}</option>
         </select>
       </label>
       <small>
-        {recorded
+        {!available
           ? t(
-              "Your recording plays here. The narrator can read other scenes without recordings.",
-              "Hier hörst du deine Aufnahme. Die KI-Stimme kann andere Szenen ohne Aufnahme vorlesen.",
+              "New AI readings are unavailable. Keep your saved takes or choose “No AI voice” to use music, captions and your own recordings.",
+              "Neue KI-Aufnahmen sind gerade nicht verfügbar. Behalte deine gespeicherten Aufnahmen oder wähle „Ohne KI“ für Musik, Untertitel und eigene Aufnahmen.",
             )
-          : voiceOf(draft)
+          : recorded
             ? t(
-                "The narrator reads your words as written. Your recordings always take priority.",
-                "Die Stimme liest deinen Text unverändert vor. Deine Aufnahmen haben immer Vorrang.",
+                "Your recording plays here. The narrator can read other scenes without recordings.",
+                "Hier hörst du deine Aufnahme. Die KI-Stimme kann andere Szenen ohne Aufnahme vorlesen.",
               )
-            : t(
-                "Keep your captions, music and any recordings.",
-                "Untertitel, Musik und eigene Aufnahmen bleiben erhalten.",
-              )}
+            : voiceOf(draft)
+              ? t(
+                  "The narrator reads your words as written. Your recordings always take priority.",
+                  "Die Stimme liest deinen Text unverändert vor. Deine Aufnahmen haben immer Vorrang.",
+                )
+              : t(
+                  "Keep your captions, music and any recordings.",
+                  "Untertitel, Musik und eigene Aufnahmen bleiben erhalten.",
+                )}
       </small>
     </div>
   );

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cloud, ensure, Problem } from "./db";
+import { freeWorkerMode } from "./hosted-policy";
 
 export const falModels = {
   story: "openrouter/router",
@@ -12,7 +13,7 @@ export const falModels = {
 
 export function falEnabled() {
   return (
-    cloud && process.env.ENABLE_AI === "1" && !!process.env.FAL_KEY?.trim()
+    cloud && !freeWorkerMode() && process.env.ENABLE_AI === "1" && !!process.env.FAL_KEY?.trim()
   );
 }
 export function motionEnabled() {
@@ -56,6 +57,7 @@ export class FalError extends Problem {
 // Only server-defined destinations get an API key. Never follow provider
 // redirects, use client-supplied model paths or log requests and results.
 async function request(url: string, body?: object, timeout = 30000) {
+  ensure(!freeWorkerMode(), unavailable, 503);
   const key = process.env.FAL_KEY?.trim();
   ensure(key, unavailable, 503);
   try {
