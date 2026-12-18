@@ -77,6 +77,14 @@ test("personal preview, review, checkout, watch and delete", async ({
     speech ? "Preview free with AI voice" : "Preview my film free",
   ).click();
   await expect(page.getByLabel("Opening line")).toHaveValue(memory);
+  if (speech) {
+    const audio = page.locator("audio[controls]").first();
+    const played = page.waitForResponse("**/api/played", { timeout: 15000 });
+    await audio.evaluate((a) => (a as HTMLAudioElement).play());
+    expect((await played).status()).toBe(200);
+    await expect(btn("Keep this opening")).toBeEnabled();
+    await audio.evaluate((a) => (a as HTMLAudioElement).pause());
+  }
   await page.getByText("Crop & color").click();
   await expect(page.getByLabel("Zoom")).toBeEnabled();
   await page.getByLabel("Zoom").press("ArrowRight");

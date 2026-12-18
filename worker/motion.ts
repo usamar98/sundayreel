@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { providersAllowed } from "../lib/admin-test";
 import { activeTerms, assetCapacity } from "../lib/catalog";
 import { ensure, reserve, token } from "../lib/db";
 import { update, usage } from "../lib/projects";
@@ -27,7 +28,7 @@ export async function processMotion(pid: string, enabled = motionEnabled()) {
     if (
       (j.status === "running" && !j.request) ||
       Date.now() - j.created > 45 * 60000 ||
-      !enabled
+      !enabled || !providersAllowed(p)
     ) {
       j.status = "failed";
       return;
@@ -62,7 +63,7 @@ export async function processMotion(pid: string, enabled = motionEnabled()) {
           (s) => s.id === job.scene && s.photo === job.photo,
         );
         ensure(
-          p.kept &&
+          providersAllowed(p) && p.kept &&
             p.email &&
             p.rights &&
             !p.demo &&

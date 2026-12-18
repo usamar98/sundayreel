@@ -11,14 +11,14 @@ ENABLE_ADMIN_TEST_MODE=1
 ADMIN_TEST_EMAIL=REPLACE_WITH_YOUR_EMAIL
 ```
 
-Redeploy the production branch after saving. The test route is disabled by default. There is no new SQL migration, Stripe product, callback or public client key. Keep customer payment settings unchanged. Deploy this same revision to the existing media worker for consistent edition handling and accounting. The worker does not need the two admin variables.
+Redeploy the production branch after saving. The test route is disabled by default. There is no new SQL migration, Stripe product, callback or public client key. Keep customer payment settings unchanged. The [hosted renderer](hosted-worker.md) verifies its identity with short-lived Trigger.dev tokens. Leave both admin variables on the website only.
 
 ## Test a film
 
 1. Visit [English Studio](https://www.scenesofus.com/studio?admin=1) or [German Studio](https://www.scenesofus.com/de/studio?admin=1). Use a private window on a trusted device. Enter your configured email and choose **Send sign-in link**. The response deliberately hides which address is allowed.
-2. Open the email in the browser where you want to test and select **Confirm email and open film**. Each link works once and expires after 15 minutes. The admin session lasts up to eight hours. Normal Studio and My films keep their own customer sessions.
+2. Open the email in the browser where you want to test and select **Confirm email and open film**. Each link works once and expires after 15 minutes. The admin session lasts up to eight hours. The plain Studio URL resumes your verified test session. Use **Open regular Studio** for your separate customer project. Use **Return to admin test** to switch back.
 3. Confirm the **Admin test · No payment** banner and zero balance. If you see a normal price or a Stripe checkout, stop and reopen the admin link.
-4. Select Portrait (90 seconds), Family film (120 seconds) or Keepsake (180 seconds). Keepsake includes the widest feature set, including the timeline, offline book and vertical export. Use sample photos or files you have permission to use. Play the opening, continue to the storyboard, complete the edition's requirements and play the rendered preview.
+4. Select Portrait (90 seconds), Family film (120 seconds) or Keepsake (180 seconds). Keepsake includes the widest feature set, including the timeline, offline book and vertical export. Use sample photos or files you have permission to use. You can keep a saved opening even while the MP4 is rendering. Add the required photos and captions to the storyboard, then play the rendered full preview.
 5. Confirm the review and choose **Generate as admin**. The worker renders the real final movie. Download it and open its private gift link in a separate browser to check playback, downloads, replies and the book. Only share disposable test content with authorized testers.
 6. Choose **Sign out of test** to end this browser's admin session. The next sign-in returns to the same active test film. Download anything you want to keep before using **Delete project** to remove that film and its private links. Sign in again for a fresh project or another edition.
 
@@ -34,7 +34,7 @@ https://www.scenesofus.com/resume?request=*
 https://www.scenesofus.com/de/fortsetzen?request=*
 ```
 
-- If rendering is offline, start the existing video worker connected to the same database and storage. Check `PREVIEW_RESERVE_CENTS`, `EXPORT_RESERVE_CENTS` and `DAILY_CAP_CENTS`. A zero checkout amount still requires configured render reserves.
+- If rendering is offline, check [worker availability](https://www.scenesofus.com/api/worker) and the Trigger.dev production runs. The next check is within five minutes under normal conditions. Hosted admin tests have separate render limits. Customer renders still need `PREVIEW_RESERVE_CENTS`, `EXPORT_RESERVE_CENTS` and `DAILY_CAP_CENTS`.
 - Optional AI requires the existing fal configuration. See [the environment template](../.env.example) for narration, animation and colorization settings. No test action enables these features globally.
 
 ## Disable access

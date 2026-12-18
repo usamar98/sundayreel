@@ -83,6 +83,14 @@ test("isolated email login, private admin render, delivery and sign-out", async 
     ).toBe(false);
   };
   await login();
+  await page.goto("/studio");
+  await expect(page).toHaveURL(/\/studio\?admin=1$/);
+  await expect(page.locator(".adminTools")).toBeVisible();
+  await btn("Open regular Studio").click();
+  await expect(btn("Return to admin test")).toBeVisible();
+  expect((await (await post("state", {}, false)).json()).id).toBe(owner.id);
+  await btn("Return to admin test").click();
+  await expect(page.getByText("Admin test · No payment")).toBeVisible();
   let p = await call("state");
   expect(p.id).not.toBe(owner.id);
   expect(p).toMatchObject({
@@ -143,8 +151,18 @@ test("isolated email login, private admin render, delivery and sign-out", async 
   d.scenes.at(-1)!.chapter = "Dedication";
   d.scenes.forEach((s) => (s.approved = true));
   p = await call("save", { draft: d, revision: p.revision });
-  await call("played");
-  await call("keep");
+  await page.reload();
+  await expect(btn("Keep this opening")).toBeEnabled();
+  expect((await post("keep", { revision: p.revision - 1 })).status()).toBe(409);
+  const events: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/played")) events.push(r.url());
+  });
+  await btn("Keep this opening").click();
+  await expect(
+    page.getByText("Your storyboard", { exact: false }).first(),
+  ).toBeVisible();
+  expect(events).toHaveLength(0);
   const data = { hash: p.hash, expected: { amount: 0, currency: "usd" } };
   expect((await post("admin-export", data)).status()).toBe(409);
   // Reload the draft after the fixture uploads. Hash-only navigation keeps

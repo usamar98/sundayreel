@@ -21,13 +21,10 @@ export default async function Studio({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  if ((await searchParams).admin === "1") {
-    const active = !!testMailbox();
-    if (
-      !active ||
-      !(await auth("owner", false, "admin-test").catch(() => null))
-    )
-      return <AdminLogin active={active} />;
-  }
-  return <StudioApp />;
+  const active = !!testMailbox();
+  const hasAdminSession =
+    active && !!(await auth("owner", false, "admin-test").catch(() => null));
+  if ((await searchParams).admin === "1" && !hasAdminSession)
+    return <AdminLogin active={active} />;
+  return <StudioApp hasAdminSession={hasAdminSession} />;
 }

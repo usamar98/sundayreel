@@ -5,8 +5,9 @@ import { quote, planName, orderTerms, brand, editionLocked } from "./catalog";
 import { requireTestOwner } from "./admin-test";
 import {eligible,conversion} from "./measurement-server";
 import { funded } from "./funding";
-import { ensure, local, cloud, get, set, digest, reserve } from "./db";
+import { ensure, local, cloud, get, set, digest, reserve, day, limit } from "./db";
 import { bucket } from "./store";
+import { cloudOnline } from "./worker-service";
 import {
   event,
   live,
@@ -38,9 +39,11 @@ async function workerOnline() {
 }
 // Do not spend the preview budget or queue a job no worker can pick up.
 // Local development also supports running the worker manually with --once.
-export async function previewService() {
+export async function previewService(admin = false) {
   if (local) return "ready";
-  if (!(await workerOnline().catch(() => false))) return "offline";
+  const hosted = await cloudOnline(admin).catch(() => false);
+  if (admin && hosted) return "ready";
+  if (!hosted && !(await workerOnline().catch(() => false))) return "offline";
   const cents = Number(process.env.PREVIEW_RESERVE_CENTS);
   return Number.isFinite(cents) &&
     cents > 0 &&
@@ -48,9 +51,17 @@ export async function previewService() {
     ? "ready"
     : "unconfigured";
 }
+// The free worker has its own daily limit across all admin drafts. These
+// allowances never cover fal, provider calls, or a customer's checkout.
+export async function reserveRender(kind: "preview" | "export", admin: boolean) {
+  if (admin && await cloudOnline(true)) {
+    return limit("cloud-admin-" + kind, kind === "preview" ? 30 : 5, day);
+  }
+  return reserve(Number(kind === "preview" ? process.env.PREVIEW_RESERVE_CENTS : process.env.EXPORT_RESERVE_CENTS));
+}
 export async function ready(test = false) {
   ensure(
-    await workerOnline(),
+    (await cloudOnline(test)) || (await workerOnline()),
     "Rendering is offline. Your film is saved. Try again when the worker is available.",
     503,
   );
@@ -156,7 +167,7 @@ export async function checkout(
     s,
   );
   await ready(test);
-  if (!existing) await reserve(Number(process.env.EXPORT_RESERVE_CENTS));
+  if (!existing) await reserveRender("export", test);
   const { p, o } = await update(
     s.pid,
     (p) => {

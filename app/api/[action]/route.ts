@@ -1,10 +1,11 @@
 import { isLocale } from "@/lib/locales";
 import { isDeepStrictEqual } from "node:util";
-import { NextRequest } from "next/server";
+import { NextRequest, after } from "next/server";
+import { hostedEnabled, wakeWorker, progressMotion } from "@/lib/worker-service";
 import { z } from "zod";
 import { auth, mail, verify, requestTestLink, signOutTest } from "@/lib/auth";
 import { requireTestOwner } from "@/lib/admin-test";
-import { Problem, ensure, local, limit, reserve, day } from "@/lib/db";
+import { Problem, ensure, local, limit, day } from "@/lib/db";
 import {
   event,
   studio,
@@ -20,6 +21,7 @@ import {
   cancelCheckout,
   checkout,
   previewService,
+  reserveRender,
   ready,
   webhook,
 } from "@/lib/commerce";
@@ -197,7 +199,10 @@ async function handle(req: NextRequest, action: string) {
             })
           : p;
       if (!current.revision) await event(current, "start", {}, current.id);
-      return { ...studio(current), previewService: await previewService() };
+      if (hostedEnabled() && current.motions?.some((m) =>
+        (m.status === "queued" || m.status === "running") && m.lease <= Date.now()))
+        after(() => progressMotion(current).catch(() => {}));
+      return { ...studio(current), previewService: await previewService(!!current.adminTest) };
     }
     case "admin-ai":
       return mutate((v) => {
@@ -213,8 +218,11 @@ async function handle(req: NextRequest, action: string) {
       });
     case "restore":
       return restoration(p, s, b);
-    case "motion":
-      return motionAction(p, s, b);
+    case "motion": {
+      const result = await motionAction(p, s, b);
+      if (hostedEnabled() && b.operation === "animate") after(() => progressMotion().catch(() => {}));
+      return result;
+    }
     case "ai":
       return generate(p, s, b);
     case "narration":
@@ -298,11 +306,11 @@ async function handle(req: NextRequest, action: string) {
       const hash = version(p.draft, kind === "opening");
       if (!p.jobs.find((j) => j.hash === hash && j.kind === kind)) {
         ensure(
-          (await previewService()) === "ready",
+          (await previewService(!!p.adminTest)) === "ready",
           "MP4 rendering is unavailable. Play your browser preview and try rendering later.",
           503,
         );
-        await reserve(Number(process.env.PREVIEW_RESERVE_CENTS));
+        await reserveRender("preview", !!p.adminTest);
       }
       return mutate((p) => {
         ensure(hash === version(p.draft, kind === "opening"));
@@ -325,9 +333,18 @@ async function handle(req: NextRequest, action: string) {
     }
     case "keep":
       return mutate((p) => {
+        // Keeping a draft is independent of playback analytics. Older tabs
+        // confirmed playback without sending a revision.
         ensure(
-          p.previewed && p.draft.scenes[0]?.line,
-          "Play your opening and check its caption first.",
+          b.revision === undefined ? !!p.previewed : b.revision === p.revision,
+          "This draft has changed in another tab. Reload before editing.",
+          409,
+        );
+        const first = p.draft.scenes[0];
+        ensure(
+          p.rights && p.draft.name.trim() && first?.line.trim() &&
+            p.assets.some((a) => a.id === first.photo && a.kind === "photo" && !a.guest),
+          "Add a name, photo and opening line first.",
           422,
         );
         p.kept = true;
@@ -413,7 +430,11 @@ async function handle(req: NextRequest, action: string) {
 }
 export async function POST(req: NextRequest, { params }: Ctx) {
   try {
-    return Response.json(await handle(req, (await params).action), {
+    const { action } = await params;
+    const result = await handle(req, action);
+    if (hostedEnabled() && ["preview", "admin-export", "retry", "checkout", "webhook"].includes(action))
+      after(() => wakeWorker().catch(() => {}));
+    return Response.json(result, {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (e) {

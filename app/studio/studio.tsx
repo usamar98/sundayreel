@@ -74,7 +74,11 @@ const date = (n: number, locale: string) =>
     day: "numeric",
     year: "numeric",
   });
-export default function StudioApp() {
+export default function StudioApp({
+  hasAdminSession,
+}: {
+  hasAdminSession: boolean;
+}) {
   const { locale, de, t, href } = useLocale();
   const [p, set] = useState<Studio>(),
     [d, display] = useState<Draft>(),
@@ -228,6 +232,12 @@ export default function StudioApp() {
     let active = true;
     const q = new URLSearchParams(location.search),
       hash = location.hash;
+    // Hashes identify explicit owner links (resume, checkout return, review).
+    // Only a plain visit may resume a verified test session.
+    if (hasAdminSession && !location.search && !hash) {
+      location.replace(href("/studio?admin=1"));
+      return;
+    }
     const sample = q.get("sample") === "1";
     const example =
       films.find((f) => f.slug === q.get("template")) ??
@@ -626,7 +636,8 @@ export default function StudioApp() {
     (!j || j.status === "queued") ? (
       <p role="status">
         {t(
-          "MP4 rendering is unavailable. Play your browser preview and try rendering later.",
+          "MP4 rendering is unavailable. You can keep your opening and edit the storyboard. A rendered preview is required before export.",
+          "Der MP4-Export ist zurzeit nicht verfügbar. Du kannst den Anfang behalten und das Storyboard bearbeiten. Für den Export brauchst du eine gerenderte Vorschau.",
         )}
       </p>
     ) : j?.status === "failed" ? (
@@ -756,8 +767,36 @@ export default function StudioApp() {
         </div>
       </header>
       <main className="work wrap">
+        {hasAdminSession && !p.adminTest && (
+          <aside className="adminTools">
+            <strong>
+              {t(
+                "Regular Studio · Standard checkout",
+                "Normales Studio · Reguläre Bezahlung",
+              )}
+            </strong>
+            <button
+              className="plain"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await flush();
+                  location.assign(href("/studio?admin=1"));
+                })
+              }
+            >
+              {t("Return to admin test", "Zurück zum Admin-Test")}
+            </button>
+          </aside>
+        )}
         {p.adminTest && (
           <AdminTools
+            regular={() =>
+              run(async () => {
+                await flush();
+                location.assign(href("/studio?customer=1"));
+              })
+            }
             {...{ p, busy, service }}
             tier={d.tier}
             choose={
@@ -1052,6 +1091,7 @@ export default function StudioApp() {
                   controls
                   aria-label={t("AI narration")}
                   src={media(openingTake)}
+                  onPlaying={playedOpening}
                 />
               )}
               {p.narrator &&
@@ -1161,16 +1201,28 @@ export default function StudioApp() {
                   ? t("Preview with AI voice", "Vorschau mit KI-Stimme")
                   : t("Render these changes")}
               </button>
+              {!line.trim() ? (
+                <small role="status">
+                  {t(
+                    "Write an opening line to continue.",
+                    "Schreib einen ersten Satz, um fortzufahren.",
+                  )}
+                </small>
+              ) : readOpening && !openingTake ? (
+                <small role="status">
+                  {t(
+                    "Preview the updated voice now or keep editing and prepare it during film review.",
+                    "Hör dir die neue Stimme jetzt an oder bearbeite den Film weiter und erstelle die Stimme bei der Filmvorschau.",
+                  )}
+                </small>
+              ) : null}
               <button
                 className="btn"
-                disabled={
-                  !heard || !line.trim() || (readOpening && !openingTake)
-                }
+                disabled={!line.trim()}
                 onClick={() =>
                   run(async () => {
                     await flush();
-                    await api("played");
-                    reset(await api("keep"));
+                    reset(await api("keep", { revision: rev.current }));
                     next("board");
                   })
                 }

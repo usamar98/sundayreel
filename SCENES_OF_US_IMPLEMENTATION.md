@@ -1,5 +1,12 @@
 # Scenes of Us implementation and verification
 
+## 18 December 2026 · Studio opening and on-demand worker
+
+- Keeping an opening confirms the current saved revision. Listening to AI narration registers real playback. The review and delivery checks remain in place.
+- An authenticated admin visiting bare Studio resumes the separate test project. Explicit sample links, recovery links and customer checkout returns keep their own context.
+- The [Trigger.dev worker](docs/hosted-worker.md) uses the same FFmpeg pipeline as the local runner. Production worker access is pinned to the designated project and tasks. Customer rendering has a separate rollout switch.
+- Added tests for session switching, audio playback, no playback before keeping a draft, stale revisions, work isolation, lease expiry, cancellation and duplicate completion.
+
 ## 18 December 2026 · Automatic narration and one-time film prices
 
 - New cloud drafts use a female narrator when fal narration is configured. Customers can select male, female or no AI voice and choose English or German. The preview action discloses the transfer of written text. The service skips personal recordings, clips with audio and muted scenes. Approved narration stays in the private project and is reused for delivery.

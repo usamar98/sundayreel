@@ -100,6 +100,7 @@ export function AdminTools({
   busy,
   toggle,
   logout,
+  regular,
   service,
 }: {
   p: Studio;
@@ -108,6 +109,7 @@ export function AdminTools({
   busy: boolean;
   toggle: (value: boolean) => void;
   logout: () => void;
+  regular: () => void;
   service: "ready" | "offline" | "unconfigured";
 }) {
   const { t, locale } = useLocale();
@@ -117,6 +119,9 @@ export function AdminTools({
         <strong>
           {t("Admin test · No payment", "Admin-Test · Ohne Zahlung")}
         </strong>
+        <button className="plain" disabled={busy} onClick={regular}>
+          {t("Open regular Studio", "Normales Studio öffnen")}
+        </button>
         <button className="plain" disabled={busy} onClick={logout}>
           {t("Sign out of test", "Vom Test abmelden")}
         </button>
@@ -159,8 +164,8 @@ export function AdminTools({
         )}
         <small>
           {t(
-            "Real renders use your worker and storage. Keep test links private.",
-            "Echte Exporte nutzen deinen Worker und Speicher. Halte Testlinks privat.",
+            "The hosted worker uses Trigger.dev to process this cut and its selected media. Keep test links private.",
+            "Der Online-Worker verarbeitet diesen Schnitt und die ausgewählten Medien über Trigger.dev. Halte Testlinks privat.",
           )}
         </small>
       </div>
@@ -168,8 +173,8 @@ export function AdminTools({
         <small role="status">
           {service === "offline"
             ? t(
-                "Video worker offline. Start the worker before rendering.",
-                "Video-Worker offline. Starte den Worker vor dem Export.",
+                "No worker has checked in. Retry the preview in five minutes or check the Trigger.dev runs.",
+                "Kein Worker hat sich gemeldet. Versuche die Vorschau in fünf Minuten erneut oder prüfe die Läufe auf Trigger.dev.",
               )
             : t(
                 "Check the preview reserve and daily budget before rendering.",

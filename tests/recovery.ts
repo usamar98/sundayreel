@@ -24,7 +24,7 @@ async function run() {
     if (i) p.draft.scenes[i].hold = 10;
   }
   const order = newOrder(p);
-  settle(p, order.id, "paid", 3900, "usd");
+  settle(p, order.id, "paid", order.amount, order.currency ?? "usd");
   await set("project", p.id, p);
   function runWorker(fail = false) {
     const res = spawnSync(

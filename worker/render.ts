@@ -65,6 +65,7 @@ type Options = {
   d: Draft;
   dir: string;
   height: number;
+  uploadLimit?: number;
   vertical?: boolean;
   files: Map<string, string>;
   signal?: AbortSignal;
@@ -80,6 +81,7 @@ export async function render({
   d,
   dir,
   height,
+  uploadLimit,
   files,
   vertical,
   signal,
@@ -189,6 +191,16 @@ export async function render({
       "4",
       "-crf",
       h > 720 ? "18" : h >= 720 ? "20" : "21",
+      // Keep long cloud cuts within the storage limit. Leave headroom for
+      // the 192 kbit/s audio, container overhead and encoder buffer.
+      ...(uploadLimit
+        ? [
+            "-maxrate",
+            Math.floor((uploadLimit * 8) / total / 1000 - 230) + "k",
+            "-bufsize",
+            "3000k",
+          ]
+        : []),
       "-pix_fmt",
       "yuv420p",
       "-g",

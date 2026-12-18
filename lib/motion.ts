@@ -1,4 +1,5 @@
 import { providersAllowed } from "./admin-test";
+import { cloudOnline } from "./worker-service";
 import { activeTerms, assetCapacity, limits } from "./catalog";
 import { day, ensure, get, limit, token } from "./db";
 import { motionEnabled } from "./fal";
@@ -48,7 +49,7 @@ export async function motionAction(
   );
   const beat = await get<{ at: number; motion?: boolean }>("system", "worker");
   ensure(
-    beat?.motion && beat.at > Date.now() - 45000,
+    (beat?.motion && beat.at > Date.now() - 45000) || (await cloudOnline(!!p.adminTest)),
     "Photo animation is offline. Your film is saved.",
     503,
   );

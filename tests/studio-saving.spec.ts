@@ -28,6 +28,9 @@ test("browser playback remains usable while MP4 rendering is unavailable", async
   await expect(page.getByAltText("Your opening")).toBeVisible();
   await page.getByRole("button", { name: "Preview my film free" }).click();
   await expect(page.getByText(/MP4 rendering is unavailable/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Keep this opening" }),
+  ).toBeEnabled();
   await page.getByRole("button", { name: "Play preview", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Pause preview", exact: true }),
