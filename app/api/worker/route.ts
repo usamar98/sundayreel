@@ -3,15 +3,16 @@ import { verifyWorker } from "@/lib/worker-auth";
 import { workerRequest } from "@/lib/hosted-render";
 import {
   cloudOnline,
+  directorOnline,
   hostedEnabled,
   wakeWorker,
   progressMotion,
 } from "@/lib/worker-service";
 import { workerIdentity } from "@/lib/worker-identity";
 import { customerRendering, freeWorkerMode } from "@/lib/hosted-policy";
-import { motionOptions, narrationEnabled } from "@/lib/film-ai";
+import { directorEnabled, motionOptions, narrationEnabled } from "@/lib/film-ai";
 
-export const maxDuration = 60;
+export const maxDuration = 180;
 export const dynamic = "force-dynamic";
 
 export async function GET() {
@@ -23,6 +24,8 @@ export async function GET() {
       freeMode: freeWorkerMode(),
       paidMotion: motionOptions(),
       paidNarration: narrationEnabled(),
+      directorWorker: available && await directorOnline().catch(() => false),
+      directorDurations: [90,120,180].filter(seconds => directorEnabled(seconds)),
     },
     { headers: { "Cache-Control": "private, no-store" } },
   );
@@ -41,7 +44,7 @@ export async function POST(req: Request) {
   try {
     if (
       !req.headers.get("content-type")?.startsWith("application/json") ||
-      Number(req.headers.get("content-length") ?? 0) > 12000
+      Number(req.headers.get("content-length") ?? 0) > 49000
     )
       return deny();
     const input = await req.json();

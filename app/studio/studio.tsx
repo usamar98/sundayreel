@@ -47,6 +47,7 @@ import {
 } from "@/lib/timeline";
 import type { Studio } from "@/lib/model";
 import { AdminTools } from "./admin";
+import { DirectorPanel } from "./director";
 import { Logo } from "../ui";
 import {
   BrowserCut,
@@ -415,6 +416,7 @@ export default function StudioApp({
   );
   const latestJob = finals.at(-1);
   const finishing = !!paid?.finishWithAI && !latestJob;
+  const filming = p.jobs.some(j => j.director && (j.status === "queued" || j.status === "running"));
   const audio =
     (!first ? voice : undefined) || p.assets.find((a) => first?.voice === a.id);
   const line = first?.line ?? typed;
@@ -536,7 +538,7 @@ export default function StudioApp({
     retry(undefined);
   }
   const files = (f: File[]) => run(() => add(f));
-  const preview = async (full: boolean) => {
+  const preview = async (full: boolean, director = false) => {
     const started = performance.now();
     await flush();
     const revision = rev.current;
@@ -595,6 +597,18 @@ export default function StudioApp({
       } finally {
         if (!dirty.current) say("Saved privately");
       }
+    }
+    if (director) {
+      try {
+        await api("director", {
+          permission: true,
+          revision,
+          retry: p.jobs.find((j) => j.director && j.status === "failed")?.id,
+        });
+      } finally {
+        await refresh();
+      }
+      return;
     }
     if (!full) {
       mark(started);
@@ -1346,7 +1360,7 @@ export default function StudioApp({
                 {readFull && <NarrationNotice full />}
                 <button
                   className="btn"
-                  disabled={busy || !!needs.length}
+                  disabled={busy || filming || !!needs.length}
                   onClick={() => run(() => preview(true))}
                 >
                   {readFull
@@ -1354,11 +1368,27 @@ export default function StudioApp({
                         "Preview film with AI voice",
                         "Film mit KI-Stimme ansehen",
                       )
-                    : t("Watch full storyboard")}{" "}
+                    : p.director ? t("Review the photo film", "Fotofilm prüfen") : t("Watch full storyboard")}{" "}
                   <ArrowRight size={18} />
                 </button>
               </div>
             </section>
+            <DirectorPanel
+              key={p.hash}
+              p={p}
+              d={d}
+              seconds={stats.seconds}
+              busy={busy}
+              ready={!needs.length && status === "Saved privately"}
+              narrated={readFull}
+              generate={() => run(() => preview(true, true))}
+              approve={(id) => run(async () => {
+                await flush();
+                await api("accept-director", { id, approved: true });
+                await refresh();
+                next("delivery");
+              })}
+            />
             {paid && (
               <button className="plain" onClick={() => next("delivery")}>
                 {finishing ? t("Back to export options", "Zurück zum Export") : t("Return to your finished film")}
@@ -1467,7 +1497,10 @@ export default function StudioApp({
                     checked={finishWithAI}
                     onChange={e => chooseFinishing(e.target.checked)}
                   />
-                  {t(
+                  {p.offerDirector ? t(
+                    "Let me create and review a fully AI-generated film after payment. Leave unchecked for automatic delivery of the photo film.",
+                    "Ich möchte nach der Zahlung einen vollständigen KI-Film erstellen und vor der Freigabe prüfen können. Für die automatische Lieferung des Fotofilms lass das Feld frei.",
+                  ) : t(
                     "Let me add optional AI motion or narration after payment. I’ll review the result before my first export. Leave unchecked for automatic delivery.",
                     "Ich möchte nach der Zahlung auf Wunsch Fotos animieren oder eine KI-Stimme hinzufügen. Vor dem ersten Export prüfe ich den Film noch einmal. Für die automatische Lieferung das Feld frei lassen.",
                   )}
@@ -1612,20 +1645,25 @@ export default function StudioApp({
             )}
             {finishing && (
               <div className="sheet stack">
-                <p>{p.filmVoice || p.motionEnabled ? t(
+                <p>{p.director || p.jobs.some(j => j.director) ? t(
+                  "Payment confirmed. Open the storyboard to generate or review your full AI film. You can also export the original photo film.",
+                  "Zahlung bestätigt. Im Storyboard kannst du deinen KI-Film erstellen oder prüfen. Du kannst auch den ursprünglichen Fotofilm exportieren.",
+                ) : p.filmVoice || p.motionEnabled ? t(
                   "Payment confirmed. Open the storyboard to choose a narrator or animate individual photos. Review your changes before exporting. Your original cut is also ready to export.",
                   "Zahlung bestätigt. Im Storyboard kannst du eine Stimme wählen oder einzelne Fotos animieren. Prüfe die Änderungen vor dem Export. Du kannst auch deine ursprüngliche Fassung exportieren.",
                 ) : t(
                   "Payment confirmed. AI tools are unavailable right now. You can export your approved film immediately or return later.",
                   "Zahlung bestätigt. Die KI-Funktionen sind gerade nicht verfügbar. Du kannst deinen freigegebenen Film sofort exportieren oder später zurückkommen.",
                 )}</p>
-                {(p.filmVoice || p.motionEnabled) && (
+                {(p.filmVoice || p.motionEnabled || p.director || p.jobs.some(j => j.director)) && (
                   <button className="btn" disabled={busy} onClick={() => {
-                    if (p.filmVoice && !d.narration) fields({ narration: "female" });
+                    if (p.filmVoice && !d.narration && !p.jobs.some(j => j.director)) fields({ narration: "female" });
                     next("board");
-                  }}>{t("Choose motion & voice", "Animation und Stimme wählen")}</button>
+                  }}>{p.director || p.jobs.some(j => j.director)
+                    ? t("Open AI film options", "KI-Filmoptionen öffnen")
+                    : t("Choose motion & voice", "Animation und Stimme wählen")}</button>
                 )}
-                <button className="plain" disabled={busy} onClick={() => run(async () => {
+                <button className="plain" disabled={busy || filming} onClick={() => run(async () => {
                   await flush();
                   await api("export-original");
                   await refresh();

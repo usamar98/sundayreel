@@ -2,6 +2,7 @@ import type { Asset, Draft } from "./timeline";
 import type { Attribution } from "./measurement";
 import type { Tier,Terms,Currency,Market } from "./catalog";
 export type Job = {
+  director?: { seconds: number; started?: number };
   id: string;
   hash: string;
   kind: "opening" | "proof" | "final";
@@ -156,6 +157,8 @@ export type Studio = Pick<
   adminAI?: boolean;
   adminAIAvailable?: boolean;
   filmVoice?: boolean;
+  director?: boolean;
+  offerDirector?: boolean;
   offerFilmAI?: boolean;
   motionModels?: ("minimax" | "muse")[];
   local: boolean;

@@ -10,6 +10,7 @@ export async function* footage(
   height: number,
   seconds: number,
   signal?: AbortSignal,
+  cover = false,
 ) {
   const dimensions = width + ":" + height;
   const child = spawn(
@@ -28,6 +29,7 @@ export async function* footage(
       String(seconds),
       "-an",
       "-vf",
+      cover ? "setpts=PTS-STARTPTS,fps=24,scale="+dimensions+":force_original_aspect_ratio=increase,crop="+dimensions :
       "fps=24,scale=" +
         dimensions +
         ":force_original_aspect_ratio=decrease,pad=" +
@@ -39,7 +41,7 @@ export async function* footage(
       "rawvideo",
       "pipe:1",
     ],
-    { windowsHide: true, signal, timeout: 180000 },
+    { windowsHide: true, signal, timeout: cover ? 800000 : 180000 },
   );
   let failed = false;
   const exit = new Promise<void>((resolve) => {

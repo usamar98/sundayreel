@@ -11,6 +11,7 @@ playwright-report/
 .seo-cache/
 supabase/.temp/
 tmp/
+worker/assets/director-client.js
 
 # Local campaign budgets and generated review materials
 docs/acquisition.md

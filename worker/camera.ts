@@ -204,6 +204,7 @@ async function typeLayer(w: number, h: number, value: string, title = false) {
 
 type View = { picture: Draw; caption: Image | null };
 type Film = {
+  directorFile?: string;
   d: Draft;
   files: Map<string, string>;
   cuts: Shot[];
@@ -215,6 +216,7 @@ type Film = {
 };
 
 export async function* frames({
+  directorFile,
   d,
   files,
   cuts,
@@ -236,6 +238,30 @@ export async function* frames({
     ctx.drawImage(img, 0, top);
     ctx.globalAlpha = 1;
   };
+  // Director is one continuous source. Preserve its actual motion across
+  // caption boundaries, including the short portrait edition. Fail closed
+  // on a truncated recording rather than filling missing frames with photos.
+  if(directorFile){
+    const stream=footage(directorFile,w,h,total,signal,true);
+    try{
+      for(const [i,s] of cuts.entries()){
+        const caption=await typeLayer(w,h,d.captions==="burn"?s.line:"");
+        for(let frame=Math.round(s.start*fps);frame<Math.round(s.end*fps);frame++){
+          signal?.throwIfAborted();
+          const raw=await stream.next();
+          if(raw.done)throw Error("Incomplete Director recording");
+          ctx.putImageData(raw.value,0,0);
+          const t=frame/fps;
+          if(title && t<4.6)drawLayer(title,ease((t-0.12)/0.77)*ease((4.6-t)/0.95),0);
+          if(caption)drawLayer(caption,Math.min(ease((t-s.start)/0.19),ease((s.end-t)/0.18)),h-caption.height);
+          yield canvas.data();
+        }
+        if(progress)await progress(i+1);
+      }
+      if(!(await stream.next()).done) throw Error("Unexpected recording duration");
+    }finally{await stream.return(undefined);}
+    return;
+  }
   async function load(i: number): Promise<View> {
     const s = cuts[i];
     const width = s.pair ? w / 2 : w;

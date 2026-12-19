@@ -63,6 +63,7 @@ export async function checkWorker() {
 }
 
 type Options = {
+  directorFile?: string;
   d: Draft;
   dir: string;
   height: number;
@@ -79,6 +80,7 @@ type Options = {
   delays?: number[];
 };
 export async function render({
+  directorFile,
   d,
   dir,
   height,
@@ -238,7 +240,7 @@ export async function render({
     await Promise.all([
       closed,
       pipeline(
-        frames({ d, files, cuts, w, h, camera, signal, progress }),
+        frames({ d, files, cuts, w, h, camera, signal, progress, directorFile }),
         child.stdin,
         { signal },
       ),

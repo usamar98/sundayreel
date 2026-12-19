@@ -1,5 +1,7 @@
 import { defineConfig } from "@trigger.dev/sdk";
 import { additionalFiles, aptGet } from "@trigger.dev/build/extensions/core";
+import { playwright } from "@trigger.dev/build/extensions/playwright";
+import { bundleDirector } from "./scripts/bundle-director";
 
 export default defineConfig({
   project: "proj_fusohckoyysbikwmvgbu",
@@ -15,9 +17,12 @@ export default defineConfig({
       "@ffprobe-installer/ffprobe",
     ],
     extensions: [
+      { name: "director-client", onBuildStart: bundleDirector },
+      playwright({ browsers: ["chromium"], headless: true, version: "1.66.0" }),
       aptGet({ packages: ["fonts-dejavu-core"] }),
       additionalFiles({
         files: [
+          "./worker/assets/director-client.js",
           "./worker/assets/instruments/*.pcm",
           "./public/stills/0.webp",
           "./public/stills/1.webp",

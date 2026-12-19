@@ -18,7 +18,7 @@ import {
   refundFunding,
 } from "./funding";
 import { falEnabled } from "./fal";
-import { filmAccess, filmToolsConfigured, motionOptions, narrationEnabled } from "./film-ai";
+import { directorAccess, directorEnabled, filmAccess, filmToolsConfigured, motionOptions, narrationEnabled } from "./film-ai";
 import { colorizationEnabled } from "./restore-policy";
 import { attribution, campaigns, type EventKey } from "./measurement";
 import { publicPath } from "./measurement-server";
@@ -156,6 +156,7 @@ export function authorized(
 export function studio(p: Project): Studio {
   const providers = providersAllowed(p);
   const access = filmAccess(p);
+  const director = directorEnabled(activeTerms(p).from);
   const models = access && !p.demo ? motionOptions() : [];
   const {
     id,
@@ -202,6 +203,8 @@ export function studio(p: Project): Studio {
       : {}),
     colorization: providers && colorizationEnabled(),
     offerFilmAI: !!live && !p.adminTest && !demo && filmToolsConfigured(),
+    offerDirector: !!live && !p.adminTest && !demo && director,
+    director: director && directorAccess(p),
     filmVoice: access && cloudNarrator,
     motionEnabled: models.length > 0,
     motionModels: models,
@@ -328,8 +331,9 @@ export function schedule(
   kind: Job["kind"],
   draft = p.draft,
   order?: string,
+  directorSeconds?: number,
 ) {
-  const hash = version(draft, kind === "opening");
+  const hash = (directorSeconds ? "director:" : "") + version(draft, kind === "opening");
   const existing = p.jobs.find(
     (j) =>
       j.hash === hash &&
@@ -338,7 +342,10 @@ export function schedule(
       j.status !== "cancelled",
   );
   if (existing) return existing;
-  if (kind !== "final")
+  if (kind === "final")
+    ensure(!p.jobs.some(j => j.director && (j.status === "running" || j.status === "queued")),
+      "Your AI film is in production. Wait for it to finish before exporting another version.", 409);
+  if (kind !== "final" && !directorSeconds)
     ensure(
       p.jobs.filter((j) => j.kind !== "final").length <
         (kind === "proof" ? reviewLimit(p) : limits.freeRenders),
@@ -374,6 +381,7 @@ export function schedule(
     }
   }
   const job: Job = {
+    ...(directorSeconds ? { director: { seconds: directorSeconds } } : {}),
     id: uid(),
     status: "queued",
     kind,
@@ -435,7 +443,7 @@ export function settle(
   if (status === "refunded") {
     refundFunding(p);
     p.grants = p.grants.filter((g) => g.kind !== "gift");
-    for (const j of p.jobs) if (j.order === id) j.status = "cancelled";
+    for (const j of p.jobs) if (j.order === id || j.director) j.status = "cancelled";
   }
   return true;
 }
@@ -544,7 +552,7 @@ export function allowedFile(
   if (job.kind === "final") ensure(job.order && entitledOrder(p)?.id === job.order);
   return job.vtt === id ? "text/vtt" : "video/mp4";
 }
-export function newOrder(p: Project, testSession?: Session): Order {
+export function newOrder(p: Project, testSession?: Session, hasMaster = false): Order {
   if (testSession) {
     requireTestOwner(p, testSession);
     ensure(!hasFunding(p) && !p.orders.length);
@@ -579,7 +587,7 @@ export function newOrder(p: Project, testSession?: Session): Order {
   p.orders.push(o);
   if (testSession) {
     p.expires = Date.now() + day * o.approval.days;
-    schedule(p, "final", o.approval, o.id);
+    if (!hasMaster) schedule(p, "final", o.approval, o.id);
   }
   return o;
 }

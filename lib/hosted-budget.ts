@@ -70,8 +70,10 @@ function fits(b: Budget, id: string, kind: Kind) {
 // that cannot run. The claim below always rechecks in an atomic write.
 export async function availableRenders() {
   const b = prune(await get<Budget>("system", ledger), Date.now());
-  return (pid: string, j: Pick<Job, "kind" | "hash">) =>
-    fits(b, keyFor(pid, j.kind, j.hash), j.kind);
+  return (pid: string, j: Pick<Job, "kind" | "hash" | "director">) => {
+    const kind = j.director ? "final" : j.kind;
+    return fits(b, keyFor(pid, kind, j.hash), kind);
+  };
 }
 
 // Reserve before queueing a preview or opening Stripe Checkout. Simultaneous
@@ -103,14 +105,15 @@ export async function releaseRender(pid: string, kind: Kind, hash: string) {
 }
 
 export async function startRender(pid: string, job: Job, key: string) {
-  const id = keyFor(pid, job.kind, job.hash);
+  const kind = job.director ? "final" : job.kind;
+  const id = keyFor(pid, kind, job.hash);
   const attempt = digest(key);
   const now = Date.now();
   await change<Budget, void>("system", ledger, (prev) => {
     const b = prune(prev, now);
-    ensure(!b.running[attempt] && fits(b, id, job.kind), capacityError, 429);
+    ensure(!b.running[attempt] && fits(b, id, kind), capacityError, 429);
     delete b.holds[id];
-    b.running[attempt] = { kind: job.kind, at: now };
+    b.running[attempt] = { kind, at: now };
     return [b, undefined];
   });
 }

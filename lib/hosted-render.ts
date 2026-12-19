@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { bridgeInput, checkDirector, prepareReferences, signalDirector } from "./director-bridge";
+import { usage } from "./projects";
 import { change, ensure, get, list, set, token } from "./db";
 import type { Project } from "./model";
 import { bucket, remove } from "./store";
@@ -18,6 +20,8 @@ import {
 } from "./render-jobs";
 
 type Lease = {
+  references?: string[];
+  session?: string;
   pid: string;
   run: string;
   started: number;
@@ -36,12 +40,15 @@ const payload = z
       "test-remove",
       "pulse",
       "claim",
+      "director-signal",
       "progress",
       "targets",
       "complete",
       "failed",
     ]),
     trigger: z.string().min(20).max(8192).optional(),
+    director: z.literal(true).optional(),
+    signal: bridgeInput.optional(),
     key: z
       .string()
       .regex(/^[\w-]{43}$/)
@@ -51,10 +58,10 @@ const payload = z
   })
   .strict();
 
-async function claim(run: string) {
-  const pid = await nextRemote();
+async function claim(run: string, director = false) {
+  const pid = await nextRemote(director);
   if (!pid) return null;
-  const job = await claimNext(pid, eligibleForCloud);
+  const job = await claimNext(pid, eligibleForCloud, director);
   if (!job) return null;
   const { p, j, key } = job;
   try {
@@ -72,11 +79,11 @@ async function claim(run: string) {
     const ids = [
       ...new Set(
         cut.draft.scenes
-          .flatMap((s) => [s.photo, s.pair, s.voice, s.clip])
+          .flatMap((s) => j.director ? [s.voice] : [s.photo, s.pair, s.voice, s.clip])
           .filter((id): id is string => !!id),
       ),
     ];
-    const { data } = await bucket().createSignedUrls(ids, 600);
+    const { data } = ids.length ? await bucket().createSignedUrls(ids, 600) : { data: [] };
     ensure(data && data.length === ids.length);
     const inputs: Record<string, string> = {};
     for (const entry of data) {
@@ -101,7 +108,13 @@ async function claim(run: string) {
       until: started + 25 * 60_000,
       result,
     } satisfies Lease);
-    return { key, cut, inputs };
+    const references = j.director ? await prepareReferences(p,j,async ids=>{
+      await change<Lease,void>(kind,key,lease=>{
+        ensure(lease && lease.run===run);
+        return [{...lease,references:ids},undefined];
+      });
+    }) : undefined;
+    return { key, cut, inputs, references };
   } catch (e) {
     await failRender(pid, key);
     if (freeWorkerMode()) await settleRender(key).catch(() => {});
@@ -117,6 +130,7 @@ async function reap() {
     .filter((r) => r.data.until < Date.now())
     .slice(0, 20)) {
     const project = await get<Project>("project", lease.pid);
+    if(lease.references) await remove(lease.references);
     if (!project?.jobs.some((j) => j.output === lease.result.output))
       await remove(uploads(lease.result));
     await set(kind, id, undefined);
@@ -158,7 +172,7 @@ export async function workerRequest(
   actor: { task: string; run: string },
   input: unknown,
 ) {
-  const { operation, key, trigger, done, bytes } = payload.parse(input);
+  const { operation, key, trigger, done, bytes, director, signal } = payload.parse(input);
   // A manual encoder diagnostic can only create fresh, short-lived test
   // objects. It cannot claim a job or specify an existing file to read.
   if (actor.task === workerIdentity.check) {
@@ -196,13 +210,13 @@ export async function workerRequest(
   }
   if (operation === "pulse") {
     ensure(actor.task === workerIdentity.poll);
-    const pending = !!(await nextRemote());
-    await pulse(trigger);
+    const pending = !!(await nextRemote(!!director));
+    await pulse(trigger,director);
     await reap().catch(() => {});
     return { pending };
   }
   ensure(actor.task === workerIdentity.render);
-  if (operation === "claim") return claim(actor.run);
+  if (operation === "claim") return claim(actor.run,director);
   ensure(key);
   const lease = await get<Lease>(kind, key);
   ensure(lease && lease.run === actor.run && lease.until > Date.now());
@@ -210,6 +224,21 @@ export async function workerRequest(
   const p = await get<Project>("project", pid);
   ensure(p && eligibleForCloud(p));
   const j = current(p, key);
+  if (operation === "director-signal") {
+    ensure(signal && lease.references?.length);
+    const answer=await signalDirector(p,key,signal,lease.session);
+    if(signal.path==="session"){
+      await change<Lease,void>(kind,key,entry=>{
+        ensure(entry && !entry.session && entry.run===actor.run);
+        return [{...entry,session:answer.session_id},undefined];
+      });
+    }
+    return answer;
+  }
+  if(j.director && operation!=="failed"){
+    checkDirector(p,j);
+    if(operation!=="progress") ensure(lease.session && j.director.started);
+  }
   if (operation === "progress") {
     ensure(done !== undefined);
     await advance(pid, key, done);
@@ -223,10 +252,15 @@ export async function workerRequest(
     ensure(bytes);
     await verifyOutput(result, bytes);
     await finish(pid, key, result, bytes);
-    await set(kind, key, undefined).catch(() => {});
+    if(j.director) await usage(p,"fal_director_estimate",j.director.seconds,"requested seconds",0.05).catch(()=>{});
+    await (async()=>{
+      if(lease.references) await remove(lease.references);
+      await set(kind,key,undefined);
+    })().catch(()=>{});
   } else {
     ensure(operation === "failed");
     await failRender(pid, key);
+    if(lease.references) await remove(lease.references).catch(()=>{});
   }
   if (freeWorkerMode()) await settleRender(key).catch(() => {});
   await recordTime(p, j, lease.started).catch(() => {});

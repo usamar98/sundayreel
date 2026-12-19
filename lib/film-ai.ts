@@ -50,4 +50,17 @@ export function narrationEnabled(env = process.env) {
   return paidFal(env) && env.NARRATOR_LICENSED === "1" &&
     Number(env.DAILY_CAP_CENTS) >= 2;
 }
-export const filmToolsConfigured = () => narrationEnabled() || motionOptions().length > 0;
+export { directorModel } from "./director-plan";
+export const directorCents = (seconds: number) => (seconds + 20) * 5;
+export function directorEnabled(seconds = 90, env = process.env) {
+  return paidFal(env) && env.ENABLE_FAL_DIRECTOR === "1" &&
+    env.DISABLE_HOSTED_RENDERER !== "1" && env.TRIGGER_FREE_MODE !== "0" &&
+    [90,120,180].includes(seconds) && Number(env.DAILY_CAP_CENTS) >= directorCents(seconds);
+}
+export function directorAccess(p: Project) {
+  return !!(filmAccess(p) && !p.demo && p.kept && p.email && p.rights &&
+    (p.adminTest || p.orders.some(o => o.status === "paid" && o.finishWithAI)) &&
+    !p.jobs.some(j => j.kind === "final" && j.status !== "cancelled"));
+}
+export const filmToolsConfigured = () =>
+  directorEnabled() || narrationEnabled() || motionOptions().length > 0;

@@ -144,6 +144,13 @@ try {
   assert.equal(p.motionEnabled, false);
   if (live) {
     assert.equal(p.filmVoice, false);
+    assert.equal(p.director, false);
+    const forbidden = await ctx.request.post("/api/director", {
+      headers: { origin: baseURL, "X-Reel-Project": project },
+      data: { permission: true, revision: p.revision },
+    });
+    assert.equal(forbidden.status(), 403);
+    console.log("guest cannot queue paid Director");
     assert.equal(p.narrator, false);
     assert.deepEqual(p.motionModels, []);
   }
@@ -152,7 +159,7 @@ try {
   await page.getByText("I’m 18", { exact: false }).click();
   const upload = page.locator("input[type=file]").first();
   await upload.setInputFiles("public/stills/0.webp");
-  await page.getByAltText("Your opening").waitFor();
+  await page.getByAltText("Your opening").waitFor({timeout: 145000});
   const memory =
     "Our paper ticket was still in your glovebox. " + randomUUID().slice(0, 6);
   await page.locator("textarea").first().fill(memory);
@@ -164,7 +171,7 @@ try {
   await upload.setInputFiles(
     [1, 2, 3, 4].map((i) => "public/stills/" + i + ".webp"),
   );
-  await expect(page.locator(".thumb")).toHaveCount(5, { timeout: 90000 });
+  await expect(page.locator(".thumb")).toHaveCount(5, { timeout: 220000 });
   await page.getByRole("button", { name: /Fit unlocked scenes to/ }).click();
   await page.locator(".thumb").first().click();
   await button("Approve scene").click();

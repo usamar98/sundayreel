@@ -9,23 +9,24 @@ export const due = (j: Job) =>
 
 const rank = { final: 0, proof: 1, opening: 2 };
 export const priority = (a: Job, b: Job) =>
-  rank[a.kind] - rank[b.kind] || a.created - b.created;
+  rank[a.director ? "final" : a.kind] - rank[b.director ? "final" : b.kind] || a.created - b.created;
 
-export function nextJob(p: Project) {
-  return p.jobs.filter(due).sort(priority)[0];
+export function nextJob(p: Project, director = false) {
+  return p.jobs.filter(j => (director || !j.director) && due(j)).sort(priority)[0];
 }
 
 const leaseMs = 240_000;
 export async function claimNext(
   pid: string,
   allowed: (p: Project) => boolean = () => true,
+  director = false,
 ) {
   const key = token();
   return update(pid, (p) => {
     if (!allowed(p)) return;
-    const j = nextJob(p);
+    const j = nextJob(p, director);
     if (!j) return;
-    if (j.attempts >= 3) {
+    if (j.attempts >= 3 || j.director?.started) {
       j.status = "failed";
       return;
     }
@@ -107,8 +108,9 @@ export function cutFor(p: Project, j: Job) {
       language: d.language,
       scenes,
     },
-    height: j.kind === "final" ? terms.height : 360,
-    vertical: j.kind === "final" && !!terms.vertical,
+    height: j.kind === "final" || j.director ? terms.height : 360,
+    vertical: (j.kind === "final" || !!j.director) && !!terms.vertical,
+    directorSeconds: j.director?.seconds,
   };
 }
 
@@ -130,7 +132,7 @@ export async function finish(
 ) {
   const { p, order, j } = await update(pid, (p) => {
     const j = current(p, key);
-    ensure(j.done === j.total && (!result.vertical || j.kind === "final"));
+    ensure(j.done === j.total && (!result.vertical || j.kind === "final" || j.director));
     Object.assign(j, result);
     j.status = "ready";
     const order = p.orders.find((o) => o.id === j.order);
@@ -140,6 +142,10 @@ export async function finish(
   // A failed measurement write must never remove a committed download.
   if (j.kind === "opening")
     await event(p, "preview_ready", { ms: Date.now() - j.created }, j.id);
+  await measureDelivery(p, order);
+  await usage(p, "storage", bytes, "bytes").catch(() => {});
+}
+export async function measureDelivery(p: Project, order?: Project["orders"][number]) {
   if (order && !p.adminTest && order.status === "paid") {
     await change<Record<string, unknown>, void>("ledger", order.id, (row) => [
       { ...row, delivered: order.delivered },
@@ -147,13 +153,12 @@ export async function finish(
     ]).catch(() => {});
     await event(p, "delivery", {}, order.event + "-delivered");
   }
-  await usage(p, "storage", bytes, "bytes").catch(() => {});
 }
 
 export async function failRender(pid: string, key: string) {
   const { p, j } = await update(pid, (p) => {
     const j = current(p, key);
-    j.status = j.attempts < 3 ? "queued" : "failed";
+    j.status = !j.director && j.attempts < 3 ? "queued" : "failed";
     return { p, j };
   });
   if (j.status === "failed") {

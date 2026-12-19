@@ -8,8 +8,12 @@ import { workerIdentity as identity } from "../lib/worker-identity";
 import { checkWorker } from "../worker/render";
 import { encode, type Cut } from "../worker/encode";
 import { append, empty } from "../lib/timeline";
+import { recordDirector } from "../worker/director";
+import { checkDirectorRecording } from "../worker/director-check";
+import type { Reference } from "../lib/director-plan";
 
 type Claim = {
+  references?: Reference[];
   key: string;
   cut: Cut;
   inputs: Record<string, string>;
@@ -35,7 +39,7 @@ async function call<T>(
         "Content-Type": "application/json",
       },
       redirect: "error",
-      signal: AbortSignal.timeout(60_000),
+      signal: AbortSignal.timeout(operation==="director-signal" ? 115_000 : 60_000),
       body: JSON.stringify({ operation, ...params }),
     }).catch(() => {
       throw Error("Worker service unreachable");
@@ -74,7 +78,7 @@ export const renderFilm = task({
   retry: { maxAttempts: 1 },
   run: async () => {
     await checkWorker();
-    const job = await call<Claim | null>("claim");
+    const job = await call<Claim | null>("claim",{director:true});
     if (!job) return { state: "idle" };
     const { key, cut, inputs } = job;
     let targets: Targets | undefined;
@@ -89,6 +93,13 @@ export const renderFilm = task({
         tmpdir(),
         { ...cut, uploadLimit: 46_000_000 },
         {
+          capture: async (file,seconds)=>{
+            stage="director";
+            if(!job.references?.length) throw Error("Missing references");
+            await privateIO(()=>recordDirector(cut.draft,job.references!,seconds,file,
+              signal=>call("director-signal",{key,signal})));
+            stage="encoding";
+          },
           load: async (id) => {
             stage = "download";
             const data = await media(inputs[id]);
@@ -120,6 +131,11 @@ export const renderFilm = task({
   },
 });
 
+export const checkDirector = task({
+  id:"scenes-verify-director", machine:"medium-2x", maxDuration:100,
+  retry:{maxAttempts:1}, run: async()=>privateIO(()=>checkDirectorRecording()),
+});
+
 export const service = schedules.task({
   id: identity.poll,
   cron: { pattern: "*/5 * * * *", environments: ["PRODUCTION"] },
@@ -134,7 +150,7 @@ export const service = schedules.task({
         multipleUse: true,
       })
       .catch(() => undefined);
-    const { pending } = await call<{ pending: boolean }>("pulse", { trigger });
+    const { pending } = await call<{ pending: boolean }>("pulse", { trigger, director:true });
     if (pending) await renderFilm.trigger();
     return { online: true, autoStart: !!trigger, pending };
   },

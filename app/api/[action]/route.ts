@@ -50,6 +50,7 @@ import { prepareReading } from "@/lib/narration";
 import { extra, grantBinding } from "@/lib/extra";
 import { restoration } from "@/lib/restoration";
 import { motionAction } from "@/lib/motion";
+import { acceptDirector, queueDirector } from "@/lib/director";
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ action: string }> };
@@ -288,6 +289,10 @@ async function handle(req: NextRequest, action: string) {
         p.revision++;
         return studio(p);
       });
+    case "director":
+      return queueDirector(p,s,b);
+    case "accept-director":
+      return acceptDirector(s,id,b.approved === true);
     case "preview": {
       ensure(
         p.draft.scenes.length && p.rights && p.draft.name,
@@ -416,7 +421,7 @@ async function handle(req: NextRequest, action: string) {
       return {};
     case "retry": {
       const failed = p.jobs.find((j) => j.id === id);
-      ensure(failed?.status === "failed" && (!failed.order || entitledOrder(p)?.id === failed.order));
+      ensure(failed?.status === "failed" && !failed.director && (!failed.order || entitledOrder(p)?.id === failed.order));
       if (failed.kind === "final")
         await ready(!!p.adminTest);
       if (hostedEnabled() && freeWorkerMode()) {
@@ -449,7 +454,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   try {
     const { action } = await params;
     const result = await handle(req, action);
-    if (hostedEnabled() && ["preview", "admin-export", "export-original", "retry", "checkout", "webhook"].includes(action))
+    if (hostedEnabled() && ["preview", "director", "admin-export", "export-original", "retry", "checkout", "webhook"].includes(action))
       after(() => wakeWorker().catch(() => {}));
     return Response.json(result, {
       headers: { "Cache-Control": "private, no-store" },

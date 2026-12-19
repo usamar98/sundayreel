@@ -15,6 +15,7 @@ export default defineConfig([
   globalIgnores([
     ".next/**",
     ".private/**",
+    "worker/assets/director-client.js",
     "next-env.d.ts",
     "test-results/**",
   ]),

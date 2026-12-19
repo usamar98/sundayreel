@@ -8,7 +8,7 @@ import { customerRendering, freeWorkerMode } from "./hosted-policy";
 import { availableRenders } from "./hosted-budget";
 import { motionEnabled } from "./fal";
 
-type Beat = { at: number; trigger?: string };
+type Beat = { at: number; trigger?: string; director?: boolean };
 
 export function hostedEnabled() {
   return !!(
@@ -38,8 +38,12 @@ export async function cloudOnline(admin: boolean) {
   return !!beat && beat.at > Date.now() - 11 * 60_000;
 }
 
-export async function pulse(trigger?: string) {
-  await set("system", "hosted-worker", { at: Date.now(), trigger });
+export async function directorOnline() {
+  const beat = await get<Beat>("system","hosted-worker");
+  return !!beat?.director && beat.at > Date.now() - 11 * 60_000;
+}
+export async function pulse(trigger?: string, director = false) {
+  await set("system", "hosted-worker", { at: Date.now(), trigger, director });
 }
 
 // Optional animation uses the web app's existing, consent-checked fal
@@ -56,10 +60,10 @@ export async function progressMotion(project?: Project) {
   if (match) await processMotion(match.data.id);
 }
 
-export async function nextRemote() {
+export async function nextRemote(director = true) {
   const pending = await list<Project>("project", true);
   const queue = pending.flatMap(({ id, data: p }) => {
-    const job = eligibleForCloud(p) && nextJob(p);
+    const job = eligibleForCloud(p) && nextJob(p, director);
     return job ? [{ id, job }] : [];
   });
   if (!queue.length) return;

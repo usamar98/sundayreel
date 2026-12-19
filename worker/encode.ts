@@ -6,6 +6,7 @@ import { render } from "./render";
 // Both runners use the same encoder, validation, soundtrack and frame timing.
 // The hosted runner receives only the inputs for this one approved cut.
 export type Cut = {
+  directorSeconds?: number;
   draft: Draft;
   height: number;
   uploadLimit?: number;
@@ -26,6 +27,7 @@ export async function encode(
   work: string,
   cut: Cut,
   io: {
+    capture?: (destination: string, seconds: number) => Promise<void>;
     load: (id: string) => Promise<Buffer>;
     progress: (done: number) => Promise<void>;
     save: (
@@ -38,13 +40,21 @@ export async function encode(
   const dir = await mkdtemp(path.join(work, "render-"));
   try {
     const files = new Map<string, string>();
-    for (const id of inputIds(cut.draft)) {
+    const ids = cut.directorSeconds ? [...new Set(cut.draft.scenes.map(s=>s.voice).filter((id):id is string=>!!id))] : inputIds(cut.draft);
+    for (const id of ids) {
       // Use generated filenames only, even if an asset identifier is corrupt.
       const file = path.join(dir, "input-" + files.size);
       await writeFile(file, await io.load(id));
       files.set(id, file);
     }
+    let directorFile: string | undefined;
+    if(cut.directorSeconds){
+      if(!io.capture) throw Error("Director recording requires the hosted worker");
+      directorFile=path.join(dir,"director.webm");
+      await io.capture(directorFile,cut.directorSeconds);
+    }
     const options = {
+      directorFile,
       d: cut.draft,
       dir,
       files,

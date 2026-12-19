@@ -56,6 +56,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@electric-sql/pglite": "0.6.3",
+    "@fal-ai/client": "1.11.0-alpha.6",
     "@opentelemetry/api": "1.9.1",
     "@opentelemetry/core": "2.8.0",
     "@playwright/test": "1.66.0",
@@ -67,8 +68,10 @@
     "@types/qrcode": "1.5.6",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.2",
+    "playwright": "1.66.0",
     "prettier": "3.10.3",
     "supabase": "3.6.0",
     "tailwindcss": "4.3.5",
