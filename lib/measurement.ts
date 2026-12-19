@@ -1,6 +1,18 @@
 // Historical event keys remain stable for the existing funnel. Platform names
 // are defined here only. Financial and delivery events never come from a page.
+// These public interactions stay in first-party reports only.
+export const landingEvents = {
+  story_selected: "StorySelected",
+  scene_play: "PhotoDemoPlayed",
+  album_demo: "AlbumDemoOpened",
+  album_turn: "AlbumDemoTurned",
+  reveal_demo: "GiftDemoOpened",
+  landing_start: "HomepageStart",
+  edition_start: "EditionSelected",
+  sticky_start: "MobileStart",
+} as const;
 export const names = {
+  ...landingEvents,
   public_visit: "PageView",
   view_content: "ViewContent",
   sample_play: "ExamplePlayed",
@@ -28,6 +40,7 @@ export const names = {
 export type EventKey = keyof typeof names;
 export const analyticsEvents = Object.keys(names);
 export const publicEvents = [
+  ...Object.keys(landingEvents),
   "public_visit",
   "view_content",
   "sample_play",

@@ -30,6 +30,16 @@ export default async function Public({
             <a href={href("/guides/what-to-say-in-a-birthday-video")}>
               {t("Message ideas")}
             </a>
+            <a href={href("/examples")}>
+              {t("Example films", "Beispielfilme")}
+            </a>
+            <a href={href("/digital-memory-book")}>
+              {t("Memory book", "Erinnerungsbuch")}
+            </a>
+            <a href={href("/family-documentary-maker")}>
+              {t("Family documentary", "Familienfilm")}
+            </a>
+            <a href={href("/pricing")}>{t("Pricing")}</a>
             <a href={href("/help")}>{t("Help")}</a>
             <a href={href("/privacy")}>{t("Privacy")}</a>
           </nav>

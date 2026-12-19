@@ -122,7 +122,9 @@ async function handle(req: NextRequest, action: string) {
     const name = str(b.name),
       path = publicPath(b.path);
     if (prefs.consent && path && isVisibleEvent(name)) {
-      await event({ ...prefs, demo: false }, name, { path });
+      const device =
+        b.device === "mobile" || b.device === "desktop" ? b.device : undefined;
+      await event({ ...prefs, demo: false }, name, { path, device });
     }
     return {};
   }

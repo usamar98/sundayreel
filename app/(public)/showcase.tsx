@@ -1,5 +1,5 @@
 "use client";
-import { useSyncExternalStore } from "react";
+import { useFilm, choose } from "./story-choice";
 import { LockKeyhole } from "lucide-react";
 import { categories, films, storyData, shot, type Story } from "@/lib/films";
 import { price, defaultMarket } from "@/lib/catalog";
@@ -8,29 +8,7 @@ import { Start } from "../ui";
 import { Player, PlayLink } from "./interactive";
 import "./showcase.css";
 
-function subscribe(update: () => void) {
-  window.addEventListener("popstate", update);
-  window.addEventListener("reel-example", update);
-  return () => {
-    window.removeEventListener("popstate", update);
-    window.removeEventListener("reel-example", update);
-  };
-}
-function useFilm() {
-  const slug = useSyncExternalStore(
-    subscribe,
-    () => new URLSearchParams(location.search).get("story"),
-    () => null,
-  );
-  return films.find((f) => f.slug === slug) ?? films[0];
-}
-function choose(f: Story) {
-  const url = new URL(location.href);
-  url.searchParams.set("story", f.slug);
-  history.pushState(null, "", url);
-  window.dispatchEvent(new Event("reel-example"));
-}
-function Picker({ current }: { current: Story }) {
+export function Picker({ current }: { current: Story }) {
   const { de } = useLocale();
   const i = de ? 1 : 0;
   return (

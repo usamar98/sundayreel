@@ -294,6 +294,7 @@ window.openReelBook = function (root, data, initial = 0, changed) {
       "input,textarea,a,button,video,audio,select,[contenteditable]",
     );
   const keys = (e) => {
+    if (root.closest("[data-embedded-book]") && !root.contains(e.target)) return;
     if (
       e.target.closest?.(
         "input,textarea,video,audio,select,[contenteditable]",

@@ -3,6 +3,7 @@ import { translator } from "./translations";
 import {
   attribution,
   isVisibleEvent,
+  landingEvents,
   safeVisitor,
   type EventKey,
 } from "./measurement";
@@ -50,6 +51,7 @@ export async function api<T = Record<string, never>>(
     },
     body: JSON.stringify(binding ? { ...body, binding } : body),
     cache: "no-store",
+    keepalive: action === "event",
   };
   async function send() {
     const url = "/api/" + action;
@@ -201,9 +203,13 @@ export function measure(name: EventKey) {
     privatePaths.includes(path)
   )
     return;
-  void api("event", { ...prefs, name, path: location.pathname }).catch(
-    () => {},
-  );
+  void api("event", {
+    ...prefs,
+    name,
+    path: location.pathname,
+    device: matchMedia("(max-width: 767px)").matches ? "mobile" : "desktop",
+  }).catch(() => {});
+  if (Object.hasOwn(landingEvents, name)) return;
   if (process.env.NEXT_PUBLIC_PIXELS === "1")
     void import("./pixels").then((m) => m.dispatch(name)).catch(() => {});
 }

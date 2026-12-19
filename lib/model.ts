@@ -188,6 +188,7 @@ export type Session = {
   actor?: string;
 };
 export type EventRow = {
+  device?: "mobile" | "desktop";
   journey?:string;
   attribution?:Attribution;
   currency?:string;

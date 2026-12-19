@@ -1,5 +1,13 @@
 # Scenes of Us implementation and verification
 
+## 19 December 2026 · English and German homepage
+
+- The homepage brings 13 openings, the 92-second film, an interactive photo and memory example, both public albums and a gift reveal into the same journey. The printable demo QR opens the localized public example. Preview replies stay in page memory. Reading a public note aloud depends on a matching local device voice.
+- A selected story travels to Studio with the chosen edition and billing region. The existing catalog still controls prices, timing, limits and checkout. Optional paid generation follows the existing server configuration. This release requires no new keys, schema migration or worker deployment.
+- Use `node --import tsx scripts/landing-stills.ts` after changing the public story photos. These derivatives use the curated public catalog only. Movie requests wait for playback.
+- The existing private report now includes `landing.overall`, `byDevice`, `byLanguage` and `byCampaign`. Each group counts consenting browsers once per step from the first public visit in the reporting period. Time to first preview measures elapsed time from that visit, including time away from the page. Device means initial viewport below 768 px or larger. Older rows can have unknown device. Public book and gift interactions are separate from private actions and purchases.
+- Local QA included the production build, lint, type checking, 67 unit tests and 54 distinct browser tests across runs. The layout check covered 82 routes at nine widths. FFmpeg and failed-job recovery checks used isolated fixtures. Paid provider responses and checkout were tested locally without external charges.
+
 ## 18 December 2026 · Customer rendering
 
 - Enabled the hosted renderer for guest openings, storyboard proofs, verified purchases and authorized admin tests. [Vercel free-mode settings](docs/vercel-free-render.env.example) replace old render overrides. The [worker guide](docs/hosted-worker.md) explains the allowance, costs and rollback.

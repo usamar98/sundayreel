@@ -14,6 +14,8 @@ import {
   type Market,
   type Tier,
 } from "@/lib/catalog";
+import { useStory } from "./story-choice";
+import { measure } from "@/lib/client";
 import "./editions.css";
 
 const frames = {
@@ -55,6 +57,8 @@ export function Plans({
   sixty?: boolean;
 }) {
   const { locale, t, de, href } = useLocale();
+  const chosen = useStory();
+  const [ready, mounted] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const [market, setMarket] = useState<Market>(defaultMarket(locale));
   const [choice, pick] = useState<Tier>("family");
@@ -62,6 +66,7 @@ export function Plans({
   // Read their selection once before painting the interactive prices.
   useLayoutEffect(() => {
     if (!form.current) return;
+    mounted(true);
     const values = new FormData(form.current);
     const region = values.get("market") as Market;
     const edition = values.get("edition") as Tier;
@@ -107,6 +112,7 @@ export function Plans({
       aria-labelledby="editions-title"
       action={href("/studio")}
       method="get"
+      onSubmit={() => measure("edition_start")}
     >
       <div className="editionHead">
         <div>
@@ -119,8 +125,8 @@ export function Plans({
           </Heading>
           <p>
             {t(
-              "Preview the first 15 seconds free. No card or signup needed.",
-              "Die ersten 15 Sekunden sind kostenlos. Ohne Kreditkarte oder Anmeldung.",
+              "Preview 15 seconds with your photo and words for free. No card or signup needed.",
+              "Teste 15 Sekunden mit deinem Foto und deinen Worten kostenlos. Ohne Kreditkarte oder Anmeldung.",
             )}
           </p>
         </div>
@@ -156,51 +162,91 @@ export function Plans({
         {choices.map((k) => {
           const v = offers[k];
           return (
-            <label className="editionChoice" key={k} data-picked={k === tier}>
-              <input
-                type="radio"
-                className="sr-only"
-                name="edition"
-                value={k}
-                checked={k === tier}
-                onChange={() => pick(k)}
-              />
-              <span className="editionTitle">
-                <span className="pickDot">
-                  <Check size={14} strokeWidth={3} />
-                </span>
-                {planName(v.name, locale)}
-                {choices.length > 1 && k === "family" && (
-                  <span className="editorsPick">
-                    {t("Recommended", "Empfohlen")}
+            <div className="editionChoice" key={k} data-picked={k === tier}>
+              <label className="editionLabel">
+                <input
+                  type="radio"
+                  className="sr-only"
+                  name="edition"
+                  value={k}
+                  checked={k === tier}
+                  onChange={() => pick(k)}
+                />
+                <span className="editionTitle">
+                  <span className="pickDot">
+                    <Check size={14} strokeWidth={3} />
                   </span>
-                )}
-              </span>
-              <Reel tier={k} />
-              <span className="editionFigures">
-                <strong>
-                  {clock(v.from).replace(/^0/, "")}
-                  {v.to !== v.from
-                    ? "–" + clock(v.to).replace(/^0/, "")
-                    : ""}{" "}
-                  <small>min</small>
-                </strong>
-                <span className="editionCost">
-                  <b>{price(k, market, locale)}</b>
-                  {market !== "US" && (
-                    <small>
-                      {t("Base", "Basis")} {basePrice.format(v.dollars)}
-                    </small>
+                  {planName(v.name, locale)}
+                  {choices.length > 1 && k === "family" && (
+                    <span className="editorsPick">
+                      {t("Recommended", "Empfohlen")}
+                    </span>
                   )}
                 </span>
-              </span>
-              <span className="editionLimits">
-                {v.min}–{v.max} {t("photos", "Fotos")} · {v.notes}{" "}
-                {v.notes === 1
-                  ? t("voice note", "Sprachnachricht")
-                  : t("voice notes", "Sprachnachrichten")}
-              </span>
-            </label>
+                <Reel tier={k} />
+                <span className="editionFigures">
+                  <strong>
+                    {clock(v.from).replace(/^0/, "")}
+                    {v.to !== v.from
+                      ? "–" + clock(v.to).replace(/^0/, "")
+                      : ""}{" "}
+                    <small>min</small>
+                  </strong>
+                  <span className="editionCost">
+                    <b>{price(k, market, locale)}</b>
+                    {market !== "US" && (
+                      <small>
+                        {t("Base", "Basis")} {basePrice.format(v.dollars)}
+                      </small>
+                    )}
+                  </span>
+                </span>
+                <span className="editionLimits">
+                  {v.min}–{v.max} {t("photos", "Fotos")} · {v.notes}{" "}
+                  {v.notes === 1
+                    ? t("voice note", "Sprachnachricht")
+                    : t("voice notes", "Sprachnachrichten")}
+                </span>
+                <span className="editionBenefit">
+                  {v.offline
+                    ? t(
+                        "Memory book to keep offline, family timeline and vertical film cut",
+                        "Buch zum Herunterladen, Familienchronik und Hochformatfilm",
+                      )
+                    : v.book
+                      ? t(
+                          "Interactive book, QR gift card and private replies",
+                          "Interaktives Buch, QR-Geschenkkarte und private Antworten",
+                        )
+                      : t(
+                          "1080p download and a private link to open your gift",
+                          "1080p-Download und privater Link zum Geschenk",
+                        )}
+                </span>
+              </label>
+              {ready && (
+                <a
+                  className="editionStart"
+                  href={href(
+                    "/studio?" +
+                      new URLSearchParams({
+                        market,
+                        edition: k,
+                        ...(chosen
+                          ? { occasion: chosen.occasion, template: chosen.slug }
+                          : sixty
+                            ? { occasion: "sixty" }
+                            : {}),
+                      }),
+                  )}
+                  onClick={() => measure("edition_start")}
+                >
+                  {t("Start a ", "Film starten · ")}
+                  {clock(v.from).replace(/^0/, "")}
+                  {t(" film", " Min.")} <ArrowRight size={16} />
+                </a>
+              )}
+            </div>
           );
         })}
       </fieldset>
@@ -221,21 +267,31 @@ export function Plans({
           </ul>
         </div>
         <div className="editionAction">
-          {sixty && <input type="hidden" name="occasion" value="sixty" />}
+          {chosen ? (
+            <>
+              <input type="hidden" name="occasion" value={chosen.occasion} />
+              <input type="hidden" name="template" value={chosen.slug} />
+            </>
+          ) : (
+            sixty && <input type="hidden" name="occasion" value="sixty" />
+          )}
           <button type="submit" className="btn">
             {t("Preview my film free")}
             <ArrowRight size={19} />
           </button>
           <small>
             {t(
-              "Pay after you review the film.",
-              "Erst nach der Vorschau bezahlen.",
+              "Review the storyboard before you pay.",
+              "Prüfe vor dem Kauf das Storyboard.",
             )}
           </small>
         </div>
       </div>
       {home && (
-        <a className="inlineLink" href={href("/pricing")}>
+        <a
+          className="inlineLink"
+          href={href(chosen ? "/pricing?story=" + chosen.slug : "/pricing")}
+        >
           {t("Pricing and revisions", "Preise und Änderungen")} ↗
         </a>
       )}

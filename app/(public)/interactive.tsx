@@ -13,7 +13,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { films, storyData, type Story } from "@/lib/films";
-import { clock, samplePath } from "@/lib/catalog";
+import { clock } from "@/lib/catalog";
 import {
   measure,
   allowsMeasurement,
@@ -21,15 +21,19 @@ import {
   setMeasurement,
   tracking,
 } from "@/lib/client";
+import { useStartPath, useStory } from "./story-choice";
 import { Logo } from "../ui";
 const links = [
   ["/#how", "How it works"],
-  [samplePath, "Example film"],
+  ["/examples", "Example films", "Beispielfilme"],
+  ["/examples/memory-book", "Memory book", "Erinnerungsbuch"],
   ["/pricing", "Pricing"],
   ["/help", "Help"],
 ];
 export function Header() {
   const { t, href: url } = useLocale();
+  const start = useStartPath();
+  const story = useStory();
   const [open, setOpen] = useState(false);
   useEffect(() => {
     trackPublicPage();
@@ -38,9 +42,17 @@ export function Header() {
     <header className="mast wrap">
       <Logo />
       <nav className={open ? "show" : ""}>
-        {links.map(([href, label]) => (
-          <a key={href} href={url(href)} onClick={() => setOpen(false)}>
-            {t(label)}
+        {links.map(([href, label, german]) => (
+          <a
+            key={href}
+            href={url(
+              story && ["/pricing", "/examples"].includes(href)
+                ? href + "?story=" + story.slug
+                : href,
+            )}
+            onClick={() => setOpen(false)}
+          >
+            {t(label, german)}
           </a>
         ))}
         <a className="mobileOnly" href={url("/studio#resume")}>
@@ -58,7 +70,11 @@ export function Header() {
           <FolderOpen size={18} />
           {t("My films")}
         </a>
-        <a className="btn dark small" href={url("/studio")}>
+        <a
+          className="btn dark small"
+          href={url(start)}
+          onClick={() => measure("landing_start")}
+        >
           {t("Start a film")} <ArrowUpRight size={17} />
         </a>
         <button

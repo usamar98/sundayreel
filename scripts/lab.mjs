@@ -58,10 +58,7 @@ try {
       const scan = await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();
-      if (route === "/")
-        await page
-          .getByText("Can I fix a name or a date before I pay?")
-          .click();
+      if (route === "/") await page.locator("#changes summary").click();
       if (route.endsWith("buch") || route.endsWith("-book"))
         await page.locator(".rb-nav>button").last().click();
       if (route === "/60th-birthday-video")

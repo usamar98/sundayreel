@@ -77,6 +77,92 @@ function costs(usage: Usage[], billedUSD?: number) {
     entries: usage.length,
   };
 }
+// Count each consenting browser once per step after its first public visit.
+// Browsing examples, reading books and playing a preview are optional paths.
+function landingReport(visitors: [string, EventRow[]][]) {
+  const journeys = visitors.flatMap(([, events]) => {
+    const first = events.findIndex((e) => e.event === "public_visit");
+    if (first < 0) return [];
+    const visit = events[first];
+    const preview = events
+      .slice(first)
+      .find((e) => e.event === "preview_ready");
+    return [
+      {
+        timeToPreview: preview ? preview.at - visit.at : undefined,
+        device: visit.device ?? "unknown",
+        language: visit.path
+          ? visit.path.startsWith("/de")
+            ? "de"
+            : "en"
+          : "unknown",
+        campaign: visit.campaign || "unattributed",
+        steps: new Set(events.slice(first).map((e) => e.event)),
+      },
+    ];
+  });
+  const steps = [
+    "public_visit",
+    "story_selected",
+    "sample_play",
+    "sample_complete",
+    "scene_play",
+    "album_demo",
+    "album_turn",
+    "reveal_demo",
+    "landing_start",
+    "sticky_start",
+    "edition_start",
+    "start",
+    "first_upload",
+    "memory_added",
+    "preview_ready",
+    "preview_played",
+    "storyboard_completed",
+    "checkout",
+    "payment",
+    "delivery",
+  ] as const satisfies readonly EventKey[];
+  const counts = (rows: typeof journeys) => {
+    const timings = rows
+      .flatMap((r) => (r.timeToPreview === undefined ? [] : [r.timeToPreview]))
+      .sort((a, b) => a - b);
+    const half = Math.floor(timings.length / 2);
+    const median = timings.length
+      ? timings.length % 2
+        ? timings[half]
+        : (timings[half - 1] + timings[half]) / 2
+      : null;
+    const reach = Object.fromEntries(
+      steps.map((step) => [step, rows.filter((r) => r.steps.has(step)).length]),
+    ) as Record<(typeof steps)[number], number>;
+    return {
+      ...reach,
+      medianTimeToFirstPreviewMs: median,
+      visitToPreview: divide(reach.preview_ready, reach.public_visit),
+      visitToPurchase: divide(reach.payment, reach.public_visit),
+      exampleCompletion: divide(
+        rows.filter(
+          (r) => r.steps.has("sample_play") && r.steps.has("sample_complete"),
+        ).length,
+        reach.sample_play,
+      ),
+    };
+  };
+  const by = (field: "device" | "language" | "campaign") =>
+    Object.fromEntries(
+      split(journeys, (r) => r[field]).map(([key, rows]) => [
+        key,
+        counts(rows),
+      ]),
+    );
+  return {
+    overall: counts(journeys),
+    byDevice: by("device"),
+    byLanguage: by("language"),
+    byCampaign: by("campaign"),
+  };
+}
 export function summarize(
   ledger: Ledger[],
   usage: Usage[],
@@ -134,6 +220,7 @@ export function summarize(
     ]),
   );
   return {
+    landing: landingReport(visitors),
     spendUSD: spend,
     paidOrders: ledger.length,
     deliveredOrders: ledger.filter((r) => !!r.delivered && r.status === "paid")

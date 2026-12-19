@@ -27,39 +27,24 @@ export function Strip() {
     </div>
   );
 }
-export async function Home({ sixty = false }: { sixty?: boolean }) {
+export async function BirthdayHome() {
   const { de, t, href } = await serverLocale();
   const motion =
     motionOptions().length > 0 &&
     process.env.ENABLE_LIVE === "1" &&
     process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_");
-  const path = sixty ? "/studio?occasion=sixty" : "/studio";
+  const path = "/studio?occasion=sixty";
   return (
     <>
       <section className="hero wrap">
         <div className="lead">
           <div className="eyebrow">
             <Film size={17} />
-            {sixty
-              ? t("A film for their 60th")
-              : t("Personalized family films")}
+            {t("A film for their 60th")}
           </div>
           <h1>
-            {sixty ? (
-              <>
-                {t("Their 60th")} <br />
-                {t("birthday, told")} <br />
-                <em>{t("by the people")}</em> <br />
-                {t("they love.")}
-              </>
-            ) : (
-              <>
-                {de ? "Ein Film," : "Give them a"} <br />
-                {de ? "den nur eure" : "film only"} <br />
-                <em>{de ? "Familie" : "your family"}</em> <br />
-                {de ? "erzählen kann." : "could make."}
-              </>
-            )}
+            {t("Their 60th")} <br /> {t("birthday, told")} <br />{" "}
+            <em>{t("by the people")}</em> <br /> {t("they love.")}
           </h1>
           <p>
             {t(
@@ -71,45 +56,44 @@ export async function Home({ sixty = false }: { sixty?: boolean }) {
         <HeroFilm path={path} />
       </section>
       <Strip />
-      {sixty && (
-        <section className="wrap section two">
-          <div>
-            <h2>{t("Where to start with Mom or Dad")}</h2>
-            <h3>{t("For Mom")}</h3>
-            <p>
-              {t(
-                "What could you hear her doing in the kitchen before anyone else woke up?",
-              )}
-            </p>
-            <h3>{t("For Dad")}</h3>
-            <p>
-              {t(
-                "Which turn on the drive home meant you had extra time together?",
-              )}
-            </p>
-          </div>
-          <div className="paper">
-            <h3>{t("60th birthday party checklist")}</h3>
-            {[
-              t("Pick one photo with a story."),
-              t("Gather ") +
-                main.min +
-                "–" +
-                main.max +
-                t(" pictures. Invite relatives if you like."),
-              t("Check names, dates, sound and captions."),
-              t("Download the MP4. Test it on the party screen."),
-              t("Print the gift card and check the reveal time."),
-            ].map((t) => (
-              <label className="check" key={t}>
-                <input type="checkbox" />
-                {t}
-              </label>
-            ))}
-            <Print />
-          </div>
-        </section>
-      )}
+
+      <section className="wrap section two">
+        <div>
+          <h2>{t("Where to start with Mom or Dad")}</h2>
+          <h3>{t("For Mom")}</h3>
+          <p>
+            {t(
+              "What could you hear her doing in the kitchen before anyone else woke up?",
+            )}
+          </p>
+          <h3>{t("For Dad")}</h3>
+          <p>
+            {t(
+              "Which turn on the drive home meant you had extra time together?",
+            )}
+          </p>
+        </div>
+        <div className="paper">
+          <h3>{t("60th birthday party checklist")}</h3>
+          {[
+            t("Pick one photo with a story."),
+            t("Gather ") +
+              main.min +
+              "–" +
+              main.max +
+              t(" pictures. Invite relatives if you like."),
+            t("Check names, dates, sound and captions."),
+            t("Download the MP4. Test it on the party screen."),
+            t("Print the gift card and check the reveal time."),
+          ].map((t) => (
+            <label className="check" key={t}>
+              <input type="checkbox" />
+              {t}
+            </label>
+          ))}
+          <Print />
+        </div>
+      </section>
       <Featured>
         <section className="wrap section two" id="scene">
           <div className="printPhoto">
@@ -234,59 +218,26 @@ export async function Home({ sixty = false }: { sixty?: boolean }) {
       </section>
       <div className="editionBand">
         <div className="wrap">
-          <Plans home sixty={sixty} />
+          <Plans home sixty />
         </div>
       </div>
       <section className="wrap narrow section">
         <h2>{t("Before you begin")}</h2>
         <details id="first-memory">
           <summary>
-            {sixty
-              ? t(
-                  "What should I say for a parent’s 60th?",
-                  "Was sage ich Mama oder Papa zum 60. Geburtstag?",
-                )
-              : t(
-                  "How do I turn family photos into a documentary?",
-                  "Wie wird aus Familienfotos ein Film?",
-                )}
+            {t(
+              "What should I say for a parent’s 60th?",
+              "Was sage ich Mama oder Papa zum 60. Geburtstag?",
+            )}
           </summary>
           <p>
-            {sixty ? (
-              <>
-                {t(
-                  "Start with something you still do the way they taught you. Tell them the first time you noticed it. Try a message for",
-                  "Erzähl, was du bis heute genauso machst, wie du es von ihnen gelernt hast. Wann ist dir das zum ersten Mal aufgefallen? Hier findest du Ideen für",
-                )}{" "}
-                <a href={href("/birthday-video-for-mom")}>
-                  {de ? "Mama" : "Mom"}
-                </a>{" "}
-                {de ? "oder" : "or"}{" "}
-                <a href={href("/birthday-video-for-dad")}>
-                  {de ? "Papa" : "Dad"}
-                </a>
-                .
-              </>
-            ) : (
-              <>
-                {t(
-                  "Choose one memory, then find a photo from before it and one from years later. Tell the story in your own voice or in captions. You can",
-                  "Wähle eine Erinnerung und suche dazu ein Bild von früher und eins von heute. Erzähl die Geschichte mit deiner Stimme oder mit Untertiteln. Du kannst",
-                )}{" "}
-                <a href={href("/family-documentary-maker")}>
-                  {de
-                    ? "deinen Familienfilm planen"
-                    : "plan your family documentary"}
-                </a>{" "}
-                {de ? "oder" : "or"}{" "}
-                <a href={href("/examples/the-saturday-bus")}>
-                  {de
-                    ? "ein ganzes Beispiel ansehen"
-                    : "watch a complete example"}
-                </a>
-                .
-              </>
-            )}
+            {t(
+              "Start with something you still do the way they taught you. Tell them the first time you noticed it. Try a message for",
+              "Erzähl, was du bis heute genauso machst, wie du es von ihnen gelernt hast. Wann ist dir das zum ersten Mal aufgefallen? Hier findest du Ideen für",
+            )}{" "}
+            <a href={href("/birthday-video-for-mom")}>{de ? "Mama" : "Mom"}</a>{" "}
+            {de ? "oder" : "or"}{" "}
+            <a href={href("/birthday-video-for-dad")}>{de ? "Papa" : "Dad"}</a>.
           </p>
         </details>
         {motion && (

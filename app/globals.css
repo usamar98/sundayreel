@@ -844,7 +844,7 @@ footer .check {
     width: 92%;
   }
   .headActions {
-    margin-right: -7px;
+    margin-right: 0;
   }
   .headActions .btn {
     font-size: 13px;
@@ -977,4 +977,43 @@ footer .check {
   * {
     print-color-adjust: exact;
   }
+}
+@media (min-width: 951px) and (max-width: 1250px) {
+  .mast.wrap {
+    width: 94%;
+  }
+  .mast nav {
+    gap: 15px;
+    font-size: 14px;
+  }
+  .mast .headActions {
+    gap: 12px;
+  }
+  .mast .brand {
+    font-size: 27px;
+  }
+}
+@media (min-width: 951px) and (max-width: 1080px) {
+  .mast nav {
+    font-size: 13px;
+    gap: 12px;
+  }
+  .mast .my {
+    font-size: 13px;
+  }
+  .mast .headActions .btn {
+    padding-inline: 14px;
+  }
+}
+@media (max-width: 360px) {
+  .mast .headActions .btn {
+    padding-inline: 10px;
+  }
+  .mast .headActions {
+    gap: 1px;
+  }
+}
+footer nav {
+  flex-wrap: wrap;
+  row-gap: 11px;
 }

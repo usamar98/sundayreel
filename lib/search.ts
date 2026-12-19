@@ -23,7 +23,7 @@ const entry = (
 export const routes: Record<string, PageInfo> = {
   "/": entry(
     "Personalized Family Documentary Films",
-    "Turn family photos, memories and voice messages into a personalized documentary film. Create a meaningful gift for birthdays, anniversaries and the people you love.",
+    "Turn photos and voice notes into a private family film. Preview 15 seconds free, explore an interactive memory book and give a birthday or anniversary gift.",
     "Home",
   ),
   "/60th-birthday-video": entry(
@@ -76,7 +76,7 @@ export const routes: Record<string, PageInfo> = {
 const germanRoutes: Record<string, PageInfo> = {
   "/": entry(
     "Persönliche Dokumentarfilme für deine Familie",
-    "Mach aus Familienfotos, Erinnerungen und Sprachnachrichten einen persönlichen Film. Ein Geschenk zum Geburtstag, zum Hochzeitstag oder einfach für deine Liebsten.",
+    "Erstelle aus Fotos und Sprachnachrichten einen privaten Familienfilm. Entdecke das interaktive Erinnerungsbuch und teste die ersten 15 Sekunden kostenlos.",
     "Startseite",
   ),
   "/60th-birthday-video": entry(

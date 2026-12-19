@@ -8,7 +8,7 @@ import { films, storyData, shot } from "@/lib/films";
 import type { ReaderData } from "@/lib/book";
 import { measure, trackPublicPage } from "@/lib/client";
 
-function album(dance: boolean, de: boolean): ReaderData {
+export function album(dance: boolean, de: boolean): ReaderData {
   const t = (en: string, ge: string) => (de ? ge : en);
   const f = storyData(films[dance ? 2 : 1], de);
   const [photo, middle, pair] = [0, 1, 2].map((i) => shot(f.slug, i));

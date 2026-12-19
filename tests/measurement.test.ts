@@ -252,3 +252,51 @@ test("the private report separates currencies, missing costs, refunds and nested
   assert.throws(() => summarize([first], [usage], [], 10, { opening: 30 }));
   assert.throws(() => summarize([first], [unpriced], [], 10, { storage: -30 }));
 });
+
+test("homepage reporting counts consenting browsers, measures first previews and isolates public demos", () => {
+  const row = (
+    event: string,
+    at: number,
+    journey = "first",
+    device: "mobile" | "desktop" = "mobile",
+  ): EventRow => ({
+    journey,
+    device,
+    event,
+    at,
+    scope: "paid",
+    campaign: "party",
+    path: device === "mobile" ? "/de" : "/",
+  });
+  const stats = summarize(
+    [],
+    [],
+    [
+      row("preview_ready", 100),
+      row("public_visit", 10),
+      row("public_visit", 22),
+      row("sample_play", 27),
+      row("sample_play", 28),
+      row("sample_complete", 36),
+      row("reveal_demo", 38),
+      row("preview_ready", 999),
+      row("public_visit", 15, "second", "desktop"),
+      row("preview_ready", 165, "second", "desktop"),
+      row("public_visit", 30, "third", "desktop"),
+      row("payment", 6, ""),
+      row("gift_opened", 8, ""),
+    ],
+    null,
+  );
+  assert.equal(stats.landing.byDevice.mobile.sample_play, 1);
+  assert.equal(stats.landing.byLanguage.de.exampleCompletion, 1);
+  assert.equal(stats.landing.overall.visitToPreview, 2 / 3);
+  assert.equal(stats.landing.overall.visitToPurchase, 0);
+  assert.equal(stats.landing.byCampaign.party.medianTimeToFirstPreviewMs, 120);
+  assert.equal(stats.landing.byLanguage.en.medianTimeToFirstPreviewMs, 150);
+  assert.equal(stats.landing.byLanguage.de.reveal_demo, 1);
+  assert.equal(stats.landing.byLanguage.en.exampleCompletion, null);
+  assert.equal(stats.paidOrders, 0);
+  assert.equal(isVisibleEvent("reveal_demo"), true);
+  assert.equal(isVisibleEvent("gift_opened"), false);
+});

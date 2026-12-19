@@ -270,7 +270,7 @@ export async function update<R>(
 export async function event(
   p: Pick<Project, "consent" | "campaign" | "demo" | "journey" | "attribution" | "adminTest">,
   name: EventKey,
-  extra: Pick<EventRow, "ms" | "path" | "value" | "currency"> = {},
+  extra: Pick<EventRow, "ms" | "path" | "value" | "currency" | "device"> = {},
   id = uid(),
 ) {
   if (p.adminTest || !p.consent || !analyticsEvents.includes(name)) return;
@@ -283,6 +283,7 @@ export async function event(
       p.journey && /^[a-f0-9]{64}$/.test(p.journey) ? p.journey : undefined,
     attribution: attribution(p.attribution),
     path: publicPath(extra.path),
+    device: extra.device,
     ms: Number.isFinite(extra.ms)
       ? Math.max(0, Math.min(3600000, Math.round(extra.ms!)))
       : undefined,

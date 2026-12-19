@@ -62,6 +62,18 @@ test("public measurement honors consent, strips private input and counts a book 
     await expect
       .poll(() => events().map((r) => r.event))
       .toContain("public_visit");
+    await page.locator(".shelfHead nav button").first().click();
+    await page.locator(".giftPhone button").click();
+    await page.locator(".giftPhone textarea").fill(probe);
+    await page.locator(".giftPhone .row button").first().click();
+    await expect
+      .poll(() => events().map((r) => r.event))
+      .toEqual(expect.arrayContaining(["story_selected", "reveal_demo"]));
+    expect(events().filter((r) => r.event === "reveal_demo")).toMatchObject([
+      { device: "mobile", path: "/" },
+    ]);
+    expect(events().map((r) => r.event)).not.toContain("gift_opened");
+    expect(events().map((r) => r.event)).not.toContain("recipient_reply");
     await page.goto("/de/erinnerungsbuch?private=" + probe);
     await expect(page.locator(".rb-spread")).toBeVisible();
     await expect
