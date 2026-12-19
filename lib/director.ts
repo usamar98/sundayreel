@@ -1,8 +1,9 @@
 import { requireTestOwner } from "./admin-test";
 import { activeTerms } from "./catalog";
+import { reserveRender } from "./commerce";
 import { ensure, get, local, limit, day } from "./db";
 import { directorAccess, directorCents, directorEnabled } from "./film-ai";
-import { holdRender, releaseRender } from "./hosted-budget";
+import { releaseRender } from "./hosted-budget";
 import type { Project, Session } from "./model";
 import { entitledOrder, newOrder, schedule, update, version } from "./projects";
 import { measureDelivery } from "./render-jobs";
@@ -95,7 +96,9 @@ export async function queueDirector(
     429,
   );
   await limit("director:" + p.email, 6, day);
-  await holdRender(p.id, "final", candidate.hash, entitledOrder(p)?.hash);
+  // Share the daily admin export allowance with ordinary films. Opening a new
+  // test project must not reset the number of eligible hosted exports.
+  await reserveRender("final", !!p.adminTest, p.id, candidate.hash, entitledOrder(p)?.hash);
   return update(p.id, (v) => ({ id: prepareDirector(v, s, body).id }), s);
 }
 
