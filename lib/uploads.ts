@@ -93,7 +93,8 @@ export async function localUpload(
     throw e;
   }
 }
-export async function complete(p: Project, s: Session, id: string) {
+export function uploadReceipt(p: Project, s: Session, id: string) {
+  ensure(p.id === s.pid && id);
   const old = p.assets.find(
     (a) =>
       a.original === id &&
@@ -101,6 +102,10 @@ export async function complete(p: Project, s: Session, id: string) {
       !!a.guest === (s.scope !== "owner"),
   );
   if (old) return { ...old, original: undefined, actor: undefined };
+}
+export async function complete(p: Project, s: Session, id: string) {
+  const receipt = uploadReceipt(p, s, id);
+  if (receipt) return receipt;
   const t = check(p, s, id);
   try {
     const asset = await processAsset(

@@ -169,6 +169,47 @@ test("choosing a photo during autosave waits for the edit and reuses a timed-out
   expect(state.draft.scenes[0].photo).toBe(state.assets[0].id);
 });
 
+test("a stalled upload confirmation recovers the saved photo through a scoped receipt", async ({ page, browser }) => {
+  let attempts = 0;
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  let ticket = "";
+  await page.route("**/api/complete", async route => {
+    attempts++;
+    ticket = route.request().postDataJSON().id;
+    const result = await route.fetch();
+    expect(result.ok()).toBe(true);
+    await gate;
+    await route.fulfill({ response: result }).catch(() => {});
+  });
+  const other = await browser.newContext({ baseURL: base });
+  try {
+    await page.goto("/studio");
+    await page.getByText(/I’m 18/).click();
+    const receipt = page.waitForResponse("**/api/upload-receipt");
+    await page.locator("input[type=file]").first().setInputFiles("public/stills/0.webp");
+    const asset = await (await receipt).json();
+    expect(asset.kind).toBe("photo");
+    expect(asset.original).toBeUndefined();
+    expect(asset.actor).toBeUndefined();
+    await expect(page.getByAltText("Your opening")).toBeVisible();
+    await expect(page.getByText("Saved privately")).toBeVisible();
+    expect(attempts).toBe(1);
+    const request = { headers: { origin: base }, data: {} };
+    const state = await (await page.request.post("/api/state", request)).json();
+    expect(state.assets).toHaveLength(1);
+    expect(state.draft.scenes[0].photo).toBe(asset.id);
+    await other.request.post("/api/state", request);
+    const denied = await other.request.post("/api/upload-receipt", {
+      ...request, data: { id: ticket },
+    });
+    expect(await denied.json()).toEqual({ pending: true });
+  } finally {
+    release();
+    await other.close();
+  }
+});
+
 test("a lost save response can be retried without duplicating an upload or revision", async ({
   page,
 }) => {

@@ -59,11 +59,30 @@ export async function api<T = Record<string, never>>(
     // lost, reuse this exact ticket once. A completed ticket returns its
     // saved asset. Never repeat a storage PUT, a payment or another action.
     const signal = AbortSignal.timeout(70_000);
+    // A slow response can outlive a successful save. Only look up a receipt
+    // for this exact ticket and session. Never race two upload processors.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const receipt = new Promise<Response>((resolve) => {
+      timer = setTimeout(async () => {
+        try {
+          const reply = await fetch("/api/upload-receipt", {
+            ...options, signal: AbortSignal.timeout(10_000),
+          });
+          if (!reply.ok) return;
+          const saved = await reply.json();
+          if (saved?.id && saved?.kind) resolve(Response.json(saved));
+        } catch {
+          // Keep waiting for the original request if storage is still busy.
+        }
+      }, 8_000);
+    });
     try {
-      return await fetch(url, { ...options, signal });
+      return await Promise.race([fetch(url, { ...options, signal }), receipt]);
     } catch (error) {
       if (!signal.aborted) throw error;
       return fetch(url, { ...options, signal: AbortSignal.timeout(70_000) });
+    } finally {
+      clearTimeout(timer);
     }
   }
   const r = await send().catch(() => {

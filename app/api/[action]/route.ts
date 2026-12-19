@@ -28,7 +28,7 @@ import {
   ready,
   webhook,
 } from "@/lib/commerce";
-import { ticket, complete, localUpload } from "@/lib/uploads";
+import { ticket, complete, localUpload, uploadReceipt } from "@/lib/uploads";
 import {
   draftSchema,
   projectRequirements,
@@ -189,6 +189,7 @@ async function handle(req: NextRequest, action: string) {
     );
   if (action === "ticket")
     return ticket(s, Number(b.bytes), b.rights === true, b.clip === true);
+  if (action === "upload-receipt") return uploadReceipt(p, s, id) ?? { pending: true };
   if (action === "complete") return complete(p, s, id);
   if (sc !== "owner") return extra(action, b, p, s);
   const mutate = <R>(fn: (project: typeof p) => R) => update(p.id, fn, s);
