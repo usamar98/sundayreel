@@ -186,7 +186,9 @@ test("a stalled upload confirmation recovers the saved photo through a scoped re
   try {
     await page.goto("/studio");
     await page.getByText(/I’m 18/).click();
-    const receipt = page.waitForResponse("**/api/upload-receipt");
+    // Simulate losing the first receipt as well as the upload response.
+    await page.route("**/api/upload-receipt", route => route.abort(), { times: 1 });
+    const receipt = page.waitForResponse("**/api/upload-receipt", { timeout: 35000 });
     await page.locator("input[type=file]").first().setInputFiles("public/stills/0.webp");
     const asset = await (await receipt).json();
     expect(asset.kind).toBe("photo");

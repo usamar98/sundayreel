@@ -61,9 +61,9 @@ export async function api<T = Record<string, never>>(
     const signal = AbortSignal.timeout(70_000);
     // A slow response can outlive a successful save. Only look up a receipt
     // for this exact ticket and session. Never race two upload processors.
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    const checks: ReturnType<typeof setTimeout>[] = [];
     const receipt = new Promise<Response>((resolve) => {
-      timer = setTimeout(async () => {
+      const lookup = async () => {
         try {
           const reply = await fetch("/api/upload-receipt", {
             ...options, signal: AbortSignal.timeout(10_000),
@@ -74,7 +74,10 @@ export async function api<T = Record<string, never>>(
         } catch {
           // Keep waiting for the original request if storage is still busy.
         }
-      }, 8_000);
+      };
+      // Mobile connections can also lose the first lookup. Allow a single
+      // second check after its timeout, still inside the processor deadline.
+      checks.push(setTimeout(lookup, 8_000), setTimeout(lookup, 21_000));
     });
     try {
       return await Promise.race([fetch(url, { ...options, signal }), receipt]);
@@ -82,7 +85,7 @@ export async function api<T = Record<string, never>>(
       if (!signal.aborted) throw error;
       return fetch(url, { ...options, signal: AbortSignal.timeout(70_000) });
     } finally {
-      clearTimeout(timer);
+      for (const timer of checks) clearTimeout(timer);
     }
   }
   const r = await send().catch(() => {
