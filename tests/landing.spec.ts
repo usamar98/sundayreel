@@ -36,6 +36,27 @@ for (const de of [false, true]) {
         await page.setViewportSize({ width, height });
         await page.evaluate(() => document.fonts.ready);
         await expect(start).toBeInViewport({ ratio: 1 });
+        const categories = page.locator(".shelfHead nav");
+        await expect
+          .poll(() =>
+            categories.evaluate((el) => {
+              const bounds = el.getBoundingClientRect();
+              const first = el.querySelector("button")!.getBoundingClientRect();
+              const active = el
+                .querySelector('[aria-pressed="true"]')!
+                .getBoundingClientRect();
+              return (
+                first.left >= bounds.left - 1 &&
+                active.right <= bounds.right - 20
+              );
+            }),
+          )
+          .toBe(true);
+        await expect(
+          page
+            .locator(".filmShelf a:visible")
+            .filter({ hasText: de ? "Alle Filme" : "All films" }),
+        ).toHaveCount(1);
         expect(
           await page.evaluate(() => document.body.scrollWidth),
         ).toBeLessThanOrEqual(width);

@@ -335,10 +335,16 @@ export function StripGallery() {
   useEffect(() => {
     for (const list of [rail.current, cats.current]) {
       const item = list?.querySelector<HTMLElement>("[aria-pressed=true]");
-      if (list && item)
-        list.scrollTo({
-          left: item.offsetLeft - (list.clientWidth - item.offsetWidth) / 2,
-        });
+      if (!list || !item) continue;
+      // Leave the first label intact when both family categories already fit.
+      const fromStart =
+        list === cats.current &&
+        item.offsetLeft + item.offsetWidth <= list.clientWidth - 24;
+      list.scrollTo({
+        left: fromStart
+          ? 0
+          : item.offsetLeft - (list.clientWidth - item.offsetWidth) / 2,
+      });
     }
   }, [film]);
   function show(i: number) {
@@ -425,9 +431,17 @@ export function StripGallery() {
       </div>
       <div className="wrap shelfInfo">
         <div aria-live="polite">
-          <a href={href(s.path)}>
-            {s.title} <ArrowUpRight size={15} />
-          </a>{" "}
+          <div className="activeTitle">
+            <a href={href(s.path)}>
+              {s.title} <ArrowUpRight size={15} />
+            </a>
+            <a
+              className="mobileArchive"
+              href={href("/examples?story=" + film.slug)}
+            >
+              {t("All films", "Alle Filme")} <ArrowUpRight size={15} />
+            </a>
+          </div>{" "}
           <span>{s.description}</span>
         </div>
         <div className="row">
