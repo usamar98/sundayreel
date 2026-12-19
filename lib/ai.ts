@@ -3,7 +3,9 @@ import { dataUri, falText, exactJson, falTranscript, falVoice } from "./fal";
 import { z } from "zod";
 import { parseBuffer } from "music-metadata";
 import { load, put, remove } from "./store";
-import { ai as hostedAI, usage, update } from "./projects";
+import { ai as hostedAI, cloudNarrator, usage, update } from "./projects";
+import { filmAccess, narrationRate } from "./film-ai";
+import { canRead } from "./voiceover";
 import { ensure, Problem, token, reserve } from "./db";
 import type { Project, Session } from "./model";
 import { followUp, interviewQuestions } from "./interview";
@@ -181,7 +183,7 @@ export async function generate(
       "Literal fallback. Your source is unchanged. Edit it before approving.",
   };
   const offline = op === "narrate" && localNarrator && language === "en";
-  if (!ai && !offline) {
+  if (!ai && !offline && !(op === "narrate" && cloudNarrator && filmAccess(p))) {
     if (op === "draft") return literal;
     throw new Problem(
       "This provider is off. Enter the reading or transcript manually.",
@@ -195,7 +197,7 @@ export async function generate(
   );
   if (op === "narrate" && !offline)
     ensure(
-      process.env.NARRATOR_LICENSED === "1" && scene.line,
+      cloudNarrator && filmAccess(p) && canRead(scene, p.assets),
       "Licensed narration is unavailable.",
       503,
     );
@@ -205,6 +207,8 @@ export async function generate(
   await update(
     p.id,
     (v) => {
+      if (op === "narrate" && !offline)
+        ensure(filmAccess(v) && v.revision === p.revision, "Check the narration settings for this scene.", 409);
       ensure(
         ++v.aiCount <= 30 &&
           v.assets.filter((a) => !a.restoration && !a.readingKey).length +
@@ -222,7 +226,7 @@ export async function generate(
     return saveNarration(p, s, bytes, "audio/wav");
   }
   try {
-    await reserve(Number(process.env.AI_RESERVE_CENTS));
+    await reserve(op === "narrate" ? Math.max(2, Math.ceil(Array.from(scene.line).length / 100)) : Number(process.env.AI_RESERVE_CENTS));
     if (op === "draft") {
       const output = await ask(
         p,
@@ -276,7 +280,7 @@ export async function generate(
         "fal_narration",
         Array.from(scene.line).length,
         "characters",
-        0.00005,
+        narrationRate,
       );
       return await saveNarration(p, s, bytes, "audio/mpeg");
     }

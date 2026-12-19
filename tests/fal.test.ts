@@ -71,6 +71,11 @@ test("fal text, vision, Scribe, voice and colorization contracts and private fil
   );
   assert.equal(calls[2].body.language_code, "deu");
   assert.equal((await falVoice("Oma", "de")).toString(), "bytes");
+  assert.equal(calls[3].url, "https://fal.run/fal-ai/elevenlabs/tts/eleven-v3");
+  assert.equal(calls[3].body.output_format, "mp3_44100_128");
+  assert.equal(calls[3].body.stability, 0.5);
+  assert.equal(calls[3].body.enable_safety_checker, true);
+  assert.equal("speed" in calls[3].body, false);
   assert.equal(calls[3].body.language_code, "de");
   assert.equal(calls[4].headers.has("authorization"), false);
   const image = await runFal("colorize", {
@@ -102,7 +107,8 @@ test("fal text, vision, Scribe, voice and colorization contracts and private fil
   await assert.rejects(falMedia(image, "image", 2));
 });
 
-test("an authorized photo goes through the queue once, is reviewed before use, plays in a render and is purged", async (t) => {
+for (const model of ["minimax", "muse"] as const)
+test(model + " queues once, requires approval, plays in the render and is purged", async (t) => {
   const { motionAction } = await import("../lib/motion");
   const { project, studio, update, version, purge } =
     await import("../lib/projects");
@@ -132,11 +138,14 @@ test("an authorized photo goes through the queue once, is reviewed before use, p
   await set("system", "worker", { motion: true, at: Date.now() });
   const order = {
     operation: "animate",
+    model,
     permission: true,
     photo,
     scene: scene.id,
   };
   await assert.rejects(motionAction(p, owner, order));
+  await assert.rejects(motionAction(p, owner, { ...order, model: undefined }, true));
+  await assert.rejects(motionAction(p, owner, { ...order, model: "untrusted" }, true));
   await assert.rejects(
     motionAction(p, { ...owner, scope: "invite" }, order, true),
   );
@@ -164,24 +173,34 @@ test("an authorized photo goes through the queue once, is reviewed before use, p
   assert.equal((await list("project", true)).length, 1);
   let submits = 0;
   let polls = 0;
+  const base = "https://queue.fal.run/" +
+    (model === "minimax" ? "minimax/h3-max-turbo" : "meta/muse-video-2");
   t.mock.method(
     globalThis,
     "fetch",
     async (url: string | URL, opts: RequestInit) => {
       const dest = String(url);
-      if (dest.endsWith("/image-to-video/720p")) {
+      if (dest === base + "/image-to-video") {
         ++submits;
         const input = JSON.parse(String(opts.body));
         assert.match(input.image_url, /^data:image\/jpeg;base64,/);
-        assert.equal(input.enable_safety_checker, true);
+        assert.equal(input.duration, 5);
+        if (model === "minimax") {
+          assert.equal(input.enable_safety_checker, true);
+          assert.equal(input.prompt_expansion_mode, "disabled");
+          assert.equal(input.resolution, "768P");
+        } else {
+          assert.equal(input.resolution, "720p");
+          assert.deepEqual(Object.keys(input).sort(), ["duration", "image_url", "prompt", "resolution"]);
+        }
         assert.equal(String(opts.body).includes("We rode up"), false);
-        return Response.json({ request_id: "private-fal-id" });
+        return Response.json({ request_id: "private-fal-id", status_url: "https://evil.test" });
       }
-      if (dest.endsWith("/requests/private-fal-id/status"))
+      if (dest === base + "/requests/private-fal-id/status")
         return Response.json({
           status: ++polls > 1 ? "COMPLETED" : "IN_PROGRESS",
         });
-      if (dest.endsWith("/requests/private-fal-id"))
+      if (dest === base + "/requests/private-fal-id")
         return Response.json({
           video: { url: "https://v3.fal.media/files/test.mp4" },
         });
@@ -208,6 +227,7 @@ test("an authorized photo goes through the queue once, is reviewed before use, p
   await advance();
   const v = await read();
   assert.equal(submits, 1);
+  assert.equal(studio(v).motions[0].model, model);
   assert.equal(v.motions![0].status, "ready");
   const id = v.motions![0].asset!;
   assert.equal((await list("project", true)).length, 0);

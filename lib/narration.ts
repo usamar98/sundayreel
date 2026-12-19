@@ -1,10 +1,10 @@
-import { providersAllowed } from "./admin-test";
+import { filmAccess, narrationRate } from "./film-ai";
 import { parseBuffer } from "music-metadata";
-import { ensure, Problem, reserve, token } from "./db";
+import { ensure, local, Problem, reserve, token } from "./db";
 import { falVoice } from "./fal";
 import { activeTerms, limits } from "./catalog";
 import type { Project, Session } from "./model";
-import { cloudNarrator, readingKey, update, usage } from "./projects";
+import { cloudNarrator, readingKey, reviewLimit, update, usage } from "./projects";
 import { put, remove } from "./store";
 import { projectRequirements } from "./timeline";
 import { canRead, voiceOf } from "./voiceover";
@@ -55,12 +55,13 @@ export async function prepareReading(
           hold: scene.hold,
         };
       ensure(
-        enabled && providersAllowed(v),
+        enabled && filmAccess(v) && (local || full),
         "AI narration is unavailable. Try again or choose no AI voice.",
         503,
       );
       ensure(
-        v.jobs.filter((j) => j.kind !== "final").length < limits.freeRenders,
+        v.jobs.filter((j) => j.kind !== "final").length <
+          (full ? reviewLimit(v) : limits.freeRenders),
         "Preview limit reached. Keep editing with browser playback.",
         429,
       );
@@ -107,14 +108,14 @@ export async function prepareReading(
   let seconds: number;
   let uploaded: string | undefined;
   try {
-    await reserve(Number(process.env.AI_RESERVE_CENTS));
+    await reserve(Math.max(2, Math.ceil(Array.from(claim.line).length / 100)));
     const bytes = await falVoice(claim.line, claim.language, claim.voice);
     await usage(
       p,
       "fal_narration",
       Array.from(claim.line).length,
       "characters",
-      0.00005,
+      narrationRate,
     ).catch(() => {});
     const meta = await parseBuffer(
       bytes,

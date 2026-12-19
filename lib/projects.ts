@@ -17,7 +17,8 @@ import {
   hasFunding,
   refundFunding,
 } from "./funding";
-import { falEnabled, motionEnabled } from "./fal";
+import { falEnabled } from "./fal";
+import { filmAccess, filmToolsConfigured, motionOptions, narrationEnabled } from "./film-ai";
 import { colorizationEnabled } from "./restore-policy";
 import { attribution, campaigns, type EventKey } from "./measurement";
 import { publicPath } from "./measurement-server";
@@ -47,12 +48,7 @@ import { remove } from "./store";
 import { localNarrator } from "./narrator";
 import { canRead, voiceOf, withReadings, type Reading } from "./voiceover";
 export const ai = falEnabled();
-export const cloudNarrator =
-  ai &&
-  process.env.NARRATOR_LICENSED === "1" &&
-  Number.isSafeInteger(Number(process.env.AI_RESERVE_CENTS)) &&
-  Number(process.env.AI_RESERVE_CENTS) > 0 &&
-  Number(process.env.DAILY_CAP_CENTS) >= Number(process.env.AI_RESERVE_CENTS);
+export const cloudNarrator = narrationEnabled();
 
 // A take belongs only to this project's assets. The user's choice and exact
 // words identify the take, so reordering photos never bills for another read.
@@ -159,6 +155,8 @@ export function authorized(
 }
 export function studio(p: Project): Studio {
   const providers = providersAllowed(p);
+  const access = filmAccess(p);
+  const models = access && !p.demo ? motionOptions() : [];
   const {
     id,
     created,
@@ -200,11 +198,15 @@ export function studio(p: Project): Studio {
     hasFunding: hasFunding(p),
     fundingEnabled: fundingEnabled(),
     ...(p.adminTest
-      ? { adminTest: true, adminAI: !!p.adminAI, adminAIAvailable: ai }
+      ? { adminTest: true, adminAI: !!p.adminAI, adminAIAvailable: ai || filmToolsConfigured() }
       : {}),
     colorization: providers && colorizationEnabled(),
-    motionEnabled: providers && motionEnabled() && !demo,
-    motions: (p.motions ?? []).map(({ id, scene, photo, status, asset }) => ({
+    offerFilmAI: !!live && !p.adminTest && !demo && filmToolsConfigured(),
+    filmVoice: access && cloudNarrator,
+    motionEnabled: models.length > 0,
+    motionModels: models,
+    motions: (p.motions ?? []).map(({ id, scene, photo, status, asset, model }) => ({
+      model,
       id,
       scene,
       photo,
@@ -214,7 +216,7 @@ export function studio(p: Project): Studio {
     canUndo: p.history.length > 0,
     local,
     ai: providers && ai,
-    narrator: localNarrator || (providers && cloudNarrator),
+    narrator: localNarrator || (access && cloudNarrator),
     readings: readingsFor(p),
     hash: version(draft),
     openingHash: version(draft, true),
@@ -316,6 +318,11 @@ export async function usage(
   };
   await set("usage", uid(), u);
 }
+// A buyer may have used the last free render for the checkout proof. Keep a
+// small, separate allowance for reviewing the paid cut within the worker cap.
+export function reviewLimit(p: Project) {
+  return limits.freeRenders + (p.orders.some(o => o.status === "paid" && o.finishWithAI) ? 4 : 0);
+}
 export function schedule(
   p: Project,
   kind: Job["kind"],
@@ -333,7 +340,8 @@ export function schedule(
   if (existing) return existing;
   if (kind !== "final")
     ensure(
-      p.jobs.filter((j) => j.kind !== "final").length < limits.freeRenders,
+      p.jobs.filter((j) => j.kind !== "final").length <
+        (kind === "proof" ? reviewLimit(p) : limits.freeRenders),
       "Preview limit reached. Keep editing with browser playback.",
       429,
     );
@@ -420,7 +428,9 @@ export function settle(
     o.paid = Date.now();
     o.intent = intent;
     p.expires = Date.now() + day * o.approval.days;
-    schedule(p, "final", o.approval, id);
+    // The owner can opt into a second review after payment. Never send
+    // personal content to an AI provider from a payment webhook.
+    if (!o.finishWithAI) schedule(p, "final", o.approval, id);
   }
   if (status === "refunded") {
     refundFunding(p);

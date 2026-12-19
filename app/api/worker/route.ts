@@ -9,6 +9,7 @@ import {
 } from "@/lib/worker-service";
 import { workerIdentity } from "@/lib/worker-identity";
 import { customerRendering, freeWorkerMode } from "@/lib/hosted-policy";
+import { motionOptions, narrationEnabled } from "@/lib/film-ai";
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
@@ -20,6 +21,8 @@ export async function GET() {
       available,
       customers: available && customerRendering(),
       freeMode: freeWorkerMode(),
+      paidMotion: motionOptions(),
+      paidNarration: narrationEnabled(),
     },
     { headers: { "Cache-Control": "private, no-store" } },
   );

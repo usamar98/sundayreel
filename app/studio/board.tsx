@@ -405,10 +405,10 @@ export function Board({
             )}
           </small>
         </label>
-        {((p.ai && p.narrator) || voiceOf(d)) && (
+        {((p.ai && p.narrator) || p.filmVoice || voiceOf(d)) && (
           <VoiceChoice
             draft={d}
-            available={p.ai && p.narrator}
+            available={!!p.filmVoice || (p.ai && p.narrator)}
             showLanguage={false}
             change={(patch) => edit({ ...d, ...patch })}
           />
@@ -917,7 +917,12 @@ export function Board({
                     checked={permission}
                     onChange={(e) => allow(e.target.checked)}
                   />
-                  {p.ai
+                  {p.filmVoice && !p.ai
+                    ? t(
+                        "Allow fal.ai and ElevenLabs to read this line when I request narration. My own recording takes priority.",
+                        "Wenn ich eine KI-Stimme anfordere, dürfen fal.ai und ElevenLabs diese Zeile vorlesen. Meine eigene Aufnahme hat Vorrang.",
+                      )
+                    : p.ai
                     ? t(
                         "Allow fal.ai and its model providers to process the selected memory, photo or recording only when I request a suggestion, transcript or narration.",
                       )

@@ -1,7 +1,7 @@
-import { providersAllowed } from "./admin-test";
+import { filmAccess, motionModels, motionOptions } from "./film-ai";
 import { cloudOnline } from "./worker-service";
 import { activeTerms, assetCapacity, limits } from "./catalog";
-import { day, ensure, get, limit, token } from "./db";
+import { day, ensure, get, limit, local, token } from "./db";
 import { motionEnabled } from "./fal";
 import type { Project, Session } from "./model";
 import { update } from "./projects";
@@ -43,7 +43,7 @@ export async function motionAction(
     );
   }
   ensure(
-    b.operation === "animate" && b.permission === true && enabled && providersAllowed(p),
+    b.operation === "animate" && b.permission === true && enabled && filmAccess(p),
     "Allow photo animation first.",
     403,
   );
@@ -53,10 +53,11 @@ export async function motionAction(
     "Photo animation is offline. Your film is saved.",
     503,
   );
-  const reserve = Number(process.env.MOTION_RESERVE_CENTS);
+  const model = b.model;
+  ensure(model === "minimax" || model === "muse", "Choose a motion model.", 422);
+  const reserve = motionModels[model].cents;
   ensure(
-    Number.isSafeInteger(reserve) &&
-      reserve >= 22 &&
+    (local || motionOptions().includes(model)) &&
       Number(process.env.DAILY_CAP_CENTS) >= reserve,
     "A cost estimate is required before processing.",
     503,
@@ -78,7 +79,7 @@ export async function motionAction(
         (a) => a.id === scene?.photo && a.kind === "photo" && !a.guest,
       );
       ensure(
-        providersAllowed(v) &&
+        filmAccess(v) &&
           v.rights &&
           v.kept &&
           !v.demo &&
@@ -108,10 +109,11 @@ export async function motionAction(
         ["queued", "running"].includes(m.status),
       ).length;
       ensure(pending < 2, "Wait for a photo to finish first.", 429);
+      const max = limits.motionPhotos[v.draft.tier];
       ensure(
-        jobs.length < limits.motionPhotos + 2 &&
+        jobs.length < max + 2 &&
           jobs.filter((m) => m.status !== "failed").length <
-            limits.motionPhotos &&
+            max &&
           ++v.aiCount <= 30 &&
           v.assets.filter((a) => !a.restoration && !a.readingKey).length +
             v.tickets.length +
@@ -122,6 +124,7 @@ export async function motionAction(
       );
       jobs.push({
         id,
+        model,
         scene: scene.id,
         photo: photo.id,
         created: Date.now(),

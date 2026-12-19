@@ -142,6 +142,11 @@ try {
   assert.equal(p.previewService, "ready");
   assert.equal(p.ai, false);
   assert.equal(p.motionEnabled, false);
+  if (live) {
+    assert.equal(p.filmVoice, false);
+    assert.equal(p.narrator, false);
+    assert.deepEqual(p.motionModels, []);
+  }
   step = "guest upload";
   await page.getByLabel("Who is the film for?").fill("Dad");
   await page.getByText("I’m 18", { exact: false }).click();

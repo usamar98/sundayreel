@@ -418,7 +418,7 @@ async function Privacy() {
       </p>
       <p>
         {t(
-          "With your permission, fal.ai and its model providers process the text, page, recording or photo you select. OpenRouter handles story suggestions and handwriting, ElevenLabs handles voice and transcription, Bria adds color and LongCat animates photos. We ask fal.ai to turn off request history and expire hosted files after one hour. Provider processing and retention terms apply. AI may change details. Review results before use or keep your originals.",
+          "With your permission, fal.ai and its model providers process the text, page, recording or photo you select. OpenRouter handles story suggestions and handwriting, ElevenLabs handles narration and transcription, Bria adds color and MiniMax or Meta animates your chosen photo. Free film previews do not send your media to fal.ai. We ask fal.ai to turn off request history and expire hosted files after one hour. Provider processing and retention terms apply. AI may change details. Review results before use or keep your originals.",
         )}
       </p>
       <h3>{t("Measurement choices")}</h3>

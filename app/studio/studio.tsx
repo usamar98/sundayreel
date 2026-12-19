@@ -97,6 +97,7 @@ export default function StudioApp({
   const [service, setService] =
     useState<StudioState["previewService"]>("ready");
   const [confirm, confirmFilm] = useState(false),
+    [finishWithAI, chooseFinishing] = useState(false),
     [played, play] = useState(false),
     [destroy, ask] = useState(false),
     [retryFile, retry] = useState<File[]>(),
@@ -413,13 +414,14 @@ export default function StudioApp({
     (j) => j.hash === p.openingHash && j.kind === "opening",
   );
   const latestJob = finals.at(-1);
+  const finishing = !!paid?.finishWithAI && !latestJob;
   const audio =
     (!first ? voice : undefined) || p.assets.find((a) => first?.voice === a.id);
   const line = first?.line ?? typed;
-  const voiceAvailable = p.ai && p.narrator;
+  const voiceAvailable = p.narrator && (p.local ? p.ai : !!p.filmVoice);
   const showVoiceChoice = voiceAvailable || !!voiceOf(d);
   const readOpening =
-    voiceAvailable && !!voiceOf(d) && (first ? canRead(first, p.assets) : !audio);
+    p.local && voiceAvailable && !!voiceOf(d) && (first ? canRead(first, p.assets) : !audio);
   const readFull =
     voiceAvailable && !!voiceOf(d) && d.scenes.some((scene) => canRead(scene, p.assets));
   const cut =
@@ -631,6 +633,7 @@ export default function StudioApp({
         hash: p!.hash,
         locale,
         expected: due,
+        finishWithAI: !receipt && p!.offerFilmAI && finishWithAI,
       },
     );
     if (res.url) {
@@ -1358,7 +1361,7 @@ export default function StudioApp({
             </section>
             {paid && (
               <button className="plain" onClick={() => next("delivery")}>
-                {t("Return to your finished film")}
+                {finishing ? t("Back to export options", "Zurück zum Export") : t("Return to your finished film")}
               </button>
             )}
           </>
@@ -1457,6 +1460,19 @@ export default function StudioApp({
                   <option value="30">{t("30 days")}</option>
                 </select>
               </label>
+              {p.offerFilmAI && !receipt && (
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={finishWithAI}
+                    onChange={e => chooseFinishing(e.target.checked)}
+                  />
+                  {t(
+                    "Let me add optional AI motion or narration after payment. I’ll review the result before my first export. Leave unchecked for automatic delivery.",
+                    "Ich möchte nach der Zahlung auf Wunsch Fotos animieren oder eine KI-Stimme hinzufügen. Vor dem ersten Export prüfe ich den Film noch einmal. Für die automatische Lieferung das Feld frei lassen.",
+                  )}
+                </label>
+              )}
               <label className="check">
                 <input
                   type="checkbox"
@@ -1476,7 +1492,9 @@ export default function StudioApp({
                   : p.local
                     ? t("Simulated payment. No card or real charges.")
                     : t("Checkout opens securely with Stripe.")}{" "}
-                {paid
+                {finishing
+                  ? t("First export included. No additional payment.", "Erster Export inklusive. Keine weitere Zahlung.")
+                  : paid
                   ? t("This uses one included revision when the film changes.")
                   : !p.adminTest && t("One payment. No subscription.")}
               </small>
@@ -1493,7 +1511,9 @@ export default function StudioApp({
                 }
                 onClick={() => run(pay)}
               >
-                {paid
+                {finishing
+                  ? t("Export my film", "Film exportieren")
+                  : paid
                   ? t("Export revision")
                   : (p.adminTest
                       ? t("Generate as admin · ", "Als Admin erstellen · ")
@@ -1556,7 +1576,9 @@ export default function StudioApp({
             <h1>
               {!paid
                 ? t("Confirming payment…")
-                : latestJob?.output
+                : finishing
+                  ? t("Make the final cut yours.", "Dein Film, dein Feinschliff.")
+                  : latestJob?.output
                   ? t("Ready to give.")
                   : t("Your film is in the works.")}
             </h1>
@@ -1587,6 +1609,28 @@ export default function StudioApp({
               >
                 {t("Check payment confirmation")}
               </button>
+            )}
+            {finishing && (
+              <div className="sheet stack">
+                <p>{p.filmVoice || p.motionEnabled ? t(
+                  "Payment confirmed. Open the storyboard to choose a narrator or animate individual photos. Review your changes before exporting. Your original cut is also ready to export.",
+                  "Zahlung bestätigt. Im Storyboard kannst du eine Stimme wählen oder einzelne Fotos animieren. Prüfe die Änderungen vor dem Export. Du kannst auch deine ursprüngliche Fassung exportieren.",
+                ) : t(
+                  "Payment confirmed. AI tools are unavailable right now. You can export your approved film immediately or return later.",
+                  "Zahlung bestätigt. Die KI-Funktionen sind gerade nicht verfügbar. Du kannst deinen freigegebenen Film sofort exportieren oder später zurückkommen.",
+                )}</p>
+                {(p.filmVoice || p.motionEnabled) && (
+                  <button className="btn" disabled={busy} onClick={() => {
+                    if (p.filmVoice && !d.narration) fields({ narration: "female" });
+                    next("board");
+                  }}>{t("Choose motion & voice", "Animation und Stimme wählen")}</button>
+                )}
+                <button className="plain" disabled={busy} onClick={() => run(async () => {
+                  await flush();
+                  await api("export-original");
+                  await refresh();
+                })}>{t("Export the version I approved at checkout", "Beim Kauf freigegebene Fassung exportieren")}</button>
+              </div>
             )}
             {jobStatus(latestJob)}
             {latestJob && !latestJob.output && (
@@ -1629,7 +1673,7 @@ export default function StudioApp({
                   {paid && o.gift && <Share {...{ j, p, run, refresh }} />}
                 </div>
               ))}
-            {paid && (
+            {paid && !finishing && (
               <button className="plain" onClick={() => next("board")}>
                 {t("Open storyboard & messages ·")}{" "}
                 {Math.max(0, o.revisions + 1 - finals.length)}{" "}

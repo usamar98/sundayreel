@@ -25,7 +25,7 @@ No translation API, database migration or new signing key is required by the lan
 
 1. Set `NEXT_PUBLIC_ORIGIN` to the public HTTPS origin. Set Supabase Auth Site URL to the same origin without a trailing slash. Allow both `/resume?request=…` and `/de/fortsetzen?request=…` return paths on that exact host. Install `supabase/templates/recovery.html` as the sign-in email body for Magic Link and Confirm signup, using a bilingual subject. The [Supabase email template variables](https://supabase.com/docs/guides/auth/auth-email-templates) provide the redirect address and one-time token hash. Verify each path with the configured mail service using test recipients. Dependencies include `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `SUPABASE_PUBLISHABLE_KEY`.
 2. For hosted storytelling, reading and transcription, see [the fal configuration guide](fal-and-cinema.md). Keep film language independent of currency and interface language.
-3. Use the language-specific [server voice settings](vercel-narration.env.example) and set `NARRATOR_LICENSED=1` only with appropriate voice licensing and consent. The [fal narration endpoint](https://fal.ai/models/fal-ai/elevenlabs/tts/turbo-v2.5/api) receives the film language. Review pronunciation in both languages. `LOCAL_NARRATOR` still controls the optional local English voice.
+3. Use the language-specific [server voice settings](vercel-narration.env.example) and set `NARRATOR_LICENSED=1` only with appropriate voice licensing and consent. The [fal narration endpoint](https://fal.ai/models/fal-ai/elevenlabs/tts/eleven-v3/api) receives the film language. Review pronunciation in both languages. `LOCAL_NARRATOR` still controls the optional local English voice.
 
 ## Local verification
 

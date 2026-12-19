@@ -1,14 +1,14 @@
 import { z } from "zod";
 import { cloud, ensure, Problem } from "./db";
 import { freeWorkerMode } from "./hosted-policy";
+import { motionModels, motionOptions, paidFal, type MotionModel } from "./film-ai";
 
 export const falModels = {
   story: "openrouter/router",
   read: "openrouter/router/vision",
   transcribe: "fal-ai/elevenlabs/speech-to-text/scribe-v2",
-  narrate: "fal-ai/elevenlabs/tts/turbo-v2.5",
+  narrate: "fal-ai/elevenlabs/tts/eleven-v3",
   colorize: "bria/fibo-edit/colorize",
-  motion: "fal-ai/longcat-video/image-to-video/720p",
 } as const;
 
 export function falEnabled() {
@@ -17,7 +17,7 @@ export function falEnabled() {
   );
 }
 export function motionEnabled() {
-  return falEnabled() && process.env.ENABLE_PHOTO_MOTION === "1";
+  return motionOptions().length > 0;
 }
 const unavailable = "The AI service is unavailable. Your original is safe.";
 const jsonLimit = 1024 * 1024;
@@ -57,7 +57,16 @@ export class FalError extends Problem {
 // Only server-defined destinations get an API key. Never follow provider
 // redirects, use client-supplied model paths or log requests and results.
 async function request(url: string, body?: object, timeout = 30000) {
-  ensure(!freeWorkerMode(), unavailable, 503);
+  if (freeWorkerMode()) {
+    // The paid film switch cannot enable story, vision or transcript calls.
+    const mediaEndpoint =
+      url === "https://fal.run/" + falModels.narrate ||
+      url === "https://rest.fal.ai/storage/auth/token?storage_type=fal-cdn-v3" ||
+      Object.values(motionModels).some(({ path }) =>
+        url === "https://queue.fal.run/" + path ||
+        url.startsWith("https://queue.fal.run/" + path.split("/").slice(0, 2).join("/") + "/requests/"));
+    ensure(paidFal() && mediaEndpoint, unavailable, 503);
+  }
   const key = process.env.FAL_KEY?.trim();
   ensure(key, unavailable, 503);
   try {
@@ -87,7 +96,7 @@ async function request(url: string, body?: object, timeout = 30000) {
 }
 
 export async function runFal(
-  name: Exclude<keyof typeof falModels, "motion">,
+  name: keyof typeof falModels,
   input: object,
 ) {
   return request("https://fal.run/" + falModels[name], input);
@@ -201,9 +210,8 @@ export async function falVoice(
     voice: stockVoice(language, voice),
     language_code: language,
     enable_safety_checker: true,
-    stability: 0.55,
-    similarity_boost: 0.75,
-    speed: 0.94,
+    stability: 0.5,
+    output_format: "mp3_44100_128",
   });
   return falMedia(res, "audio", 4 * 1024 * 1024);
 }
@@ -218,29 +226,33 @@ export async function falTranscript(audio: string, language: "en" | "de") {
 }
 
 const requestId = z.string().regex(/^[a-zA-Z0-9_-]{1,120}$/);
-export async function submitMotion(image: string) {
+export async function submitMotion(image: string, model: Exclude<MotionModel, "longcat">) {
+  const instruction =
+    "One continuous, quiet family documentary shot. Begin with the exact photo. Preserve identities, ages, clothing, expressions, light and surroundings. Keep mouths still. No dialogue, music, new people, text, gestures, cuts or invented events. If no people are present use subtle ambient movement only.";
   const res = await request(
-    "https://queue.fal.run/" + falModels.motion,
+    "https://queue.fal.run/" + motionModels[model].path,
     {
       image_url: image,
-      prompt:
-        "A single photorealistic documentary shot. Preserve the original composition, identities, ages, clothes, lighting and background. Very slow camera drift. If people are present, only natural breathing, a soft blink, a small shift of gaze. Keep expressions true to the photograph. For objects or landscapes use subtle ambient motion only.",
-      negative_prompt:
-        "talking, lip sync, new people, face changes, exaggerated smile, morphing, distorted hands, cuts, text, titles, fast movement",
-      num_frames: 162,
-      fps: 30,
-      video_output_type: "X264 (.mp4)",
-      enable_safety_checker: true,
-      enable_prompt_expansion: false,
+      duration: 5,
+      ...(model === "minimax" ? {
+        prompt: instruction + " A gentle, almost imperceptible push in. Natural breathing and a single soft blink. Keep hands and pose steady.",
+        resolution: "768P",
+        enable_safety_checker: true,
+        prompt_expansion_mode: "disabled",
+      } : {
+        prompt: instruction + " A candid home movie. Hold the framing, let a tiny shift of gaze or breath pass naturally, then settle back into the original expression.",
+        resolution: "720p",
+      }),
     },
     25000,
   );
   return z.object({ request_id: requestId }).parse(res).request_id;
 }
 
-export async function pollMotion(id: string) {
+export async function pollMotion(id: string, model: MotionModel) {
+  // fal queue paths include only owner/app. Never follow a returned URL with our key.
   const path =
-    "https://queue.fal.run/fal-ai/longcat-video/requests/" +
+    "https://queue.fal.run/" + motionModels[model].path.split("/").slice(0, 2).join("/") + "/requests/" +
     requestId.parse(id);
   const info = z
     .object({ status: z.enum(["IN_QUEUE", "IN_PROGRESS", "COMPLETED"]) })

@@ -38,7 +38,7 @@ export async function attachVoiceFixture(page: Page, baseURL: string) {
     expect(state.local).toBe(true);
     return route.fulfill({
       response: res,
-      json: { ...state, ai: true, narrator: true },
+      json: { ...state, ai: true, narrator: true, filmVoice: true },
     });
   });
   await page.route("**/api/narration", async (route) => {
@@ -55,7 +55,7 @@ export async function attachVoiceFixture(page: Page, baseURL: string) {
     try {
       process.env.FAL_KEY = "fixture";
       globalThis.fetch = async (url, init) => {
-        if (String(url).endsWith("/tts/turbo-v2.5")) {
+        if (String(url).endsWith("/tts/eleven-v3")) {
           calls.push(JSON.parse(String(init?.body)));
           return Response.json({
             audio: { url: "https://v3.fal.media/files/fixture.mp3" },

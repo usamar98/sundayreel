@@ -56,7 +56,7 @@ test("Studio requires consent, polls the chosen photo, saves an approved motion 
       const real = await route.fetch();
       await route.fulfill({
         response: real,
-        json: { ...(await real.json()), motionEnabled: true },
+        json: { ...(await real.json()), motionEnabled: true, motionModels: ["minimax", "muse"] },
       });
     });
     await page.route("**/api/motion", async (route) => {
@@ -64,6 +64,7 @@ test("Studio requires consent, polls the chosen photo, saves an approved motion 
       if (data.operation === "approve") return route.continue();
       expect(data).toMatchObject({
         operation: "animate",
+        model: "muse",
         photo,
         permission: true,
       });
@@ -92,6 +93,11 @@ test("Studio requires consent, polls the chosen photo, saves an approved motion 
     await page.reload();
     await box.locator("summary").click();
     const create = box.getByRole("button", { name: "Create a 5-second clip" });
+    await expect(create).toBeDisabled();
+    const models = box.getByLabel("Motion style");
+    await expect(models).toHaveValue("minimax");
+    await box.getByRole("checkbox").check();
+    await models.selectOption("muse");
     await expect(create).toBeDisabled();
     await box.getByRole("checkbox").check();
     await create.click();

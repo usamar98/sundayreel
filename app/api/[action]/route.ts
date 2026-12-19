@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { NextRequest, after } from "next/server";
 import { hostedEnabled, wakeWorker, progressMotion } from "@/lib/worker-service";
 import { freeWorkerMode } from "@/lib/hosted-policy";
+import { filmToolsConfigured } from "@/lib/film-ai";
 import { z } from "zod";
 import { auth, mail, verify, requestTestLink, signOutTest } from "@/lib/auth";
 import { requireTestOwner } from "@/lib/admin-test";
@@ -20,6 +21,7 @@ import {
 } from "@/lib/projects";
 import {
   cancelCheckout,
+  exportOriginal,
   checkout,
   previewService,
   reserveRender,
@@ -208,7 +210,7 @@ async function handle(req: NextRequest, action: string) {
     case "admin-ai":
       return mutate((v) => {
         requireTestOwner(v, s);
-        ensure(typeof b.enabled === "boolean" && (!b.enabled || ai));
+        ensure(typeof b.enabled === "boolean" && (!b.enabled || ai || filmToolsConfigured()));
         v.adminAI = b.enabled;
         return studio(v);
       });
@@ -380,6 +382,8 @@ async function handle(req: NextRequest, action: string) {
       await event(updated, "storyboard_completed", {}, id);
       return {};
     }
+    case "export-original":
+      return exportOriginal(s);
     case "admin-export":
     case "checkout":
       // originCheck already matched this exact HTTPS host. Keep legacy owners
@@ -391,6 +395,7 @@ async function handle(req: NextRequest, action: string) {
         b.expected,
         req.headers.get("origin")!,
         action === "admin-export",
+        b.finishWithAI === true,
       );
     case "pay": {
       ensure(local && !p.adminTest);
@@ -443,7 +448,7 @@ export async function POST(req: NextRequest, { params }: Ctx) {
   try {
     const { action } = await params;
     const result = await handle(req, action);
-    if (hostedEnabled() && ["preview", "admin-export", "retry", "checkout", "webhook"].includes(action))
+    if (hostedEnabled() && ["preview", "admin-export", "export-original", "retry", "checkout", "webhook"].includes(action))
       after(() => wakeWorker().catch(() => {}));
     return Response.json(result, {
       headers: { "Cache-Control": "private, no-store" },

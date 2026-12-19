@@ -21,9 +21,11 @@ export function PhotoMotion({
 }) {
   const { t } = useLocale();
   const [consent, allow] = useState(false);
+  const [model, selectModel] = useState<"minimax" | "muse">("minimax");
   const current = p.motions.filter((m) => m.photo === s.photo).at(-1);
+  const max = limits.motionPhotos[p.draft.tier];
   const remaining =
-    limits.motionPhotos - p.motions.filter((m) => m.status !== "failed").length;
+    max - p.motions.filter((m) => m.status !== "failed").length;
   const waiting = current?.status === "running" || current?.status === "queued";
   if (s.clip || s.pair || (!p.motionEnabled && !current)) return null;
   return (
@@ -108,7 +110,7 @@ export function PhotoMotion({
           </p>
         ) : !p.motionEnabled ||
           remaining <= 0 ||
-          p.motions.length >= limits.motionPhotos + 2 ? (
+          p.motions.length >= max + 2 ? (
           <small>
             {t(
               "No more animations are available for this film.",
@@ -125,6 +127,17 @@ export function PhotoMotion({
                 )}
               </p>
             )}
+            <label>
+              {t("Motion style", "Animationsstil")}
+              <select value={model} onChange={e => {
+                selectModel(e.target.value === "muse" ? "muse" : "minimax");
+                allow(false);
+              }}>
+                <option value="minimax">{t("Slow push in", "Sanfte Kamerafahrt")} · MiniMax H3 Max Turbo</option>
+                {p.motionModels?.includes("muse") &&
+                  <option value="muse">{t("Candid moment", "Natürlicher Augenblick")} · Meta Muse Video 2</option>}
+              </select>
+            </label>
             <small>
               {t(
                 "Add a subtle blink, a change of gaze or a gentle camera move. AI can change details. Preview the result before adding it.",
@@ -139,8 +152,8 @@ export function PhotoMotion({
                 onChange={(e) => allow(e.target.checked)}
               />
               {t(
-                "I have everyone's permission, including guardian consent for children, to send this photo to fal.ai for animation.",
-                "Alle abgebildeten Personen haben zugestimmt, dass ich dieses Foto zur Animation an fal.ai sende. Bei Kindern liegt die Zustimmung der Sorgeberechtigten vor.",
+                "Everyone pictured has agreed to share this photo with fal.ai and the selected model provider for animation. I have guardian consent for children.",
+                "Alle abgebildeten Personen stimmen der Animation durch fal.ai und den gewählten Modellanbieter zu. Für Kinder liegt die Zustimmung der Sorgeberechtigten vor.",
               )}
             </label>
             <button
@@ -152,6 +165,7 @@ export function PhotoMotion({
                   await flush();
                   await api("motion", {
                     operation: "animate",
+                    model,
                     permission: consent,
                     scene: s.id,
                     photo: s.photo,

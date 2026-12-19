@@ -1,5 +1,5 @@
 import { serverLocale } from "@/lib/server-locale";
-import { freeWorkerMode } from "@/lib/hosted-policy";
+import { motionOptions } from "@/lib/film-ai";
 import { ArrowUpRight, Film, ImagePlus, AudioLines, Gift } from "lucide-react";
 import { main, sampleLines, samplePath } from "@/lib/catalog";
 import { Featured, HeroFilm } from "./showcase";
@@ -30,11 +30,9 @@ export function Strip() {
 export async function Home({ sixty = false }: { sixty?: boolean }) {
   const { de, t, href } = await serverLocale();
   const motion =
-    !freeWorkerMode() &&
-    process.env.REEL_MODE === "cloud" &&
-    process.env.ENABLE_AI === "1" &&
-    process.env.ENABLE_PHOTO_MOTION === "1" &&
-    !!process.env.FAL_KEY?.trim();
+    motionOptions().length > 0 &&
+    process.env.ENABLE_LIVE === "1" &&
+    process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_");
   const path = sixty ? "/studio?occasion=sixty" : "/studio";
   return (
     <>
@@ -301,8 +299,8 @@ export async function Home({ sixty = false }: { sixty?: boolean }) {
             </summary>
             <p>
               {t(
-                "Yes. Keep your free opening and confirm your email. In the storyboard, choose up to six photos to animate, one at a time. With your permission, fal.ai creates a short, silent clip from each photo. Check faces and gestures before you decide which clips belong in the film.",
-                "Ja. Behalte deine kostenlose Vorschau und bestätige deine E-Mail-Adresse. Wähle im Storyboard nacheinander bis zu sechs Fotos aus. Mit deiner Einwilligung erstellt fal.ai kurze, stumme Clips. Prüfe Gesichter und Gesten, bevor du entscheidest, welche Clips in den Film kommen.",
+                "Yes. Choose the extra review step at checkout. After payment, select a photo in the storyboard and choose a motion style. With your permission, fal.ai creates a silent five-second clip. Check faces and gestures before including it, or keep the original photo.",
+                "Ja. Wähle beim Kauf die zusätzliche Prüfung. Nach der Zahlung kannst du im Storyboard ein Foto und einen Animationsstil auswählen. Mit deiner Zustimmung erstellt fal.ai einen stummen Clip von fünf Sekunden. Prüfe Gesichter und Gesten, bevor du ihn übernimmst, oder behalte das Originalfoto.",
               )}
             </p>
           </details>

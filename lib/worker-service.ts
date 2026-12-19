@@ -6,6 +6,7 @@ import { workerIdentity } from "./worker-identity";
 import { testMailbox } from "./admin-test";
 import { customerRendering, freeWorkerMode } from "./hosted-policy";
 import { availableRenders } from "./hosted-budget";
+import { motionEnabled } from "./fal";
 
 type Beat = { at: number; trigger?: string };
 
@@ -44,7 +45,7 @@ export async function pulse(trigger?: string) {
 // Optional animation uses the web app's existing, consent-checked fal
 // credentials. The remote FFmpeg machine never receives provider keys.
 export async function progressMotion(project?: Project) {
-  if (!hostedEnabled() || freeWorkerMode()) return;
+  if (!hostedEnabled() || !motionEnabled()) return;
   const { motionDue, processMotion } = await import("../worker/motion");
   const pending = project
     ? [{ data: project }]

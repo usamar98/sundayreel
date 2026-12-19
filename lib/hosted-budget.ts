@@ -76,11 +76,15 @@ export async function availableRenders() {
 
 // Reserve before queueing a preview or opening Stripe Checkout. Simultaneous
 // clicks on the same cut share a reservation. A worker consumes it once.
-export async function holdRender(pid: string, kind: Kind, hash: string) {
+export async function holdRender(pid: string, kind: Kind, hash: string, replaceFinal?: string) {
   const id = keyFor(pid, kind, hash);
   const now = Date.now();
   await change<Budget, void>("system", ledger, (prev) => {
     const b = prune(prev, now);
+    // An optional post-payment edit replaces the first export, not a revision.
+    // Transfer that checkout's hold in the same atomic budget write.
+    if (kind === "final" && replaceFinal && replaceFinal !== hash)
+      delete b.holds[keyFor(pid, kind, replaceFinal)];
     ensure(fits(b, id, kind), capacityError, 429);
     b.holds[id] ??= {
       kind,

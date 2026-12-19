@@ -129,7 +129,7 @@ test("narration uses four language/voice combinations, respects recordings and r
   t.mock.method(globalThis, "fetch", async (url: string, opts: RequestInit) => {
     if (String(url) === "https://v3.fal.media/files/test.mp3")
       return new Response(new Uint8Array(returned));
-    assert.equal(url, "https://fal.run/fal-ai/elevenlabs/tts/turbo-v2.5");
+    assert.equal(url, "https://fal.run/fal-ai/elevenlabs/tts/eleven-v3");
     assert.equal(new Headers(opts.headers).get("X-Fal-Store-IO"), "0");
     calls.push(JSON.parse(String(opts.body)));
     if (failure) return new Response("unavailable", { status: 503 });

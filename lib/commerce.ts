@@ -9,6 +9,7 @@ import { ensure, local, cloud, get, set, digest, reserve, day, limit } from "./d
 import { bucket } from "./store";
 import { cloudOnline } from "./worker-service";
 import { freeWorkerMode } from "./hosted-policy";
+import { filmToolsConfigured } from "./film-ai";
 import { holdRender, releaseRender } from "./hosted-budget";
 import {
   event,
@@ -54,13 +55,13 @@ export async function previewService(admin = false) {
     : "unconfigured";
 }
 export async function reserveRender(
-  kind: Job["kind"], admin: boolean, pid: string, hash: string,
+  kind: Job["kind"], admin: boolean, pid: string, hash: string, replaceFinal?: string,
 ) {
   const preview = kind !== "final";
   if (await cloudOnline(admin)) {
     if (admin)
       await limit("cloud-admin-" + (preview ? "preview" : "export"), preview ? 30 : 5, day);
-    if (freeWorkerMode()) return holdRender(pid, kind, hash);
+    if (freeWorkerMode()) return holdRender(pid, kind, hash, replaceFinal);
     if (admin) return;
   }
   return reserve(Number(preview ? process.env.PREVIEW_RESERVE_CENTS : process.env.EXPORT_RESERVE_CENTS));
@@ -111,6 +112,7 @@ export async function checkout(
   expected?: unknown,
   returnOrigin = origin,
   test = false,
+  finishWithAI = false,
 ) {
   const de = locale === "de-DE" || locale === "de-AT";
   ensure(s.scope === "owner" && !!s.verifiedAdmin === test);
@@ -143,6 +145,9 @@ export async function checkout(
       return;
     }
     const existing = p.orders.find((o) => o.status === "pending");
+    if (finishWithAI && !existing)
+      ensure(!test && !p.demo && live && filmToolsConfigured(),
+        "AI finishing is unavailable. Continue with your reviewed film.", 409);
     if (test) ensure(!existing && !p.funds?.length);
     ensure(
       test || !live || (existing?.catalog !== "2026" && !p.demo),
@@ -171,21 +176,23 @@ export async function checkout(
       const prev = entitledOrder(p);
       if (prev) {
         const exports = p.jobs.filter((j) => j.order === prev.id);
-        if (exports.some((j) => j.hash === hash)) return false;
+        if (exports.some((j) => j.hash === hash)) return { reserve: false };
         ensure(
           exports.length <= orderTerms(prev).revisions &&
             exports.every((j) => j.status === "ready"),
           "No further revised export is available.",
           409,
         );
+        if (prev.finishWithAI && !exports.length)
+          return { reserve: true, replaceFinal: prev.hash };
       }
       // Recover an expired reservation when reopening a pending checkout.
-      return freeWorkerMode() || !p.orders.some((o) => o.hash === hash && editionLocked(o));
+      return { reserve: freeWorkerMode() || !p.orders.some((o) => o.hash === hash && editionLocked(o)) };
     },
     s,
   );
   await ready(test);
-  if (needsExport) await reserveRender("final", test, s.pid, hash);
+  if (needsExport.reserve) await reserveRender("final", test, s.pid, hash, needsExport.replaceFinal);
   const { p, o } = await update(
     s.pid,
     (p) => {
@@ -209,7 +216,10 @@ export async function checkout(
         }
         return { p, o: prev };
       }
-      return { p, o: newOrder(p, test ? s : undefined) };
+      const pending = p.orders.some(o => o.status === "pending");
+      const o = newOrder(p, test ? s : undefined);
+      if (!pending && finishWithAI) o.finishWithAI = true;
+      return { p, o };
     },
     s,
   );
@@ -242,6 +252,27 @@ export async function checkout(
     p.orders.find((v) => v.id === o.id)!.session = session.id;
   });
   return { url: session.url, id: o.id };
+}
+// If AI is unavailable or the owner changes their mind, the exact paid,
+// reviewed version can always be delivered without another checkout.
+export async function exportOriginal(s: Session) {
+  ensure(s.scope === "owner" && !s.verifiedAdmin);
+  function original(p: Project) {
+    const order = entitledOrder(p);
+    ensure(!p.adminTest && p.rights && order?.status === "paid" && order.finishWithAI &&
+      p.jobs.some(j => j.kind === "proof" && j.hash === order.hash && j.status === "ready" && j.reviewedAt));
+    const final = p.jobs.find(j => j.order === order.id);
+    ensure(!final || final.hash === order.hash, "The film is already in production.", 409);
+    return { order, final };
+  }
+  const { order, final } = await update(s.pid, original, s);
+  if (final) return { id: final.id };
+  await ready();
+  await reserveRender("final", false, s.pid, order.hash);
+  return update(s.pid, p => {
+    const { order } = original(p);
+    return { id: schedule(p, "final", order.approval, order.id).id };
+  }, s);
 }
 export function signedEvent(
   client: Stripe,

@@ -1,7 +1,7 @@
 import sharp from "sharp";
-import { providersAllowed } from "../lib/admin-test";
+import { filmAccess, motionModels, motionOptions } from "../lib/film-ai";
 import { activeTerms, assetCapacity } from "../lib/catalog";
-import { ensure, reserve, token } from "../lib/db";
+import { ensure, local, reserve, token } from "../lib/db";
 import { update, usage } from "../lib/projects";
 import { load, put, remove } from "../lib/store";
 import { normalizeClip } from "../lib/clip-media";
@@ -28,7 +28,7 @@ export async function processMotion(pid: string, enabled = motionEnabled()) {
     if (
       (j.status === "running" && !j.request) ||
       Date.now() - j.created > 45 * 60000 ||
-      !enabled || !providersAllowed(p)
+      !enabled || !filmAccess(p)
     ) {
       j.status = "failed";
       return;
@@ -48,8 +48,9 @@ export async function processMotion(pid: string, enabled = motionEnabled()) {
   };
   try {
     if (!job.request) {
-      const cents = Number(process.env.MOTION_RESERVE_CENTS);
-      ensure(Number.isSafeInteger(cents) && cents >= 22);
+      const model = job.model;
+      // Never send an unsubmitted legacy photo to a different provider.
+      ensure(model && model !== "longcat" && (local || motionOptions().includes(model)));
       const bytes = await sharp(await load(job.photo), {
         limitInputPixels: 40000000,
       })
@@ -63,7 +64,7 @@ export async function processMotion(pid: string, enabled = motionEnabled()) {
           (s) => s.id === job.scene && s.photo === job.photo,
         );
         ensure(
-          providersAllowed(p) && p.kept &&
+          filmAccess(p) && p.kept &&
             p.email &&
             p.rights &&
             !p.demo &&
@@ -80,14 +81,15 @@ export async function processMotion(pid: string, enabled = motionEnabled()) {
             ),
         );
       });
-      await reserve(cents);
-      const request = await submitMotion(dataUri(bytes, "image/jpeg"));
+      await reserve(motionModels[model].cents);
+      const request = await submitMotion(dataUri(bytes, "image/jpeg"), model);
       await update(pid, (p) =>
         Object.assign(current(p), { request, lease: Date.now() + 4500 }),
       );
       return;
     }
-    const bytes = await pollMotion(job.request);
+    const model = job.model ?? "longcat";
+    const bytes = await pollMotion(job.request, model);
     if (!bytes) {
       await update(pid, (p) => {
         current(p).lease = Date.now() + 5000;
@@ -102,6 +104,7 @@ export async function processMotion(pid: string, enabled = motionEnabled()) {
     try {
       project = await update(pid, (p) => {
         const j = current(p);
+        ensure(filmAccess(p) && p.expires > Date.now());
         ensure(
           p.assets.filter((a) => !a.restoration && !a.readingKey).length + p.tickets.length <
             assetCapacity(activeTerms(p)),
@@ -125,9 +128,9 @@ export async function processMotion(pid: string, enabled = motionEnabled()) {
     await usage(
       project,
       "fal_motion",
-      162 / 30,
-      "generated seconds",
-      0.04,
+      model === "longcat" ? 162 / 30 : 5,
+      model + " seconds",
+      motionModels[model].rate,
     ).catch(() => {});
   } catch (e) {
     await update(pid, (p) => {

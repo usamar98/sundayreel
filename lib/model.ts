@@ -29,6 +29,7 @@ export type Order = {
   market?: Market;
   currency?: Currency;
   funded?: number;
+  finishWithAI?: boolean;
   status: "pending" | "failed" | "paid" | "refunded" | "expired" | "test";
   created: number;
   approval: Draft;
@@ -93,6 +94,7 @@ export type Ticket = {
   bytes: number;
 };
 export type MotionJob = {
+  model?: import("./film-ai").MotionModel;
   id: string;
   scene: string;
   photo: string;
@@ -153,12 +155,15 @@ export type Studio = Pick<
   adminTest?: boolean;
   adminAI?: boolean;
   adminAIAvailable?: boolean;
+  filmVoice?: boolean;
+  offerFilmAI?: boolean;
+  motionModels?: ("minimax" | "muse")[];
   local: boolean;
   ai: boolean;
   narrator: boolean;
   readings?: import("./voiceover").Reading[];
   motionEnabled: boolean;
-  motions: Pick<MotionJob, "id" | "scene" | "photo" | "status" | "asset">[];
+  motions: Pick<MotionJob, "id" | "scene" | "photo" | "status" | "asset" | "model">[];
   fundingEnabled: boolean;
   funded: number;
   hasFunding: boolean;

@@ -63,8 +63,8 @@ export function VoiceChoice({
               )
             : voiceOf(draft)
               ? t(
-                  "The narrator reads your words as written. Your recordings always take priority.",
-                  "Die Stimme liest deinen Text unverändert vor. Deine Aufnahmen haben immer Vorrang.",
+                  "ElevenLabs v3 reads your words. Your recordings always take priority.",
+                  "ElevenLabs v3 liest deinen Text vor. Deine Aufnahmen haben immer Vorrang.",
                 )
               : t(
                   "Keep your captions, music and any recordings.",
