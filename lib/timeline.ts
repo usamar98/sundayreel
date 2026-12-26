@@ -31,7 +31,7 @@ export const sceneSchema = z.object({
   line: words,
   locked: z.boolean(),
   approved: z.boolean(),
-  hold: z.number().int().min(3).max(60),
+  hold: z.number().int().min(1).max(60),
   zoom: z.number().min(1).max(3),
   x: z.number().min(0).max(100),
   y: z.number().min(0).max(100),
@@ -132,6 +132,13 @@ export function empty(): Draft {
     plan: "",
   };
 }
+// The kept opening stays at 15 seconds. Allow short cuts only when needed
+// to fit the remaining photo allowance in a shorter edition.
+export function minimumHold(terms: Terms) {
+  const available = (terms.to - limits.opening) / (terms.max - 1);
+  return Math.max(1, Math.min(3, Math.floor(available)));
+}
+
 export function append(
   d: Draft,
   photo: string,
@@ -140,6 +147,7 @@ export function append(
   paper?: string,
 ): Draft {
   const first = !d.scenes.length;
+  const terms = offers[d.tier];
   const source = { id: uid(), text, photo, voice: audio?.id, paper };
   const scene: Scene = {
     id: uid(),
@@ -148,11 +156,13 @@ export function append(
     photo,
     locked: false,
     approved: false,
-    hold: first ? 15 : d.tier === "short" ? 6 : 11,
+    hold: first
+      ? limits.opening
+      : Math.round((terms.to - limits.opening) / (terms.min - 1)),
     voice: audio?.id,
     muted: false,
     trim: 0,
-    audioLength: Math.min(first ? 15 : 60, audio?.seconds || 0),
+    audioLength: Math.min(first ? limits.opening : limits.maxAudio, audio?.seconds || 0),
     zoom: 1,
     x: 50,
     y: 50,
@@ -174,7 +184,7 @@ export function timeline(d: Draft) {
   return d.scenes.map((s, i) => {
     const start = cursor;
     const length =
-      i === 0 ? 15 : Math.max(s.hold, s.muted ? 0 : Math.ceil(s.audioLength));
+      i === 0 ? limits.opening : Math.max(s.hold, s.muted ? 0 : Math.ceil(s.audioLength));
     cursor += length;
     return { ...s, start, end: cursor, length };
   });
@@ -284,6 +294,7 @@ export function fitPace(d: Draft, terms: Terms) {
   if (goal === total) return;
   const scenes = d.scenes.map((s) => ({ ...s }));
   const eligible = scenes.slice(1).filter((s) => !s.locked);
+  const minimum = minimumHold(terms);
   let left = goal - total;
   for (const s of eligible)
     s.hold = Math.max(s.hold, s.muted ? 0 : Math.ceil(s.audioLength));
@@ -294,7 +305,7 @@ export function fitPace(d: Draft, terms: Terms) {
       if (
         left > 0
           ? s.hold === 60
-          : s.hold <= Math.max(3, s.muted ? 0 : Math.ceil(s.audioLength))
+          : s.hold <= Math.max(minimum, s.muted ? 0 : Math.ceil(s.audioLength))
       )
         continue;
       s.hold += Math.sign(left);

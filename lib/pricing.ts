@@ -92,15 +92,15 @@ const unversionedTerms: Catalog = {
   },
 };
 // Web, checkout and the media worker all use this single catalog.
-export const catalogVersion = "cinema";
+export const catalogVersion = "cinema-v2";
 export const offers: Catalog = {
   short: {
     name: "Portrait",
     dollars: 29,
     min: 5,
     max: 10,
-    from: 90,
-    to: 90,
+    from: 30,
+    to: 30,
     notes: 2,
     height: 1080,
     revisions: 1,
@@ -119,8 +119,8 @@ export const offers: Catalog = {
     dollars: 39,
     min: 8,
     max: 20,
-    from: 120,
-    to: 120,
+    from: 60,
+    to: 60,
     notes: 5,
     height: 1080,
     revisions: 2,
@@ -136,11 +136,11 @@ export const offers: Catalog = {
   },
   extended: {
     name: "Keepsake",
-    dollars: 45,
+    dollars: 59,
     min: 12,
     max: 30,
-    from: 180,
-    to: 180,
+    from: 120,
+    to: 120,
     notes: 10,
     height: 1080,
     revisions: 3,
@@ -156,6 +156,9 @@ export const offers: Catalog = {
   },
 };
 export const enabled: Tier[] = ["short", "family", "extended"];
+export const filmDurations = enabled.map((tier) => offers[tier].to);
+// Existing orders and jobs can still request the previous fixed runtimes.
+export const directorDurations = new Set([...filmDurations, 90, 120, 180]);
 export const main = offers.family;
 export const bookEnabled = (tier: Tier) => offers[tier].book;
 

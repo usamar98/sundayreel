@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { offers } from "./catalog";
-import { safeSuggestion, details, type Draft } from "./timeline";
+import { safeSuggestion, details, minimumHold, type Draft } from "./timeline";
 export const cutSchema = z.object({
   scenes: z.array(
     z.object({
@@ -23,7 +23,7 @@ export function storyInput(d: Draft) {
       hold: s.hold,
     }));
 }
-export function checkedCut(d: Draft, cut: z.infer<typeof cutSchema>) {
+export function checkedCut(d: Draft, cut: z.infer<typeof cutSchema>, o = offers[d.tier]) {
   const editable = storyInput(d);
   const fallback = () => ({
     scenes: d.scenes.map((s) => ({ ...s })),
@@ -43,7 +43,7 @@ export function checkedCut(d: Draft, cut: z.infer<typeof cutSchema>) {
       !source ||
       !s.line ||
       !Number.isInteger(s.hold) ||
-      s.hold < 4 ||
+      s.hold < minimumHold(o) ||
       s.hold > 25
     )
       return fallback();
@@ -63,8 +63,7 @@ export function checkedCut(d: Draft, cut: z.infer<typeof cutSchema>) {
       ? { ...s, line: choice.line, hold: choice.hold }
       : s;
   });
-  const o = offers[d.tier],
-    total = details({ ...d, scenes: adjusted }).seconds;
+  const total = details({ ...d, scenes: adjusted }).seconds;
   const scenes = adjusted.map((s, i) => {
     const prev = d.scenes[i];
     if (total < o.from || total > o.to || (s.voice && !s.muted))

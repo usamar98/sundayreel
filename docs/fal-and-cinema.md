@@ -7,7 +7,7 @@ The cloud FFmpeg worker runs on Trigger.dev. Vercel holds the fal key and author
 1. Keep the existing domain, Supabase, database, admin and Stripe settings. Use [the production variables](vercel-fal.env.example) in Vercel under **Settings → Environment Variables → Production**. Set `FAL_KEY` separately as a server secret using [fal keys](https://fal.ai/dashboard/keys). Use a restricted API key. Keep `NARRATOR_LICENSED=0` until the stock voices are cleared for your use.
 2. Keep `TRIGGER_FREE_MODE=1` and `TRIGGER_RENDER_CAP_CENTS=300`. The hosted worker reserves an estimated $3 for renders over a rolling 31 days. See [worker limits](hosted-worker.md). Keep `ENABLE_AI=0` and `ENABLE_COLORIZATION=0` to leave legacy provider operations off.
 3. `ENABLE_PAID_FAL=1` enables the separate, billable film tools. They require a positive `DAILY_CAP_CENTS` and an API key. The example permits $15 in internal reservations per UTC day across all projects. This is an operator-selected daily limit, separate from free hosting credits. Set an account spending limit or use a limited prepaid balance at fal. Credits, availability, pricing and refunds are controlled by the provider.
-4. Save and redeploy. Check [worker status](https://www.scenesofus.com/api/worker). Expect `available`, `customers` and `freeMode` to be true. With all the tools configured, `paidMotion` lists `minimax` and `muse`, and `paidNarration` is true. Check that `directorWorker` is true after the next scheduler check and `directorDurations` is `[90,120,180]`. These fields report server configuration. They do not submit a job or validate account credits.
+4. Deploy the matching Trigger.dev worker before the web app so Reference Director accepts 30-second and 60-second jobs. The updated worker also accepts earlier orders. Redeploy Vercel and check [worker status](https://www.scenesofus.com/api/worker). Expect `available`, `customers` and `freeMode` to be true. With all the tools configured, `paidMotion` lists `minimax` and `muse`, and `paidNarration` is true. Check that `directorWorker` is true after the next scheduler check and `directorDurations` is `[30,60,120]`. These fields report server configuration. They do not submit a job or validate account credits.
 5. For an emergency stop, set `ENABLE_PAID_FAL=0` and redeploy. The [free-only settings](vercel-free-render.env.example) switch off all model calls. Allow outstanding jobs to complete before rolling the application back. Export any deferred purchases through **Export the version I approved at checkout** first. Older builds do not understand deferred orders.
 
 ## Checkout and consent
@@ -29,9 +29,9 @@ Use [MiniMax H3 Max Reference Director](https://fal.ai/models/minimax/h3-max/ref
 
 | Edition | Model estimate at US$0.05 per generated second | App reservation per attempt |
 |---|---:|---:|
-| 90 seconds | $4.50 | $5.50 |
+| 30 seconds | $1.50 | $2.50 |
+| 60 seconds | $3.00 | $4.00 |
 | 120 seconds | $6.00 | $7.00 |
-| 180 seconds | $9.00 | $10.00 |
 
 The reservation includes 20 seconds of headroom. The model can generate beyond the recorded runtime. Actual billing depends on provider output, voice, retries and other services. A $15 daily internal allowance can run out after one long film. Apply a separate fal account spending limit. Set `ENABLE_FAL_DIRECTOR=0` to stop new sessions independently of motion and narration. Drain pending recordings before switching it off.
 
@@ -55,9 +55,9 @@ The homepage and pricing page display all three editions. New customer quotes co
 
 | Edition | Runtime | Photos | Voice notes | US | Germany and Austria | Canada |
 |---|---:|---:|---:|---:|---:|---:|
-| Portrait | 90 s | 5–10 | 2 | US$29 | €27.07 | CA$41.87 |
-| Family film | 120 s | 8–20 | 5 | US$39 | €36.41 | CA$56.31 |
-| Keepsake | 180 s | 12–30 | 10 | US$45 | €42.01 | CA$64.97 |
+| Portrait | 30 s | 5–10 | 2 | US$29 | €27.07 | CA$41.87 |
+| Family film | 60 s | 8–20 | 5 | US$39 | €36.41 | CA$56.31 |
+| Keepsake | 120 s | 12–30 | 10 | US$59 | €55.08 | CA$85.19 |
 
 Every edition includes a 1080p export and a private gift link. Family film adds the interactive book and replies. Keepsake includes a vertical cut, timeline and offline book. The server recalculates the quote and freezes purchased entitlements.
 

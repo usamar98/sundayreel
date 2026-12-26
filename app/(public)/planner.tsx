@@ -12,18 +12,19 @@ import {
   clock,
   type Tier,
 } from "@/lib/catalog";
-import { estimate } from "@/lib/timeline";
+import { estimate, minimumHold } from "@/lib/timeline";
 import { Print } from "./interactive";
 export function Planner() {
   const { t, href, locale } = useLocale();
-  const [tier, select] = useState<Tier>("family");
-  const [n, set] = useState([12, 15, 15, 2, 12, 1, 18]);
-  const [photos, opening, ending, voices, voice, extras, extra] = n;
+  // The worked example below totals two minutes.
+  const [tier, select] = useState<Tier>("extended");
+  const [n, set] = useState([12, 15, 15, 2, 12, 1, 18, 6]);
+  const [photos, opening, ending, voices, voice, extras, extra, hold] = n;
   const middle = Math.max(0, photos - Number(opening > 0) - Number(ending > 0));
   const over = Array.from({ length: Math.min(middle, voices) }, () => voice),
     messages = Array.from({ length: extras }, () => extra);
-  const seconds = estimate(photos, opening, ending, over, messages),
-    o = offers[tier];
+  const o = offers[tier];
+  const seconds = estimate(photos, opening, ending, over, messages, Math.max(hold, minimumHold(o)));
   const fixes = [
     photos < o.min
       ? t("Add ") + (o.min - photos) + t(" photos.")
@@ -72,14 +73,15 @@ export function Planner() {
           t("Seconds per clip"),
           t("Separate voice messages"),
           t("Seconds per message"),
+          t("Seconds per middle photo", "Sekunden pro Foto im Mittelteil"),
         ].map((t, i) => (
           <label key={t}>
             {t}
             <input
               type="number"
-              min="0"
+              min={i === 7 ? minimumHold(o) : 0}
               max={i === 0 ? 80 : 60}
-              value={n[i]}
+              value={i === 7 ? Math.max(hold, minimumHold(o)) : n[i]}
               onChange={(e) =>
                 set(
                   n.map((x, j) =>

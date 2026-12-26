@@ -2,7 +2,7 @@ import type { Project } from "./model";
 import { providersAllowed, testMailbox } from "./admin-test";
 import { local } from "./db";
 import { production } from "./domain";
-import { orderTerms } from "./pricing";
+import { directorDurations, offers, orderTerms } from "./pricing";
 
 // The paid media switch is independent of the hosted FFmpeg allowance.
 // Existing keys and legacy AI flags alone must never turn it on.
@@ -52,10 +52,10 @@ export function narrationEnabled(env = process.env) {
 }
 export { directorModel } from "./director-plan";
 export const directorCents = (seconds: number) => (seconds + 20) * 5;
-export function directorEnabled(seconds = 90, env = process.env) {
+export function directorEnabled(seconds = offers.short.to, env = process.env) {
   return paidFal(env) && env.ENABLE_FAL_DIRECTOR === "1" &&
     env.DISABLE_HOSTED_RENDERER !== "1" && env.TRIGGER_FREE_MODE !== "0" &&
-    [90,120,180].includes(seconds) && Number(env.DAILY_CAP_CENTS) >= directorCents(seconds);
+    directorDurations.has(seconds) && Number(env.DAILY_CAP_CENTS) >= directorCents(seconds);
 }
 export function directorAccess(p: Project) {
   return !!(filmAccess(p) && !p.demo && p.kept && p.email && p.rights &&

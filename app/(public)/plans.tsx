@@ -8,7 +8,6 @@ import {
   offers,
   planName,
   quote,
-  clock,
   availableMarkets,
   defaultMarket,
   type Market,
@@ -164,6 +163,9 @@ export function Plans({
         </legend>
         {choices.map((k) => {
           const v = offers[k];
+          const minutes = v.to % 60 === 0;
+          const amount = minutes ? v.to / 60 : v.to;
+          const unit = minutes ? t("min", "Min.") : t("sec", "Sek.");
           return (
             <div className="editionChoice" key={k} data-picked={k === tier}>
               <label className="editionLabel">
@@ -189,11 +191,7 @@ export function Plans({
                 <Reel tier={k} />
                 <span className="editionFigures">
                   <strong>
-                    {clock(v.from).replace(/^0/, "")}
-                    {v.to !== v.from
-                      ? "–" + clock(v.to).replace(/^0/, "")
-                      : ""}{" "}
-                    <small>min</small>
+                    {amount} <small>{unit}</small>
                   </strong>
                   <span className="editionCost">
                     <b>{price(k, market, locale)}</b>
@@ -245,9 +243,10 @@ export function Plans({
                   )}
                   onClick={() => measure("edition_start")}
                 >
-                  {t("Start a ", "Film starten · ")}
-                  {clock(v.from).replace(/^0/, "")}
-                  {t(" film", " Min.")} <ArrowRight size={16} />
+                  {de
+                    ? `Film starten · ${amount} ${unit}`
+                    : `Start a ${amount}-${minutes ? "minute" : "second"} film`}{" "}
+                  <ArrowRight size={16} />
                 </a>
               )}
             </div>

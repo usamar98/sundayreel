@@ -13,6 +13,7 @@ import {
 import { api, media } from "@/lib/client";
 import {
   clock,
+  activeTerms,
   editionLocked,
   enabled,
   price,
@@ -26,6 +27,7 @@ import { canRead, voiceOf } from "@/lib/voiceover";
 import { Restoration } from "./restoration";
 import {
   timeline,
+  minimumHold,
   conflict,
   uid,
   type Scene,
@@ -625,7 +627,7 @@ export function Board({
                       <input
                         type="range"
                         disabled={!index}
-                        min="3"
+                        min={Math.min(s.hold, minimumHold(activeTerms({ draft: d, orders: p.orders })))}
                         max="60"
                         value={s.hold}
                         onChange={(e) => change({ hold: +e.target.value })}

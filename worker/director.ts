@@ -6,6 +6,7 @@ import {
   type Reference,
 } from "../lib/director-plan";
 import type { Draft } from "../lib/timeline";
+import { directorDurations } from "../lib/pricing";
 import type { Recording } from "./director-page";
 
 type Signal = (body: object) => Promise<unknown>;
@@ -36,7 +37,7 @@ export async function recordDirector(
   destination: string,
   relay: Signal,
 ) {
-  if (![90, 120, 180].includes(seconds)) throw Error("Invalid runtime");
+  if (!directorDurations.has(seconds)) throw Error("Invalid runtime");
   const input = {
     model: directorModel,
     config: directorPlan(d, refs, seconds),

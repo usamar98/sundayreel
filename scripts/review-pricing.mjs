@@ -12,7 +12,7 @@ const { per10000EUR: rates } = JSON.parse(
   await readFile(new URL("../lib/price-rates.json", import.meta.url), "utf8"),
 );
 const regions = { US: "usd", CA: "cad", DE: "eur", AT: "eur" };
-const usd = [29, 39, 45];
+const usd = [29, 39, 59];
 const converted = (base, currency) =>
   Math.round((base * 100 * rates[currency]) / rates.usd);
 function amounts(market, locale) {
@@ -56,7 +56,8 @@ try {
     const section = page.locator("#prices");
     await expect(section).toHaveAttribute(
       "action",
-      de ? "/de/studio" : "/studio",
+      (de ? "/de/studio" : "/studio") +
+        (path === "/" || path === "/de" ? "#guide" : ""),
     );
     await expect(section).toHaveAttribute("method", "get");
     await expect(section.locator('button[type="submit"]')).toBeVisible();
@@ -79,11 +80,11 @@ try {
         currency.toUpperCase(),
       ]),
     );
-    await expect(cards.locator(".editionFigures strong")).toHaveText([
-      "1:30 min",
-      "2:00 min",
-      "3:00 min",
-    ]);
+    await expect(cards.locator(".editionFigures strong")).toHaveText(
+      locale.startsWith("de")
+        ? ["30 Sek.", "1 Min.", "2 Min."]
+        : ["30 sec", "1 min", "2 min"],
+    );
     await page.evaluate(() => document.fonts.ready);
     await section
       .locator("img")

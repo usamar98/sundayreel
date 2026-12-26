@@ -2,7 +2,7 @@
 
 Read the [domain migration and launch report](REBRANDING-REPORT.md) before a hosted release. Regenerate brand artwork with `npm run brand:assets`. Run `npm run test:brand` to check public naming and migration rules.
 
-Private family films and interactive memory books from real family stories. English and German are available. The default US editions cost $29 for 1:30, $39 for 2:00 and $45 for 3:00, paid once. All three editions are built in and need no pricing environment variables. See [automatic narration and pricing setup](docs/fal-and-cinema.md).
+Private family films and interactive memory books from real family stories. English and German are available. The US editions cost $29 for 30 seconds, $39 for 1 minute and $59 for 2 minutes, paid once. All three editions are built in and need no pricing environment variables. See [automatic narration and pricing setup](docs/fal-and-cinema.md).
 
 See the [implementation report](SCENES_OF_US_IMPLEMENTATION.md) for review links, test results, deployment checks and limitations. The [example library](docs/example-library.md) lists the original photographs, all film files and captions. See [language settings](docs/locale.md), [edition prices and purchase terms](docs/catalog.md), [family and gift controls](docs/family.md) and [measurement](docs/measurement.md) for configuration.
 

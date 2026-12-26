@@ -15,7 +15,8 @@ test("only grounded, unlocked written excerpts enter a suggested cut", () => {
     scenes: input.map((s, i) => ({
       ...s,
       line: s.memory,
-      hold: s.scene === d.scenes[3].id ? 11 : i < 4 ? 17 : 16,
+      // 15s opening, two fixed 6s shots and 33s across five editable scenes.
+      hold: s.scene === d.scenes[3].id ? s.hold : i === 0 ? 5 : 7,
     })),
   };
   const out = checkedCut(d, cut);

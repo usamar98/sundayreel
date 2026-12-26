@@ -58,12 +58,12 @@ test("old pricing settings cannot change new quotes, entitlements or checkout", 
       ];
     }),
     [
-      ["Portrait", 29, 90, 90, 10, 2, 1, 0, true, false, false, false, false],
+      ["Portrait", 29, 30, 30, 10, 2, 1, 0, true, false, false, false, false],
       [
         "Family film",
         39,
-        120,
-        120,
+        60,
+        60,
         20,
         5,
         2,
@@ -74,7 +74,7 @@ test("old pricing settings cannot change new quotes, entitlements or checkout", 
         false,
         false,
       ],
-      ["Keepsake", 45, 180, 180, 30, 10, 3, 10, true, true, true, true, true],
+      ["Keepsake", 59, 120, 120, 30, 10, 3, 10, true, true, true, true, true],
     ],
   );
   assert.equal(quote({ tier: "family", market: "CA" }).amount, familyCAD);
@@ -91,7 +91,7 @@ test("old pricing settings cannot change new quotes, entitlements or checkout", 
   const order = newOrder(p);
   assert.equal(order.amount, familyEUR);
   assert.equal(order.currency, "eur");
-  assert.equal(order.catalog, "cinema");
+  assert.equal(order.catalog, "cinema-v2");
   assert.equal(newOrder(p).id, order.id);
   assert.throws(() => settle(p, order.id, "paid", familyEUR, "usd"));
   assert.throws(() => settle(p, order.id, "paid", familyEUR + 1, "eur"));

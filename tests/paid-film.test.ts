@@ -25,6 +25,11 @@ test("paid media stays independent of the free rendering allowance and closed to
   assert.equal(directorEnabled(), false);
   process.env.ENABLE_FAL_DIRECTOR = "1";
   assert.equal(directorEnabled(90), false);
+  process.env.DAILY_CAP_CENTS = "250";
+  assert.equal(directorEnabled(30), true);
+  assert.equal(directorEnabled(60), false);
+  process.env.DAILY_CAP_CENTS = "400";
+  assert.equal(directorEnabled(60), true);
   process.env.DAILY_CAP_CENTS = "700";
   assert.equal(directorEnabled(90), true);
   assert.equal(directorEnabled(120), true);

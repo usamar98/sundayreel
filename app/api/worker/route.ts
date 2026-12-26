@@ -11,6 +11,7 @@ import {
 import { workerIdentity } from "@/lib/worker-identity";
 import { customerRendering, freeWorkerMode } from "@/lib/hosted-policy";
 import { directorEnabled, motionOptions, narrationEnabled } from "@/lib/film-ai";
+import { filmDurations } from "@/lib/pricing";
 
 export const maxDuration = 180;
 export const dynamic = "force-dynamic";
@@ -25,7 +26,7 @@ export async function GET() {
       paidMotion: motionOptions(),
       paidNarration: narrationEnabled(),
       directorWorker: available && await directorOnline().catch(() => false),
-      directorDurations: [90,120,180].filter(seconds => directorEnabled(seconds)),
+      directorDurations: filmDurations.filter(seconds => directorEnabled(seconds)),
     },
     { headers: { "Cache-Control": "private, no-store" } },
   );

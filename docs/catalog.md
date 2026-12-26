@@ -4,9 +4,11 @@ The [pricing module](../lib/pricing.ts) is the only source for new purchases. Th
 
 | Edition | US price | Photos | Film | Voice notes | Height | Revised exports |
 | --- | --- | --- | --- | --- | --- | --- |
-| Portrait | $29 | 5–10 | 1:30 | 2 | 1080p | 1 |
-| Family film | $39 | 8–20 | 2:00 | 5 | 1080p | 2 |
-| Keepsake | $45 | 12–30 | 3:00 | 10 | 1080p | 3 |
+| Portrait | $29 | 5–10 | 0:30 | 2 | 1080p | 1 |
+| Family film | $39 | 8–20 | 1:00 | 5 | 1080p | 2 |
+| Keepsake | $59 | 12–30 | 2:00 | 10 | 1080p | 3 |
+
+The free 15-second opening counts toward the finished runtime. With more photos, Studio can shorten the time each photo stays on screen. The pacing tool keeps the opening, locked scenes and audible recordings intact.
 
 Each edition includes a private gift link. Portrait accepts three family contributions. Family film and Keepsake accept twenty. Family film includes an interactive memory book, recipient replies, three photo restorations and a printable QR card. Keepsake includes ten restorations, a timeline, an offline book and a 30-second vertical cut. A free opening still needs only one photo and one memory.
 

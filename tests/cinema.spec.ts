@@ -88,12 +88,12 @@ test("filmstrips and regional prices match the edition received in Studio", asyn
       await expect(chooser.locator(".editionFigures b")).toHaveText([
         "$29",
         "$39",
-        "$45",
+        "$59",
       ]);
       await expect(chooser.locator(".editionFigures strong")).toHaveText([
-        "1:30 min",
-        "2:00 min",
-        "3:00 min",
+        "30 sec",
+        "1 min",
+        "2 min",
       ]);
     }
     for (const width of [320, 375, 390, 430, 768, 1024, 1240, 1440]) {
@@ -139,7 +139,7 @@ test("filmstrips and regional prices match the edition received in Studio", asyn
       }
     }
     await chooser.locator(".btn").click();
-    await expect(page.locator(".selectedEdition")).toContainText("01:30");
+    await expect(page.locator(".selectedEdition")).toContainText("00:30");
     await expect(page.locator(".selectedEdition")).toContainText(
       price("short", "DE", de ? "de-DE" : "en-US"),
     );
@@ -150,18 +150,26 @@ for (const variant of [
   {
     tier: "short",
     label: "Portrait",
-    seconds: 90,
+    seconds: 30,
     market: "DE",
     currency: "eur",
     previousAmount: 3990,
   },
   {
+    tier: "family",
+    label: "Family",
+    seconds: 60,
+    market: "US",
+    currency: "usd",
+    previousAmount: 6900,
+  },
+  {
     tier: "extended",
     label: "Keepsake",
-    seconds: 180,
+    seconds: 120,
     market: "CA",
     currency: "cad",
-    previousAmount: 8290,
+    previousAmount: 6497,
   },
 ] as const) {
   test(`local German ${variant.label} checkout rejects stale amounts, delivers one ${variant.seconds}-second movie and deletes it`, async ({
@@ -208,11 +216,15 @@ for (const variant of [
           "Wir fuhren ans Meer.",
           "Du hattest das Picknick dabei.",
           "Ich durfte den Weg aussuchen.",
-          ...(variant.tier === "extended"
+          ...(variant.tier !== "short"
             ? [
                 "Hinter der Kurve lag der Strand.",
                 "Die Schuhe blieben im Auto.",
                 "Wir bauten eine kleine Burg.",
+              ]
+            : []),
+          ...(variant.tier === "extended"
+            ? [
                 "Du hast uns die Muscheln gezeigt.",
                 "Eine davon nahm ich mit.",
                 "Heute steht sie in meinem Regal.",
@@ -301,7 +313,7 @@ for (const variant of [
     expect(p.orders[0]).toMatchObject({
       amount: expected.amount,
       currency: variant.currency,
-      catalog: "cinema",
+      catalog: "cinema-v2",
       tier: variant.tier,
     });
     expect(p.jobs.filter((j) => j.kind === "final")).toHaveLength(1);
@@ -309,7 +321,7 @@ for (const variant of [
     const res = await request.get(file);
     expect(res.ok()).toBe(true);
     expect(res.headers()["content-type"]).toContain("video/mp4");
-    const path = "tmp/cinema-" + variant.label.toLowerCase() + ".mp4";
+    const path = `tmp/cinema-${variant.label.toLowerCase()}-${variant.seconds}s.mp4`;
     await writeFile(path, await res.body());
     const movie = await inspect(path);
     expect(Number(movie.format.duration)).toBeCloseTo(variant.seconds, 1);

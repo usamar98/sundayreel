@@ -60,7 +60,7 @@ test("all cinema editions use exact minor units, feasible timing, localized meta
       const o = offers[tier];
       const q = quote(p.draft);
       // Check parity to half a local cent without repeating the quote formula.
-      const base = [2900, 3900, 4500][i];
+      const base = [2900, 3900, 5900][i];
       assert.equal(quote({ tier }).amount, base);
       assert.ok(Number.isSafeInteger(q.amount));
       assert.ok(
@@ -80,7 +80,7 @@ test("all cinema editions use exact minor units, feasible timing, localized meta
       p.draft = fitPace(p.draft, o) ?? p.draft;
       p.draft.scenes.at(-1)!.chapter = "Dedication";
       for (const s of p.draft.scenes) s.approved = true;
-      assert.equal(details(p.draft).seconds, [90, 120, 180][i]);
+      assert.equal(details(p.draft).seconds, [30, 60, 120][i]);
       assert.deepEqual(requirements(p.draft), []);
       const order = newOrder(p);
       assert.equal(order.amount, q.amount);
@@ -91,7 +91,7 @@ test("all cinema editions use exact minor units, feasible timing, localized meta
       assert.equal(item.quantity, 1);
       assert.equal(item.price_data.unit_amount, q.amount);
       assert.equal(item.price_data.currency, q.currency);
-      assert.equal(order.catalog, "cinema");
+      assert.equal(order.catalog, "cinema-v2");
       assert.notEqual(order.terms, o);
       assert.equal(newOrder(p).id, order.id);
       assert.equal(activeTerms(p).to, o.to);
@@ -99,4 +99,68 @@ test("all cinema editions use exact minor units, feasible timing, localized meta
   }
   assert.equal(orderTerms({ tier: "family" }).dollars, 69);
   assert.equal(orderTerms({ tier: "family" }).to, 150);
+});
+
+test("cinema orders keep their original running time and amount across the catalog change", async () => {
+  const { offers, activeTerms, quote } = await import("../lib/pricing");
+  const { project, newOrder, settle } = await import("../lib/projects");
+  const { checkoutPricing } = await import("../lib/commerce");
+  const { append, fitPace, projectRequirements } =
+    await import("../lib/timeline");
+  for (const [tier, dollars, seconds] of [
+    ["short", 29, 90],
+    ["family", 39, 120],
+    ["extended", 45, 180],
+  ] as const) {
+    const p = project();
+    const terms = { ...offers[tier], dollars, from: seconds, to: seconds };
+    p.draft = { ...p.draft, name: "Dad", tier };
+    for (let i = 0; i < terms.min; i++)
+      p.draft = append(p.draft, "photo-" + i, "Sunday at the lake.");
+    p.draft = fitPace(p.draft, terms) ?? p.draft;
+    p.draft.scenes.at(-1)!.chapter = "Dedication";
+    for (const scene of p.draft.scenes) scene.approved = true;
+    assert.ok(projectRequirements(p).some((line) => line.includes("pace")));
+    const prior = newOrder(p);
+    Object.assign(prior, { catalog: "cinema", amount: dollars * 100, terms });
+    const item = checkoutPricing(newOrder(p), false).line_items[0];
+    assert.equal(item.price_data.unit_amount, dollars * 100);
+    assert.deepEqual(projectRequirements(p), []);
+    assert.ok(settle(p, prior.id, "paid", dollars * 100, "usd"));
+    assert.equal(activeTerms(p).to, seconds);
+    assert.deepEqual(projectRequirements(p), []);
+    if (tier === "extended") assert.equal(quote({ tier }).amount, 5900);
+  }
+});
+
+test("short films fit all photo counts without truncating the opening or speech", async () => {
+  const { offers, enabled } = await import("../lib/pricing");
+  const { append, empty, timeline, fitPace, draftSchema, requirements } =
+    await import("../lib/timeline");
+  for (const tier of enabled) {
+    const terms = offers[tier];
+    for (let count = terms.min; count <= terms.max; count++) {
+      let draft = empty();
+      draft.tier = tier;
+      draft.name = "Mom";
+      for (let i = 0; i < count; i++)
+        draft = append(draft, "photo-" + i, "Sunday.");
+      draft.scenes.at(-1)!.chapter = "Dedication";
+      const fitted = fitPace(draft, terms) ?? draft;
+      assert.ok(draftSchema.safeParse(fitted).success);
+      const cuts = timeline(fitted);
+      assert.equal(cuts[0].end, 15);
+      assert.equal(cuts.at(-1)!.end, terms.to);
+      fitted.scenes.forEach((s) => (s.approved = true));
+      assert.deepEqual(requirements(fitted), []);
+      const voice = fitted.scenes[1];
+      voice.voice = "recorded";
+      voice.audioLength = 15;
+      if (tier === "short") {
+        assert.equal(fitPace(fitted, terms), undefined);
+        assert.equal(timeline(fitted)[1].length, 15);
+        assert.ok(requirements(fitted).some((line) => line.includes("pace")));
+      }
+    }
+  }
 });

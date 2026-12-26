@@ -1,7 +1,7 @@
 import { answers } from "./answers";
 import { brandConfig } from "./brand";
 import { videoObject, watchFilm } from "./public-films";
-import { defaultMarket, planName, enabled, offers, quote } from "./pricing";
+import { defaultMarket, planName, enabled, offers, quote, filmDurations } from "./pricing";
 import {
   localizedPath,
   alternates,
@@ -125,11 +125,13 @@ export function pageInfo(path: string, locale: Locale) {
   const info = (de ? germanRoutes : routes)[path];
   if (path !== "/pricing") return info;
   const startingPrice = price("short", defaultMarket(locale), locale);
+  const lengths = new Intl.ListFormat(locale, { type: "disjunction" })
+    .format(filmDurations.map(String));
   return {
     ...info,
     description: de
-      ? `Vergleiche Familienfilme mit 90, 120 oder 180 Sekunden ab ${startingPrice}. Die ersten 15 Sekunden sind kostenlos. Einmal bezahlen, als MP4 herunterladen.`
-      : `Compare 90, 120 and 180-second family films from ${startingPrice}. Preview the first 15 seconds free. One payment includes a private gift link and an HD download.`,
+      ? `Vergleiche Familienfilme mit ${lengths} Sekunden ab ${startingPrice}. Die ersten 15 Sekunden sind kostenlos. Einmal bezahlen, als MP4 herunterladen.`
+      : `Choose a family film of ${lengths} seconds from ${startingPrice}. Preview the first 15 seconds free. One payment includes a private gift link and an HD download.`,
   };
 }
 export function canIndex(env: NodeJS.ProcessEnv) {
@@ -291,6 +293,8 @@ export function schema(path: string, locale: Locale = "en-US") {
         description:
           name +
           " · " +
+          offers[tier].to +
+          (de ? " Sekunden · " : " seconds · ") +
           offers[tier].min +
           "–" +
           offers[tier].max +

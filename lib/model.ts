@@ -25,7 +25,7 @@ export type Order = {
   hash: string;
   amount: number;
   tier: Tier;
-  catalog?: "original" | "2026" | "cinema";
+  catalog?: "original" | "2026" | "cinema" | "cinema-v2";
   terms?: Terms;
   market?: Market;
   currency?: Currency;

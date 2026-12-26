@@ -297,11 +297,15 @@ export async function* frames({
   const overlap = (i: number) =>
     !cuts[i] || !i
       ? 0
-      : cuts[i].chapter !== cuts[i - 1].chapter
-        ? 0.64
-        : d.tone === "Funny"
-          ? 0.26
-          : 0.48;
+      : Math.min(
+          cuts[i - 1].length / 4,
+          cuts[i].length / 4,
+          cuts[i].chapter !== cuts[i - 1].chapter
+            ? 0.64
+            : d.tone === "Funny"
+              ? 0.26
+              : 0.48,
+        );
   for (const [i, s] of cuts.entries()) {
     const clip=s.clip?footage(files.get(s.clip)!,w,h,s.length,signal):undefined;
     let clipLayer: import("@napi-rs/canvas").Canvas | undefined;

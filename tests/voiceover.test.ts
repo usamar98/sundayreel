@@ -245,7 +245,7 @@ test("narration uses four language/voice combinations, respects recordings and r
   assert.equal(proof.snapshot.scenes[2].voice, "voiceover-test-original");
   assert.equal(proof.snapshot.scenes[3].voice, undefined);
   assert.ok(proof.snapshot.scenes[4].voice);
-  assert.equal(details(proof.snapshot).seconds, 90);
+  assert.equal(details(proof.snapshot).seconds, 30);
   assert.deepEqual(projectRequirements(ready), []);
   proof.status = "ready";
   proof.reviewedAt = Date.now();

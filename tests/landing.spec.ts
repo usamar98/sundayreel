@@ -166,7 +166,7 @@ for (const de of [false, true]) {
       await expect(page.locator(".selectedEdition")).toContainText(
         price("extended", "CA", locale),
       );
-      await expect(page.locator(".selectedEdition")).toContainText("03:00");
+      await expect(page.locator(".selectedEdition")).toContainText("02:00");
       await expect(page.locator(".guidePage1")).toBeVisible();
       await page.locator(".guideNavigation button").last().click();
       await expect(

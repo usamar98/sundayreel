@@ -99,7 +99,7 @@ async function checkFilm(kind, seconds) {
   step = kind + " captions";
   const vtt = await ctx.request.get(url(job.vtt));
   assert.equal(vtt.status(), 200);
-  assert((await vtt.text()).includes(full ? "00:01:30.000" : "00:00:15.000"));
+  assert((await vtt.text()).includes(full ? "00:00:30.000" : "00:00:15.000"));
   console.log(
     kind,
     seconds,
@@ -184,7 +184,7 @@ try {
     await page.getByLabel("Scene words").fill(line);
     await button("Approve scene").click();
   }
-  await checkFilm("proof", 90);
+  await checkFilm("proof", 30);
   step = "no checkout";
   const end = await call("state");
   assert(!end.email && !end.orders.length && end.jobs.length === 2);

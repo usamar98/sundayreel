@@ -108,14 +108,14 @@ test("Director requires a single paid owner, approval of this cut and no second 
   assert.throws(()=>prepareDirector(p,s,{...body,revision:-1},enabled));
   assert.throws(()=>prepareDirector(p,s,body,()=>false));
   const job=prepareDirector(p,s,body,enabled);
-  assert.equal(job.director?.seconds,90);
+  assert.equal(job.director?.seconds,30);
   assert.equal(prepareDirector(p,s,body,enabled).id,job.id);
   assert.equal(nextJob(p),undefined);
   assert.equal(nextJob(p,true)?.id,job.id);
   const cut=cutFor(p,job);
-  assert.equal(cut.directorSeconds,90);
+  assert.equal(cut.directorSeconds,30);
   const refs=references(job).map(photo=>({photo,url:"https://example.invalid/"+photo}));
-  const plan=directorPlan(cut.draft,refs,90);
+  const plan=directorPlan(cut.draft,refs,30);
   assert.equal(plan.script.length,5);
   assert.equal(plan.reference_images.length,5);
   assert.equal(plan.script[0].offset,0);
