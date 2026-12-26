@@ -62,7 +62,7 @@ test("public measurement honors consent, strips private input and counts a book 
     await expect
       .poll(() => events().map((r) => r.event))
       .toContain("public_visit");
-    await page.locator(".shelfHead nav button").first().click();
+    await page.locator(".shelfHead nav button").nth(1).click();
     await page.locator(".giftPhone button").click();
     await page.locator(".giftPhone textarea").fill(probe);
     await page.locator(".giftPhone .row button").first().click();

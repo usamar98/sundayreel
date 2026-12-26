@@ -113,12 +113,15 @@ export function Album() {
 
 export function Transformation() {
   const { t, de, href } = useLocale();
-  const [step, select] = useState(0),
+  const [step, select] = useState<number | null>(null),
     [failed, fail] = useState(false);
   const v = useRef<HTMLVideoElement>(null);
   const s = storyData(films[1], de);
   function pick(i: number) {
     select(i);
+    requestAnimationFrame(() =>
+      document.getElementById("scene")?.scrollIntoView({ block: "center" }),
+    );
     const video = v.current!;
     if (i !== 2) {
       video.pause();
@@ -129,114 +132,203 @@ export function Transformation() {
       if (e.name !== "AbortError") fail(true);
     });
   }
-  const labels = [
-    t("The photo", "Das Foto"),
-    t("The memory", "Die Erinnerung"),
-    t("The film", "Der Film"),
+  const steps = [
+    {
+      label: t("Photo", "Foto"),
+      title: t("Start with one photo", "Wähle ein Foto"),
+      detail: t(
+        "Pick who it’s for, choose an occasion and find a photo that takes you back.",
+        "Für wen ist der Film? Wähle den Anlass und ein Foto, das euch zurückversetzt.",
+      ),
+      demo: t("See Ellie’s photo", "Ellies Foto ansehen"),
+    },
+    {
+      label: t("Memory", "Erinnerung"),
+      title: t("Tell the story", "Erzähl die Geschichte"),
+      detail: t(
+        "Type a few words or record your voice. Watch the first 15 seconds free, then edit your film.",
+        "Schreib ein paar Worte oder sprich sie ein. Sieh dir die ersten 15 Sekunden kostenlos an und bearbeite deinen Film.",
+      ),
+      demo: t("Read her memory", "Erinnerung lesen"),
+    },
+    {
+      label: t("Gift", "Geschenk"),
+      title: t("Give them the film", "Verschenke den Film"),
+      detail: t(
+        "Review every scene before you pay. Send a private link and download the film to keep.",
+        "Prüfe jede Szene vor dem Kauf. Verschick einen privaten Link und lade deinen Film herunter.",
+      ),
+      demo: t("Play her opening · 0:15", "Filmanfang abspielen · 0:15"),
+    },
   ];
   return (
-    <section className="wrap memorySteps" id="how">
-      <article>
-        <div className="eyebrow">{t("How it works")}</div>
-        <h2>
-          {t("It starts with", "Am Anfang steht")}{" "}
-          <em>{t("one little detail.", "ein kleines Detail.")}</em>
-        </h2>
+    <section className="memorySteps" id="how">
+      <div className="wrap">
+        <div className="sectionTitle">
+          <div className="eyebrow">{t("How it works")}</div>
+          <h2>
+            {t("From one photo", "Vom ersten Foto")}{" "}
+            <em>{t("to a family film.", "zum Familienfilm.")}</em>
+          </h2>
+        </div>
         <div className="steps">
-          {labels.map((title, i) => (
-            <button key={i} aria-pressed={step === i} onClick={() => pick(i)}>
-              <span>0{i + 1}</span>
-              {title}
-              {i === 2 && <Play size={13} />}
-            </button>
+          {steps.map(({ label, title, detail, demo }, i) => (
+            <article key={label}>
+              <button
+                type="button"
+                className="stepArt"
+                aria-pressed={step === i}
+                aria-controls="scene"
+                onClick={() => pick(i)}
+              >
+                {i === 0 ? (
+                  <span className="stepPhone">
+                    <img
+                      width={190}
+                      height={278}
+                      alt=""
+                      loading="lazy"
+                      src={s.poster}
+                    />
+                  </span>
+                ) : i === 1 ? (
+                  <span className="stepNote" aria-hidden>
+                    <img
+                      width={210}
+                      height={123}
+                      alt=""
+                      loading="lazy"
+                      src="/films/first-pancake-2.webp"
+                    />
+                    <span>{s.lines[0]}</span>
+                  </span>
+                ) : (
+                  <span className="stepPhone giftArt" aria-hidden>
+                    <strong>{t("For Mom", "Für Mama")}</strong>
+                    <img
+                      width={190}
+                      height={170}
+                      alt=""
+                      loading="lazy"
+                      src="/films/first-pancake-3.webp"
+                    />
+                    <Play size={31} fill="currentColor" />
+                    <span>{t("Love, Ellie", "Deine Ellie")}</span>
+                  </span>
+                )}
+                <span className="stepTag">{label}</span>
+                <span className="sr-only">{demo}</span>
+              </button>
+              <h3>
+                {i + 1}. {title}
+              </h3>
+              <p>{detail}</p>
+            </article>
           ))}
         </div>
-        <div aria-live="polite">
-          <p>
-            {
-              [
-                t(
-                  "Ellie chose a Sunday morning in 1996. Look closely at the plate her mom is handing her.",
-                  "Ellie hat ein Foto von einem Sonntagmorgen 1996 gewählt. Schau dir den Teller an, den Mama ihr reicht.",
-                ),
-                t(
-                  "You can type a few words or record them. Ellie remembered who always got the first pancake.",
-                  "Schreib ein paar Zeilen oder sprich sie ein. Ellie wusste noch genau, wer immer den ersten Pfannkuchen bekam.",
-                ),
-                t(
-                  "Hear the music, read her words and see what happened thirty years later. You can change your own opening before you pay.",
-                  "Hör die Musik, lies ihre Worte und sieh, was dreißig Jahre später passiert ist. Deinen eigenen Anfang kannst du vor dem Kauf ändern.",
-                ),
-              ][step]
-            }
-          </p>
-        </div>
-        {step < 2 ? (
-          <button className="inlineLink" onClick={() => pick(step + 1)}>
-            {step === 0
-              ? t("Read Ellie’s memory", "Ellies Erinnerung lesen")
-              : t(
-                  "Play her opening · 0:15",
-                  "Filmanfang abspielen · 0:15",
-                )}{" "}
-            <ArrowRight size={17} />
-          </button>
-        ) : (
-          <a
-            className="inlineLink"
-            href={href(s.template)}
-            onClick={() => measure("landing_start")}
-          >
-            {t("Use this story structure", "So eine Geschichte erzählen")}{" "}
-            <ArrowRight size={17} />
-          </a>
-        )}
-      </article>
-      <div id="scene" className={"stepVisual step" + step}>
-        <figure hidden={step === 2}>
-          <img
-            loading="lazy"
-            width={850}
-            height={567}
-            src={s.poster}
-            alt={s.posterAlt}
-          />
-          <figcaption>
-            {step === 0
-              ? t("Sunday mornings, 1996", "Sonntagmorgen, 1996")
-              : s.lines[0]}
-          </figcaption>
-        </figure>
-        <video
-          ref={v}
-          aria-label={s.title}
-          preload="none"
-          hidden={step !== 2}
-          controls
-          playsInline
-          src={s.video}
-          onPlay={() => {
-            fail(false);
-            measure("scene_play");
-          }}
+        <div
+          id="scene"
+          hidden={step === null}
+          className={"stepVisual step" + step}
         >
-          <track
-            kind="captions"
-            src={s.captions}
-            srcLang={s.lang}
-            label={de ? "Deutsch" : "English"}
+          <figure hidden={step === 2}>
+            <img
+              loading="lazy"
+              width={850}
+              height={567}
+              src={s.poster}
+              alt={s.posterAlt}
+            />
+            <figcaption>
+              {step === 0
+                ? t("Sunday mornings, 1996", "Sonntagmorgen, 1996")
+                : s.lines[0]}
+            </figcaption>
+          </figure>
+          <video
+            ref={v}
+            aria-label={s.title}
+            preload="none"
+            hidden={step !== 2}
+            controls
+            playsInline
+            src={s.video}
+            onPlay={() => {
+              fail(false);
+              measure("scene_play");
+            }}
           />
-        </video>
-        {step === 2 && failed && (
-          <a className="inlineLink" href={href(s.path)}>
-            {t("Watch example", "Film ansehen")} ↗
-          </a>
-        )}
+          <div className="stepDetail" aria-live="polite">
+            <small>
+              {t(
+                "The First Pancake · Fictional example",
+                "Der erste Pfannkuchen · Fiktives Beispiel",
+              )}
+            </small>
+            <h3>{steps[step ?? 0].title}</h3>
+            <p>
+              {
+                [
+                  t(
+                    "Ellie chose a Sunday morning in 1996. Look closely at the plate her mom is handing her.",
+                    "Ellie hat ein Foto von einem Sonntagmorgen 1996 gewählt. Schau dir den Teller an, den Mama ihr reicht.",
+                  ),
+                  t(
+                    "Ellie remembered who always got the first pancake. She wrote down one sentence in her own words.",
+                    "Ellie wusste noch genau, wer immer den ersten Pfannkuchen bekam. Sie fasste die Erinnerung in einem Satz zusammen.",
+                  ),
+                  t(
+                    "Thirty years later, Ellie got up early to return the favour. Play the opening she made for her mom’s 60th birthday.",
+                    "Dreißig Jahre später stand Ellie früh auf, um sich zu revanchieren. Schau dir den Filmanfang für Mamas 60. Geburtstag an.",
+                  ),
+                ][step ?? 0]
+              }
+            </p>
+            {step !== null && step < 2 ? (
+              <button
+                type="button"
+                className="inlineLink"
+                onClick={() => pick(step + 1)}
+              >
+                {steps[step + 1].demo} <ArrowRight size={17} />
+              </button>
+            ) : (
+              <a
+                className="inlineLink"
+                href={href(failed ? s.path : s.template + "#guide")}
+                onClick={() => {
+                  if (!failed) measure("landing_start");
+                }}
+              >
+                {failed
+                  ? t("Watch example", "Film ansehen")
+                  : t(
+                      "Use this story structure",
+                      "So eine Geschichte erzählen",
+                    )}{" "}
+                <ArrowRight size={17} />
+              </a>
+            )}
+          </div>
+          <button
+            className="icon closeStep"
+            type="button"
+            aria-label={t("Close", "Schließen")}
+            onClick={() => {
+              v.current?.pause();
+              select(null);
+              document
+                .querySelectorAll<HTMLButtonElement>(".steps button")
+                [step ?? 0].focus();
+            }}
+          >
+            <X size={19} />
+          </button>
+        </div>
       </div>
     </section>
   );
 }
-
 export function GiftSample({ qr }: { qr: string }) {
   const { de, t, href } = useLocale(),
     s = storyData(films[1], de);

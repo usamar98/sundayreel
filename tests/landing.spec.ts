@@ -20,7 +20,7 @@ for (const de of [false, true]) {
       const player = page.locator("#film");
       await expect(start).toHaveAttribute(
         "href",
-        localizedPath("/studio", locale),
+        localizedPath("/studio#guide", locale),
       );
       await expect(page.locator(".editionStart")).toHaveCount(3);
       for (const [width, height] of [
@@ -73,10 +73,23 @@ for (const de of [false, true]) {
       expect(traffic).toEqual([]);
       await page.setViewportSize({ width: 390, height: 844 });
       const strip = page.locator(".reelTrack button");
+      await expect(strip).toHaveCount(6);
+      await page.locator(".moreStories").click();
       await expect(strip).toHaveCount(films.length);
       for (let i = 0; i < films.length; i++) {
-        const data = storyData(films[i], de);
-        await strip.nth(i).click();
+        const stripButton = strip.nth(i);
+        const title = await stripButton.locator("..").locator("h3").innerText();
+        const fixture = films.find((f) => storyData(f, de).title === title)!;
+        const data = storyData(fixture, de);
+        await stripButton.click();
+        const modal = page.getByRole("dialog");
+        await expect(modal.locator("video")).toHaveAttribute("src", data.video);
+        await expect(modal.locator("a.btn")).toHaveAttribute(
+          "href",
+          localizedPath(data.template + "#guide", locale),
+        );
+        await page.keyboard.press("Escape");
+        await expect(modal).toHaveCount(0);
         await expect(player.locator("h2")).toHaveText(data.title);
         await expect(player.locator("video")).toHaveAttribute(
           "src",
@@ -84,31 +97,31 @@ for (const de of [false, true]) {
         );
         await expect(start).toHaveAttribute(
           "href",
-          localizedPath(data.template, locale),
+          localizedPath(data.template + "#guide", locale),
         );
         await expect(page.locator(".giftSample article .btn")).toHaveAttribute(
           "href",
-          localizedPath(data.template, locale),
+          localizedPath(data.template + "#guide", locale),
         );
         await expect(page.locator(".mast .btn")).toHaveAttribute(
           "href",
-          localizedPath(data.template, locale),
+          localizedPath(data.template + "#guide", locale),
         );
         await expect(page.locator(".shelfInfo .plain").last()).toHaveAttribute(
           "href",
-          localizedPath(data.template, locale),
+          localizedPath(data.template + "#guide", locale),
         );
         const box = await player.locator("h2").boundingBox();
         const play = await player.locator(".coverPlay span").boundingBox();
         expect(box!.y + 1, data.title).toBeGreaterThan(play!.y + play!.height);
       }
-      expect(traffic).toEqual([]);
+      expect(traffic.filter((url) => url.includes("/api/event"))).toEqual([]);
       await strip.last().press("ArrowRight");
       await expect(strip.first()).toBeFocused();
-      await page.locator(".shelfHead nav button").first().click();
+      await page.locator(".shelfHead nav button").nth(1).click();
       const mom = storyData(films[1], de);
       await expect(player.locator("h2")).toHaveText(mom.title);
-      await page.locator(".shelfInfo button").click();
+      await page.locator(".railArrows .plain").click();
       const video = player.locator("video");
       await expect
         .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
@@ -125,15 +138,15 @@ for (const de of [false, true]) {
       });
       await expect(player.locator(".screenEnd a")).toHaveAttribute(
         "href",
-        localizedPath(mom.template, locale),
+        localizedPath(mom.template + "#guide", locale),
       );
       await player.locator(".screenEnd button").click();
       await expect(player.locator(".screenEnd")).toHaveCount(0);
-      await page.locator(".railArrows button").last().click();
+      await page.locator(".railArrows button").nth(1).click();
       const dance = storyData(films[2], de);
       await expect(start).toHaveAttribute(
         "href",
-        localizedPath(dance.template, locale),
+        localizedPath(dance.template + "#guide", locale),
       );
       await expect(
         page
@@ -154,6 +167,8 @@ for (const de of [false, true]) {
         price("extended", "CA", locale),
       );
       await expect(page.locator(".selectedEdition")).toContainText("03:00");
+      await expect(page.locator(".guidePage1")).toBeVisible();
+      await page.locator(".guideNavigation button").last().click();
       await expect(
         page
           .locator("select")
@@ -190,7 +205,7 @@ for (const de of [false, true]) {
       expect(await scene.evaluate((v: HTMLVideoElement) => v.paused)).toBe(
         true,
       );
-      // Centering the short edit section also exposes the album, which hides the shortcut.
+      // Stay in the three-step explanation, away from the persistent primary actions.
       await page
         .locator("#how")
         .evaluate((el) =>

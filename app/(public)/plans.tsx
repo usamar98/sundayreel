@@ -52,11 +52,14 @@ function Reel({ tier }: { tier: Tier }) {
 export function Plans({
   home = false,
   sixty = false,
+  guided = false,
 }: {
   home?: boolean;
   sixty?: boolean;
+  guided?: boolean;
 }) {
   const { locale, t, de, href } = useLocale();
+  const guideFragment = guided ? "#guide" : "";
   const chosen = useStory();
   const [ready, mounted] = useState(false);
   const form = useRef<HTMLFormElement>(null);
@@ -110,7 +113,7 @@ export function Plans({
       className="editions"
       id="prices"
       aria-labelledby="editions-title"
-      action={href("/studio")}
+      action={href("/studio" + guideFragment)}
       method="get"
       onSubmit={() => measure("edition_start")}
     >
@@ -237,7 +240,8 @@ export function Plans({
                           : sixty
                             ? { occasion: "sixty" }
                             : {}),
-                      }),
+                      }) +
+                      guideFragment,
                   )}
                   onClick={() => measure("edition_start")}
                 >

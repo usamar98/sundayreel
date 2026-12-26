@@ -1,5 +1,5 @@
 import QRCode from "qrcode";
-import { ArrowUpRight, Check, Film, LockKeyhole, Mic, Sun } from "lucide-react";
+import { ArrowUpRight, Check, LockKeyhole, Mic, Sun } from "lucide-react";
 import { serverLocale } from "@/lib/server-locale";
 import {
   directorEnabled,
@@ -14,7 +14,8 @@ import {
   limits,
   clock,
 } from "@/lib/catalog";
-import { Opening, StripGallery, StartPreview } from "./screening";
+import { Opening } from "./opening";
+import { StripGallery, StartPreview } from "./screening";
 import {
   Album,
   GiftSample,
@@ -49,98 +50,8 @@ export async function Landing() {
   return (
     <div className="landing">
       <Opening />
-      <StripGallery />
       <Transformation />
-      <section className="editRoom">
-        <div className="wrap">
-          <div className="eyebrow">
-            <Film size={17} />
-            {t("Inside the edit", "Im Schnitt")}
-          </div>
-          <h2>
-            {t("Your photographs,", "Eure Fotos,")}{" "}
-            <em>{t("your way.", "euer Film.")}</em>
-          </h2>
-          <div className="editOptions">
-            <article>
-              <h3>{t("The photo film", "Der Fotofilm")}</h3>
-              <p>
-                {t(
-                  "A slow pan across a family portrait. A pause for the punchline. Set your photos to music, edit the captions and record your own voice.",
-                  "Ein sanfter Schwenk über das Familienfoto. Eine Pause vor der Pointe. Unterlege deine Fotos mit Musik, passe die Untertitel an und sprich deinen Text selbst ein.",
-                )}
-              </p>
-              <a
-                className="inlineLink"
-                href={href("/examples/the-saturday-bus")}
-              >
-                {t(
-                  "Watch a complete film · 1:32",
-                  "Ganzen Film ansehen · 1:32",
-                )}{" "}
-                <ArrowUpRight size={16} />
-              </a>
-            </article>
-            <article>
-              <h3>
-                {director.length
-                  ? t(
-                      "A fully AI-generated film",
-                      "Ein vollständig KI-generierter Film",
-                    )
-                  : motion
-                    ? t("A photo in motion", "Ein Foto in Bewegung")
-                    : t("A voice you know", "Eine vertraute Stimme")}
-              </h3>
-              {director.length || motion ? (
-                <>
-                  <p>
-                    {director.length
-                      ? t(
-                          "After payment, opt in to create moving scenes from your photos. Faces and gestures can change. Review the result in private and keep the photo film if you prefer.",
-                          "Nach dem Kauf kannst du aus deinen Fotos bewegte Szenen erstellen lassen. Gesichter und Gesten können sich verändern. Prüfe das Ergebnis in Ruhe oder bleib beim Fotofilm.",
-                        )
-                      : t(
-                          "After payment, choose a photo and give permission to animate it. Check faces and gestures before adding the five-second clip.",
-                          "Wähle nach dem Kauf ein Foto aus und stimme der Animation zu. Prüfe Gesichter und Gesten, bevor du den fünfsekündigen Clip übernimmst.",
-                        )}
-                  </p>
-                  <small>
-                    {t("Optional after checkout", "Optional nach dem Kauf")}
-                    {director.length > 0 &&
-                      " · " +
-                        director.map((k) => clock(offers[k].from)).join(" / ")}
-                  </small>
-                </>
-              ) : (
-                <>
-                  <p>
-                    {t(
-                      "Add the way Dad says your name or the laugh at the end of a voice note. Keep the original recording, or let the words appear on screen.",
-                      "Nimm auf, wie Papa deinen Namen sagt, oder das Lachen am Ende einer Sprachnachricht. Verwende den Originalton oder zeig die Worte als Text.",
-                    )}
-                  </p>
-                  <a
-                    className="inlineLink"
-                    href={href("/guides/what-to-say-in-a-birthday-video")}
-                  >
-                    {t("Find the first words", "Ideen für die ersten Worte")}{" "}
-                    <ArrowUpRight size={16} />
-                  </a>
-                </>
-              )}
-            </article>
-          </div>
-          {voice && (
-            <p>
-              {t(
-                "Prefer a narrator? Where available, you can opt in to a synthetic voice in English or German after purchase.",
-                "Du möchtest den Text vorlesen lassen? Je nach Verfügbarkeit kannst du nach dem Kauf eine synthetische Stimme auf Deutsch oder Englisch wählen.",
-              )}
-            </p>
-          )}
-        </div>
-      </section>
+      <StripGallery />
       <Album />
       <section className="wrap familyTake">
         <div className="familyPhotos">
@@ -194,10 +105,10 @@ export async function Landing() {
       <GiftSample qr={qr} />
       <div className="editionBand">
         <div className="wrap">
-          <Plans home />
+          <Plans home guided />
         </div>
       </div>
-      <section className="wrap answers">
+      <section className="wrap answers" id="faq">
         <article>
           <div className="eyebrow">
             <LockKeyhole size={16} />
@@ -236,7 +147,11 @@ export async function Landing() {
             ↗
           </a>
         </article>
-        <div>
+        <div className="questions">
+          <h2>
+            {t("A few questions", "Noch Fragen")}
+            <em>?</em>
+          </h2>
           <details id="first-memory">
             <summary>
               {t("What if I only have one photo?", "Reicht ein einziges Foto?")}
@@ -274,6 +189,94 @@ export async function Landing() {
                     "Vollständig KI-generierte Filme sind derzeit nicht verfügbar.",
                   )}
             </p>
+          </details>
+          <details>
+            <summary>
+              {t(
+                "What will my film look and sound like?",
+                "Wie wird mein Film aussehen und klingen?",
+              )}
+            </summary>
+            <div className="editOptions">
+              <article>
+                <h3>{t("The photo film", "Der Fotofilm")}</h3>
+                <p>
+                  {t(
+                    "A slow pan across a family portrait. A pause for the punchline. Set your photos to music, edit the captions and record your own voice.",
+                    "Ein sanfter Schwenk über das Familienfoto. Eine Pause vor der Pointe. Unterlege deine Fotos mit Musik, passe die Untertitel an und sprich deinen Text selbst ein.",
+                  )}
+                </p>
+                <a
+                  className="inlineLink"
+                  href={href("/examples/the-saturday-bus")}
+                >
+                  {t(
+                    "Watch a complete film · 1:32",
+                    "Ganzen Film ansehen · 1:32",
+                  )}{" "}
+                  <ArrowUpRight size={16} />
+                </a>
+              </article>
+              <article>
+                <h3>
+                  {director.length
+                    ? t(
+                        "A fully AI-generated film",
+                        "Ein vollständig KI-generierter Film",
+                      )
+                    : motion
+                      ? t("A photo in motion", "Ein Foto in Bewegung")
+                      : t("A voice you know", "Eine vertraute Stimme")}
+                </h3>
+                {director.length || motion ? (
+                  <>
+                    <p>
+                      {director.length
+                        ? t(
+                            "After payment, opt in to create moving scenes from your photos. Faces and gestures can change. Review the result in private and keep the photo film if you prefer.",
+                            "Nach dem Kauf kannst du aus deinen Fotos bewegte Szenen erstellen lassen. Gesichter und Gesten können sich verändern. Prüfe das Ergebnis in Ruhe oder bleib beim Fotofilm.",
+                          )
+                        : t(
+                            "After payment, choose a photo and give permission to animate it. Check faces and gestures before adding the five-second clip.",
+                            "Wähle nach dem Kauf ein Foto aus und stimme der Animation zu. Prüfe Gesichter und Gesten, bevor du den fünfsekündigen Clip übernimmst.",
+                          )}
+                    </p>
+                    <small>
+                      {t("Optional after checkout", "Optional nach dem Kauf")}
+                      {director.length > 0 &&
+                        " · " +
+                          director
+                            .map((k) => clock(offers[k].from))
+                            .join(" / ")}
+                    </small>
+                  </>
+                ) : (
+                  <>
+                    <p>
+                      {t(
+                        "Add the way Dad says your name or the laugh at the end of a voice note. Keep the original recording, or let the words appear on screen.",
+                        "Nimm auf, wie Papa deinen Namen sagt, oder das Lachen am Ende einer Sprachnachricht. Verwende den Originalton oder zeig die Worte als Text.",
+                      )}
+                    </p>
+                    <a
+                      className="inlineLink"
+                      href={href("/guides/what-to-say-in-a-birthday-video")}
+                    >
+                      {t("Find the first words", "Ideen für die ersten Worte")}{" "}
+                      <ArrowUpRight size={16} />
+                    </a>
+                  </>
+                )}
+              </article>
+            </div>
+            {voice && (
+              <p>
+                {t(
+                  "Prefer a narrator? Where available, you can opt in to a synthetic voice in English or German after purchase.",
+                  "Du möchtest den Text vorlesen lassen? Je nach Verfügbarkeit kannst du nach dem Kauf eine synthetische Stimme auf Deutsch oder Englisch wählen.",
+                )}
+              </p>
+            )}
           </details>
           <details id="solo">
             <summary>
@@ -345,18 +348,11 @@ export async function Landing() {
         </div>
       </section>
       <section className="closing">
-        <img
-          src="/stills/8.webp"
-          width={506}
-          height={335}
-          alt=""
-          loading="lazy"
-        />
         <div className="wrap">
           <Sun size={22} />
           <h2>
-            {t("Which moment would", "Welchen Moment würdest")}{" "}
-            <em>{t("you give back?", "du verschenken?")}</em>
+            {t("There’s a film", "In euren Fotos steckt")}{" "}
+            <em>{t("in your camera roll.", "ein ganzer Film.")}</em>
           </h2>
           <StartPreview />
           <small>

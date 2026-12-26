@@ -102,7 +102,7 @@ test("filmstrips and regional prices match the edition received in Studio", asyn
       const errors = await page.evaluate(() => {
         const problems = Array.from(
           document.querySelectorAll<HTMLElement>(
-            ".editionChoice,.editionTitle,.editionFigures,.editionDetails,.fine,.hero h1,.editionHead",
+            ".editionChoice,.editionTitle,.editionFigures,.editionDetails,.fine,.pitch h1,.editionHead",
           ),
         )
           .filter((el) => el.scrollWidth > el.clientWidth + 2)
@@ -128,7 +128,8 @@ test("filmstrips and regional prices match the edition received in Studio", asyn
         );
         await expect(chooser).toHaveAttribute(
           "action",
-          de ? "/de/studio" : "/studio",
+          (de ? "/de/studio" : "/studio") +
+            (path === "/" || path === "/de" ? "#guide" : ""),
         );
         expect(
           await chooser.evaluate((form: HTMLFormElement) =>

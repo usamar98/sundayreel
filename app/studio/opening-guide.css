@@ -1,0 +1,339 @@
+.studio:has(.openingGuide) {
+  --paper: #f8f1e5;
+  --ink: #261e16;
+  --copper: #9c4023;
+  --line: #dbccb8;
+  background: var(--paper);
+}
+.studio .work:has(.openingGuide) {
+  padding-block: 20px 80px;
+}
+.studio:has(.openingGuide) .mast {
+  height: 77px;
+}
+.studio:has(.openingGuide) .mast:after {
+  display: none;
+}
+.openingGuide {
+  max-width: 565px;
+  margin: auto;
+}
+.guidePage3 {
+  max-width: 920px;
+}
+.guideNavigation,
+.guideFor,
+.guideOccasions,
+.guideStories {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.guideNavigation {
+  align-items: center;
+  grid-template-columns: 1fr auto 1fr;
+  color: #8a3d22;
+  font-size: 14px;
+  font-weight: 620;
+  min-height: 44px;
+  gap: 8px;
+}
+.guideNavigation .icon {
+  margin-left: -12px;
+}
+.guideNavigation button:last-child {
+  justify-self: end;
+  min-height: 44px;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  color: var(--muted);
+}
+.openingGuide progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 5px;
+  border: none;
+  border-radius: 10px;
+  overflow: hidden;
+  color: var(--copper);
+  background: #e7dcc9;
+  margin: 2px 0 clamp(30px, 4vh, 55px);
+}
+.openingGuide progress::-webkit-progress-bar {
+  background: #e7dcc9;
+}
+.openingGuide progress::-webkit-progress-value {
+  background: var(--copper);
+  border-radius: 12px;
+}
+.openingGuide progress::-moz-progress-bar {
+  background: var(--copper);
+}
+.work .openingGuide h1 {
+  font: 440 clamp(38px, 4vw, 54px)/1.04 var(--serif);
+  letter-spacing: -0.05em;
+  text-align: center;
+  outline: 0;
+}
+.guideHelp {
+  max-width: 49ch;
+  text-align: center;
+  margin: 0 auto 26px;
+  font-size: 16px;
+  text-wrap: pretty;
+}
+.openingGuide .questionsBody {
+  min-inline-size: 0;
+}
+.guideFor button,
+.guideOccasions button,
+.recipientChoices button {
+  background: #fffaf1;
+  border: 1px solid #ddceba99;
+  border-radius: 17px;
+  box-shadow: 0 6px 14px -8px #693d2720;
+  transition:
+    box-shadow 0.2s,
+    background 0.2s,
+    border-color 0.2s;
+}
+.guideFor button,
+.guideOccasions button {
+  padding: 17px 10px;
+  display: flex;
+  gap: 13px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  font: 500 clamp(19px, 2.2vw, 24px)/1.06 var(--serif);
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+  min-height: 114px;
+}
+.guideFor svg,
+.guideOccasions svg {
+  color: #a34125;
+  stroke-width: 1.65;
+}
+.guideFor button:nth-child(2) svg,
+.guideOccasions button:nth-child(3n + 2) svg {
+  color: #2a6253;
+}
+.guideOccasions button:nth-child(3n) svg {
+  color: #946033;
+}
+.openingGuide
+  :is(.guideFor, .guideOccasions, .recipientChoices)
+  button:is(:hover, [aria-pressed="true"]) {
+  color: #8f3215;
+  background: #fff8ed;
+  border-color: #a94725;
+  box-shadow: 0 0 0 1px #a94725;
+}
+.guideOccasions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.recipientChoices,
+.guidePrivacy,
+.plotActions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.recipientChoices {
+  margin-top: 20px;
+}
+.recipientChoices button {
+  min-height: 44px;
+  padding: 8px 15px;
+  font-size: 14px;
+  font-weight: 550;
+  border-radius: 50px;
+}
+.recipientField {
+  margin: 26px 0 18px;
+}
+.openingGuide .recipientField input {
+  min-height: 52px;
+}
+.openingGuide .btn {
+  margin-inline: auto;
+}
+.openingGuide .guideNext {
+  width: 100%;
+  min-height: 55px;
+}
+.guideStories {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 19px;
+}
+.guideStories .storyCaption p {
+  display: none;
+}
+.guideStories .storyCaption {
+  padding: 17px 16px 7px;
+}
+.guideStories .storyCaption h3 {
+  font-size: 25px;
+}
+.guideStories .storyPoster {
+  aspect-ratio: 1.32;
+}
+.plotActions {
+  margin: -13px auto 20px;
+  gap: 8px 24px;
+}
+.plotActions .btn {
+  margin: 0;
+  min-height: 45px;
+  padding: 9px 18px;
+  overflow-wrap: anywhere;
+}
+.guideStories + .plain {
+  margin: 15px auto;
+}
+.guidePrivacy,
+.openingGuide .selectedEdition {
+  text-align: center;
+  color: var(--muted);
+  margin: 17px auto 0;
+  font-size: 13px;
+}
+.openingGuide .selectedEdition {
+  font-size: 14px;
+  padding-top: 19px;
+  margin-top: 23px;
+  border-top: 1px solid var(--line);
+  max-width: 540px;
+}
+.openingGuide .selectedEdition small {
+  margin-top: 5px;
+}
+.openingGuide .guidePhoto {
+  max-height: 245px;
+  width: 100%;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.openingGuide .sheet > div:has(.picker) {
+  display: grid;
+  gap: 15px;
+}
+.guideSummary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.guideSummary img {
+  flex: none;
+  width: 88px;
+  height: 74px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.guideSummary strong {
+  font: 500 24px/1.1 var(--serif);
+  overflow-wrap: anywhere;
+}
+.guideSummary .plain {
+  margin-left: auto;
+}
+@media (max-width: 760px) {
+  .studio:has(.openingGuide) .mast {
+    height: 66px;
+  }
+  .studio .work:has(.openingGuide) {
+    padding-block: 2px 55px;
+  }
+  .guideStories {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px;
+  }
+  .guideStories .storyPoster {
+    aspect-ratio: 0.88;
+  }
+  .guideStories .storyCaption {
+    padding: 12px 10px 4px;
+  }
+  .guideStories .storyCaption h3 {
+    font-size: clamp(19px, 5.5vw, 24px);
+  }
+  .guideHelp {
+    font-size: 15px;
+    margin-bottom: 21px;
+  }
+  .openingGuide progress {
+    margin-bottom: 28px;
+  }
+  .guideSummary {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .guideFor {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .guideFor button {
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: left;
+    padding: 16px 20px;
+    min-height: 73px;
+    font-size: 21px;
+  }
+  .guideSummary img {
+    width: 64px;
+    height: 62px;
+  }
+  .guideOccasions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .guideOccasions button {
+    min-height: 88px;
+    padding: 13px 8px;
+    gap: 10px;
+    font-size: 19px;
+  }
+  .guideOccasions button:last-child {
+    grid-column: 1/-1;
+    min-height: 60px;
+    flex-direction: row;
+  }
+  .recipientChoices {
+    gap: 6px;
+    margin: 14px 0;
+  }
+  .recipientChoices button {
+    font-size: 13px;
+    padding: 6px 11px;
+  }
+  .recipientField {
+    margin-top: 18px;
+  }
+}
+@media (max-width: 420px) {
+  .studio:has(.openingGuide) .brand {
+    font-size: 21px;
+  }
+  .studio:has(.openingGuide) .mast .row {
+    gap: 7px;
+  }
+  .studio:has(.openingGuide) .save {
+    max-width: 91px;
+    font-size: 11px;
+  }
+  .openingGuide .sheet {
+    padding: 15px;
+  }
+  .guidePrivacy {
+    font-size: 12px;
+    gap: 5px;
+  }
+}

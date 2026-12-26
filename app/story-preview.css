@@ -1,0 +1,212 @@
+.storyCard {
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: #fffaf0;
+  box-shadow:
+    0 2px 4px #4c2d1210,
+    0 16px 34px -22px #54270647;
+  text-align: left;
+  min-width: 0;
+}
+.storyPoster {
+  display: block;
+  position: relative;
+  width: 100%;
+  background: #645347;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 1.19;
+  border-radius: 18px 18px 0 0;
+}
+.storyPoster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -1;
+  transition: transform 0.55s ease;
+}
+.storyGenre,
+.storyRuntime {
+  position: absolute;
+  color: white;
+  border-radius: 50px;
+  line-height: 1.2;
+  font-size: 11px;
+  font-weight: 650;
+}
+.storyGenre {
+  background: #913f22;
+  top: 13px;
+  left: 13px;
+  padding: 7px 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+}
+.storyRuntime {
+  right: 12px;
+  bottom: 12px;
+  background: #201813b8;
+  padding: 5px 9px;
+}
+.storyPlay {
+  display: grid;
+  place-items: center;
+  background: #fffaf0ed;
+  color: #2a2017;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  margin: auto;
+  box-shadow: 0 3px 18px #1f120a40;
+  padding-left: 3px;
+  transition: transform 0.2s;
+}
+.storyPoster:hover .storyPlay {
+  transform: scale(1.08);
+}
+.storyPoster:hover img {
+  transform: scale(1.04);
+}
+.storyCaption {
+  padding: 22px 22px 13px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.storyCaption h3 {
+  margin: 0 0 9px;
+  font-size: clamp(25px, 2.2vw, 32px);
+  line-height: 1.05;
+}
+.storyCaption p {
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 0 0 9px;
+}
+.usePlot {
+  margin-top: auto;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  font-weight: 660;
+  color: #95371b;
+}
+.usePlot:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+body:has(.storyPreview[open]) {
+  overflow: hidden;
+}
+.storyPreview {
+  width: min(94vw, 580px);
+  padding: 0;
+  color: var(--ink);
+  background: #fffbf3;
+  margin: auto;
+  border: 0;
+  max-height: 94dvh;
+  border-radius: 20px;
+  overscroll-behavior: contain;
+}
+.storyPreview::backdrop {
+  background: #19130fbd;
+}
+.previewHeading,
+.previewDecision {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px;
+}
+.previewHeading .icon {
+  border-radius: 50%;
+  background: #eee6d9;
+  flex: none;
+}
+.previewHeading strong {
+  display: block;
+  font: 480 28px/1.07 var(--serif);
+  letter-spacing: -0.035em;
+}
+.previewHeading small {
+  display: block;
+  color: #674838;
+  font: 600 12px/1.2 var(--sans);
+  margin-bottom: 7px;
+}
+.storyPreview video {
+  display: block;
+  width: 100%;
+  max-height: 58dvh;
+  object-fit: contain;
+  background: #1b1611;
+}
+.previewDecision {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 23px;
+  font-size: 14px;
+}
+.previewDecision .btn {
+  font-size: 15px;
+  min-height: 48px;
+}
+.previewDecision a:not(.btn) {
+  padding: 10px 0;
+}
+@media (max-width: 650px) {
+  .storyCard {
+    border-radius: 12px;
+  }
+  .storyPoster {
+    aspect-ratio: 0.86;
+    border-radius: 12px 12px 0 0;
+  }
+  .storyGenre {
+    font-size: 9px;
+    letter-spacing: 0.035em;
+    left: 7px;
+    top: 8px;
+    padding: 5px 7px;
+    max-width: calc(100% - 14px);
+  }
+  .storyRuntime {
+    bottom: 7px;
+    right: 7px;
+    font-size: 10px;
+  }
+  .storyPlay {
+    width: 43px;
+    height: 43px;
+  }
+  .storyCaption {
+    padding: 14px 11px 4px;
+  }
+  .storyCaption h3 {
+    font-size: clamp(19px, 5.5vw, 26px);
+    margin: 0;
+    hyphens: auto;
+  }
+  .storyCaption p {
+    display: none;
+  }
+  .usePlot {
+    font-size: clamp(11px, 3.3vw, 14px);
+    gap: 4px;
+  }
+  .previewHeading {
+    padding: 15px;
+  }
+  .previewDecision {
+    gap: 2px 15px;
+    padding: 12px;
+  }
+}

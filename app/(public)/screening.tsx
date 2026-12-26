@@ -5,8 +5,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Captions,
-  Film,
-  LockKeyhole,
+  ChevronDown,
   Maximize,
   Pause,
   Play,
@@ -16,7 +15,8 @@ import {
 } from "lucide-react";
 import { useLocale } from "../locale";
 import { categories, films, shot, storyData, type Story } from "@/lib/films";
-import { clock, defaultMarket, price } from "@/lib/catalog";
+import { StoryCard, StoryPreview } from "../story-preview";
+import { clock } from "@/lib/catalog";
 import { measure } from "@/lib/client";
 import { choose, useFilm, useStartPath } from "./story-choice";
 import { Picker } from "./showcase";
@@ -34,7 +34,7 @@ export function StartPreview({
   const path = useStartPath(fallback);
   return (
     <a
-      href={href(path)}
+      href={href(path + "#guide")}
       className="btn"
       onClick={() => measure(sticky ? "sticky_start" : "landing_start")}
     >
@@ -148,7 +148,7 @@ function Screening({ film }: { film: Story }) {
               width={1536}
               height={1024}
               alt={s.posterAlt}
-              fetchPriority="high"
+              loading="lazy"
             />
           </picture>
           {mode === "poster" && (
@@ -181,7 +181,7 @@ function Screening({ film }: { film: Story }) {
           {mode === "end" ? (
             <div className="screenEnd">
               <a
-                href={href(s.template)}
+                href={href(s.template + "#guide")}
                 className="btn"
                 onClick={() => measure("landing_start")}
               >
@@ -271,206 +271,225 @@ function Screening({ film }: { film: Story }) {
   );
 }
 
-export function Opening() {
-  const { t, de, href, locale } = useLocale(),
-    film = useFilm();
-  return (
-    <section className="wrap opening">
-      <div className="pitch">
-        <div className="eyebrow">
-          <Film size={16} />
-          {t("Personalized family films", "Persönliche Familienfilme")}
-        </div>
-        <h1>
-          {de ? (
-            <>
-              Mach aus euren Fotos einen Film, <em>der bleibt.</em>
-            </>
-          ) : (
-            <>
-              <span>Turn family photos</span> into a film they’ll{" "}
-              <em>never forget.</em>
-            </>
-          )}
-        </h1>
-        <p>
-          {t(
-            "Choose one photo. Tell us the story behind it. Watch the first 15 seconds free.",
-            "Wähle ein Foto und erzähl die Geschichte dahinter. Die ersten 15 Sekunden sind kostenlos.",
-          )}
-        </p>
-        <div className="pitchActions" id="first-action">
-          <StartPreview />
-          <a
-            className="plain fullMovie"
-            href={href("/examples/the-saturday-bus")}
-          >
-            <span className="ring">
-              <Play size={11} fill="currentColor" />
-            </span>
-            {t("Full film", "Ganzer Film")} · 1:32
-          </a>
-        </div>
-        <div className="fine">
-          <LockKeyhole size={14} />
-          {t("Private")} · {t("No signup or card", "Ohne Konto oder Karte")} ·{" "}
-          <a href="#prices">
-            {de ? "Ab " : "From "}
-            {price("short", defaultMarket(locale), locale)} ↘
-          </a>
-        </div>
-      </div>
-      <Screening key={film.slug + de} film={film} />
-    </section>
-  );
-}
-
+const highlights = [
+  films[0],
+  films[1],
+  films[2],
+  films[10],
+  films[4],
+  films[12],
+];
 export function StripGallery() {
   const { de, href, t } = useLocale(),
     film = useFilm(),
     s = storyData(film, de);
-  const rail = useRef<HTMLDivElement>(null),
-    cats = useRef<HTMLElement>(null);
-  const n = films.indexOf(film);
+  const [category, filter] = useState<number | null>(null),
+    [expanded, expand] = useState(false);
+  const [preview, watch] = useState<Story>();
+  const cats = useRef<HTMLElement>(null);
+  const shelf = useRef<HTMLDivElement>(null);
+  const choices =
+    category !== null
+      ? films.filter((f) => f.category === category)
+      : expanded
+        ? [...highlights, ...films.filter((f) => !highlights.includes(f))]
+        : highlights;
+  const index = films.indexOf(film);
   useEffect(() => {
-    for (const list of [rail.current, cats.current]) {
-      const item = list?.querySelector<HTMLElement>("[aria-pressed=true]");
-      if (!list || !item) continue;
-      // Leave the first label intact when both family categories already fit.
-      const fromStart =
-        list === cats.current &&
-        item.offsetLeft + item.offsetWidth <= list.clientWidth - 24;
-      list.scrollTo({
-        left: fromStart
-          ? 0
-          : item.offsetLeft - (list.clientWidth - item.offsetWidth) / 2,
-      });
-    }
-  }, [film]);
-  function show(i: number) {
-    choose(films[(i + films.length) % films.length]);
+    const list = cats.current,
+      button = list?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (!list || !button) return;
+    const fits =
+      button.offsetLeft + button.offsetWidth <= list.clientWidth - 24;
+    list.scrollTo({
+      left: fits
+        ? 0
+        : button.offsetLeft - (list.clientWidth - button.offsetWidth) / 2,
+    });
+  }, [category]);
+  function selectCategory(i: number | null) {
+    filter(i);
+    if (i !== null && film.category !== i)
+      choose(films.find((f) => f.category === i)!);
+  }
+  function changeScreening(step: number) {
+    const next = films[(films.length + index + step) % films.length];
+    choose(next);
+    if (category !== null) filter(next.category);
   }
   return (
-    <section className="filmShelf" aria-label={t("Short films", "Kurzfilme")}>
-      <div className="wrap shelfHead">
-        <nav ref={cats} aria-label={t("Occasion", "Anlass")}>
-          {categories.map((c, i) => (
-            <button
-              key={i}
-              aria-pressed={film.category === i}
-              onClick={() => {
-                if (i !== film.category)
-                  choose(films.find((f) => f.category === i)!);
-              }}
-            >
-              {c[de ? 1 : 0]}
-            </button>
-          ))}
-        </nav>
-        <div className="railArrows">
-          <a
-            className="plain allFilms"
-            href={href("/examples?story=" + film.slug)}
-          >
-            {t("All films", "Alle Filme")} <ArrowUpRight size={15} />
-          </a>
-          <button
-            className="icon"
-            aria-label={t("Previous film", "Vorheriger Film")}
-            onClick={() => show(n - 1)}
-          >
-            <ArrowLeft size={19} />
-          </button>
-          <button
-            className="icon"
-            aria-label={t("Next film", "Nächster Film")}
-            onClick={() => show(n + 1)}
-          >
-            <ArrowRight size={19} />
-          </button>
-        </div>
-      </div>
-      <div
-        className="reelTrack"
-        ref={rail}
-        onKeyDown={(e) => {
-          if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
-            e.preventDefault();
-            const i =
-              (n + (e.key === "ArrowLeft" ? -1 : 1) + films.length) %
-              films.length;
-            show(i);
-            rail.current
-              ?.querySelectorAll("button")
-              [i].focus({ preventScroll: true });
-          }
-        }}
+    <>
+      <section
+        className="filmShelf"
+        id="stories"
+        aria-label={t("Short films", "Kurzfilme")}
       >
-        {films.map((f, i) => {
-          const data = storyData(f, de);
-          return (
-            <button
-              key={f.slug}
-              onClick={() => choose(f)}
-              aria-pressed={f === film}
-              aria-controls="film"
-              tabIndex={film === f ? 0 : -1}
-            >
-              <img
-                loading="lazy"
-                src={"/strip/" + data.slug + ".webp"}
-                width={265}
-                height={159}
-                alt=""
-              />
-              <span>{data.title}</span>
-              <small>{String(i + 1).padStart(2, "0")}A</small>
-            </button>
-          );
-        })}
-      </div>
-      <div className="wrap shelfInfo">
-        <div aria-live="polite">
-          <div className="activeTitle">
-            <a href={href(s.path)}>
-              {s.title} <ArrowUpRight size={15} />
-            </a>
-            <a
-              className="mobileArchive"
-              href={href("/examples?story=" + film.slug)}
-            >
-              {t("All films", "Alle Filme")} <ArrowUpRight size={15} />
-            </a>
-          </div>{" "}
-          <span>{s.description}</span>
-        </div>
-        <div className="row">
-          <button
-            className="plain"
-            onClick={() => {
-              const v = document.querySelector<HTMLVideoElement>("#film video");
-              if (v) {
-                v.scrollIntoView({ block: "center" });
-                if (v.paused)
-                  document
-                    .querySelector<HTMLButtonElement>("#film .transport button")
-                    ?.click();
-              }
+        <div className="wrap">
+          <div className="sectionTitle">
+            <div className="eyebrow">
+              {t("Story ideas", "Ideen für deinen Film")}
+            </div>
+            <h2>
+              {t("Which story", "Welche Geschichte")}{" "}
+              <em>{t("feels like yours?", "passt zu euch?")}</em>
+            </h2>
+            <p>
+              {t(
+                "Play a 15-second opening. Borrow the idea and tell it with your own photos and words.",
+                "Sieh dir die ersten 15 Sekunden an. Erzähl die Geschichte mit deinen eigenen Fotos und Worten.",
+              )}
+            </p>
+          </div>
+          <div className="shelfHead">
+            <nav ref={cats} aria-label={t("Occasion", "Anlass")}>
+              <button
+                aria-pressed={category === null}
+                onClick={() => selectCategory(null)}
+              >
+                {t("All", "Alle")}
+              </button>
+              {categories.map((c, i) => (
+                <button
+                  key={i}
+                  aria-pressed={category === i}
+                  onClick={() => selectCategory(i)}
+                >
+                  {c[de ? 1 : 0]}
+                </button>
+              ))}
+            </nav>
+          </div>
+          <div
+            className="reelTrack"
+            ref={shelf}
+            id="film-choices"
+            onKeyDown={(e) => {
+              if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+              const buttons = Array.from(
+                e.currentTarget.querySelectorAll("button"),
+              );
+              const n = buttons.indexOf(e.target as HTMLButtonElement);
+              if (n < 0) return;
+              e.preventDefault();
+              buttons[
+                (n + (e.key === "ArrowRight" ? 1 : -1) + buttons.length) %
+                  buttons.length
+              ].focus();
             }}
           >
-            <Play size={14} fill="currentColor" />
-            {t("Watch example", "Film ansehen")}
-          </button>
-          <a
-            className="plain"
-            href={href(s.template)}
-            onClick={() => measure("landing_start")}
-          >
-            {t("Create something similar", "Ähnlichen Film erstellen")}{" "}
-            <ArrowRight size={16} />
-          </a>
+            {choices.map((f) => (
+              <StoryCard
+                key={f.slug}
+                film={f}
+                onPlay={() => {
+                  choose(f);
+                  watch(f);
+                }}
+              />
+            ))}
+          </div>
+          <div className="galleryFoot">
+            {category === null && (
+              <button
+                className="moreStories"
+                aria-expanded={expanded}
+                aria-controls="film-choices"
+                onClick={() => {
+                  if (expanded)
+                    cats.current?.scrollIntoView({ block: "start" });
+                  else
+                    requestAnimationFrame(() =>
+                      shelf.current
+                        ?.querySelectorAll("button")
+                        [highlights.length]?.focus(),
+                    );
+                  expand(!expanded);
+                }}
+              >
+                {expanded
+                  ? t("Fewer stories", "Weniger Geschichten")
+                  : t(
+                      "Show all " + films.length + " stories",
+                      "Alle " + films.length + " Geschichten zeigen",
+                    )}{" "}
+                <ChevronDown size={17} />
+              </button>
+            )}
+            <a
+              className="plain allFilms"
+              href={href("/examples?story=" + s.slug)}
+            >
+              {t("All films", "Alle Filme")}
+              <ArrowUpRight size={16} />
+            </a>
+          </div>
         </div>
-      </div>
-    </section>
+        {preview && (
+          <StoryPreview film={preview} onDismiss={() => watch(undefined)} />
+        )}
+      </section>
+      <section className="featuredFilm">
+        <div className="wrap featuredContent">
+          <Screening key={film.slug + de} film={film} />
+          <div className="shelfInfo">
+            <div className="eyebrow">
+              {t("Inside the story", "Die Geschichte dahinter")}
+            </div>
+            <div aria-live="polite">
+              <blockquote>
+                {s.lines[s.lines.length - 1].replaceAll("\n", " ")}
+              </blockquote>
+              <a className="filmCredit" href={href(s.path)}>
+                {s.title} <ArrowUpRight size={15} />
+              </a>
+              <p>{s.description}</p>
+            </div>
+            <div className="railArrows">
+              <button
+                className="icon"
+                aria-label={t("Previous film", "Vorheriger Film")}
+                onClick={() => changeScreening(-1)}
+              >
+                <ArrowLeft size={18} />
+              </button>
+              <button
+                className="icon"
+                aria-label={t("Next film", "Nächster Film")}
+                onClick={() => changeScreening(1)}
+              >
+                <ArrowRight size={18} />
+              </button>
+              <button
+                className="plain"
+                onClick={() => {
+                  const v =
+                    document.querySelector<HTMLVideoElement>("#film video");
+                  if (v) {
+                    v.scrollIntoView({ block: "center" });
+                    if (v.paused)
+                      document
+                        .querySelector<HTMLButtonElement>(
+                          "#film .transport button",
+                        )
+                        ?.click();
+                  }
+                }}
+              >
+                <Play size={14} fill="currentColor" />
+                {t("Watch example", "Film ansehen")}
+              </button>
+            </div>
+            <a
+              className="plain"
+              href={href(s.template + "#guide")}
+              onClick={() => measure("landing_start")}
+            >
+              {t("Create something similar", "Ähnlichen Film erstellen")}{" "}
+              <ArrowRight size={16} />
+            </a>
+          </div>
+        </div>
+      </section>
+    </>
   );
 }

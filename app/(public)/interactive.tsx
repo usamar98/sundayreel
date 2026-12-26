@@ -1,4 +1,6 @@
 "use client";
+import { usePathname } from "next/navigation";
+import { englishPath } from "@/lib/locales";
 import { LanguageSwitch, useLocale } from "@/app/locale";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -32,6 +34,7 @@ const links = [
 ];
 export function Header() {
   const { t, href: url } = useLocale();
+  const home = englishPath(usePathname()) === "/";
   const start = useStartPath();
   const story = useStory();
   const [open, setOpen] = useState(false);
@@ -39,54 +42,67 @@ export function Header() {
     trackPublicPage();
   }, []);
   return (
-    <header className="mast wrap">
-      <Logo />
-      <nav className={open ? "show" : ""}>
-        {links.map(([href, label, german]) => (
-          <a
-            key={href}
-            href={url(
-              story && ["/pricing", "/examples"].includes(href)
-                ? href + "?story=" + story.slug
-                : href,
-            )}
-            onClick={() => setOpen(false)}
-          >
-            {t(label, german)}
+    <>
+      {home && (
+        <a className="premiere" href={url("/examples/the-saturday-bus")}>
+          <Play size={12} fill="currentColor" aria-hidden />
+          {t(
+            "Watch a complete family film",
+            "Einen ganzen Familienfilm ansehen",
+          )}{" "}
+          · 1:32
+          <ArrowUpRight size={15} aria-hidden />
+        </a>
+      )}
+      <header className={home ? "mast wrap homeMast" : "mast wrap"}>
+        <Logo />
+        <nav className={open ? "show" : ""}>
+          {links.map(([href, label, german]) => (
+            <a
+              key={href}
+              href={url(
+                story && ["/pricing", "/examples"].includes(href)
+                  ? href + "?story=" + story.slug
+                  : href,
+              )}
+              onClick={() => setOpen(false)}
+            >
+              {t(label, german)}
+            </a>
+          ))}
+          <a className="mobileOnly" href={url("/studio#resume")}>
+            {t("My films")}
           </a>
-        ))}
-        <a className="mobileOnly" href={url("/studio#resume")}>
-          {t("My films")}
-        </a>
-        <span className="mobileOnly">
-          <LanguageSwitch />
-        </span>
-      </nav>
-      <div className="headActions">
-        <span className="desktopLanguage">
-          <LanguageSwitch />
-        </span>
-        <a className="plain my" href={url("/studio#resume")}>
-          <FolderOpen size={18} />
-          {t("My films")}
-        </a>
-        <a
-          className="btn dark small"
-          href={url(start)}
-          onClick={() => measure("landing_start")}
-        >
-          {t("Start a film")} <ArrowUpRight size={17} />
-        </a>
-        <button
-          className="mobileOnly icon"
-          aria-label={t("Toggle menu")}
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? <X /> : <Menu />}
-        </button>
-      </div>
-    </header>
+          <span className="mobileOnly">
+            <LanguageSwitch />
+          </span>
+        </nav>
+        <div className="headActions">
+          <span className="desktopLanguage">
+            <LanguageSwitch />
+          </span>
+          <a className="plain my" href={url("/studio#resume")}>
+            <FolderOpen size={18} />
+            {t("My films")}
+          </a>
+          <a
+            className="btn dark small"
+            href={url(start + (home ? "#guide" : ""))}
+            onClick={() => measure("landing_start")}
+          >
+            {t("Start a film")} <ArrowUpRight size={17} />
+          </a>
+          <button
+            className="mobileOnly icon"
+            aria-label={t("Toggle menu")}
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <X /> : <Menu />}
+          </button>
+        </div>
+      </header>
+    </>
   );
 }
 export function PrivacyChoice() {

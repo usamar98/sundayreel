@@ -46,6 +46,7 @@ import {
   type Asset,
 } from "@/lib/timeline";
 import type { Studio } from "@/lib/model";
+import { OpeningGuide } from "./opening-guide";
 import { AdminTools } from "./admin";
 import { DirectorPanel } from "./director";
 import { Logo } from "../ui";
@@ -94,6 +95,7 @@ export default function StudioApp({
     [demo, trySample] = useState(false),
     [typed, type] = useState(""),
     [voice, record] = useState<Asset>();
+  const [guide, setGuide] = useState(0);
   const [cutPlaying, activity] = useState(false);
   const [service, setService] =
     useState<StudioState["previewService"]>("ready");
@@ -123,6 +125,12 @@ export default function StudioApp({
     say("Saved privately");
   };
   function next(step: Step) {
+    if (guide && step !== "start") {
+      const url = new URL(location.href);
+      url.hash = "";
+      history.replaceState(history.state, "", url);
+      setGuide(0);
+    }
     activity(false);
     go(step);
     warn("");
@@ -234,10 +242,9 @@ export default function StudioApp({
     let active = true;
     const q = new URLSearchParams(location.search),
       hash = location.hash;
-    // Hashes identify explicit owner links (resume, checkout return, review).
-    // Only a plain visit may resume a verified test session.
-    if (hasAdminSession && !location.search && !hash) {
-      location.replace(href("/studio?admin=1"));
+    // Explicit owner links (resume, checkout return, review) never switch to an admin session.
+    if (hasAdminSession && !location.search && (!hash || hash === "#guide")) {
+      location.replace(href("/studio?admin=1" + hash));
       return;
     }
     const sample = q.get("sample") === "1";
@@ -260,13 +267,33 @@ export default function StudioApp({
         agree(!!v.rights);
         trySample(sample || v.demo);
         const first = v.draft.scenes[0];
+        // The fragment carries a step number only. Owner verification and draft
+        // recovery always precede any new-project choices.
+        const resumeGuide = /^#guide-([1-5])$/.exec(hash);
+        const guided =
+          !sample &&
+          !v.kept &&
+          !v.orders.length &&
+          v.draft.scenes.length <= 1 &&
+          (resumeGuide || (hash === "#guide" && !v.revision && !first));
+        if (guided) {
+          if (!resumeGuide) history.replaceState(history.state, "", "#guide-1");
+          const requested = Number(resumeGuide?.[1] ?? 1);
+          setGuide(
+            !v.draft.name.trim()
+              ? 1
+              : Math.min(requested, first && v.rights ? 5 : 4),
+          );
+        }
         if (!first) {
           record(v.assets.find((a) => a.id === v.draft.openingVoice));
           const planned = v.adminTest ? null : browserValue("sr-plan");
           const occasion = q.get("occasion") as Occasion;
           const tier = q.get("edition") as Tier;
-          const selectedTier = enabled.includes(tier) ? tier : v.draft.tier;
-          const market = (q.get("market") ||
+          const returning = hash.startsWith("#guide") && v.revision > 0;
+          const selectedTier =
+            !returning && enabled.includes(tier) ? tier : v.draft.tier;
+          const market = ((!returning && q.get("market")) ||
             v.draft.market ||
             (v.revision ? "US" : defaultMarket(locale))) as Market;
           const start: Draft = {
@@ -275,7 +302,9 @@ export default function StudioApp({
             narration:
               v.draft.narration ??
               (v.ai && v.narrator && !v.revision ? "female" : undefined),
-            template: v.draft.template ?? example?.slug,
+            template: v.revision
+              ? v.draft.template
+              : (v.draft.template ?? example?.slug),
             occasion: v.revision
               ? v.draft.occasion
               : (example?.occasion ??
@@ -312,7 +341,7 @@ export default function StudioApp({
                     pending
                     ? "review"
                     : "board"
-                  : first
+                  : first && !guided
                     ? "opening"
                     : "start",
         );
@@ -774,6 +803,142 @@ export default function StudioApp({
       </label>
     </>
   );
+  const edition = (
+    <p className="selectedEdition">
+      {planName(o.name, locale)} · {clock(o.to)} · {balance}{" "}
+      {q?.currency.toUpperCase()}
+      <br />
+      <small>
+        {t(
+          "Change the edition after your free preview.",
+          "Nach der kostenlosen Vorschau kannst du das Paket wechseln.",
+        )}
+      </small>
+    </p>
+  );
+  const photoControls = (
+    <div>
+      {permissions}
+      <Photos
+        label={first ? t("Change photo") : t("Choose one photo")}
+        disabled={!rights}
+        add={files}
+      />
+      {!first && (
+        <button
+          className="plain"
+          disabled={!rights}
+          onClick={() =>
+            run(async () => {
+              trySample(true);
+              await api("demo");
+              await add(await sampleFiles(), true);
+            })
+          }
+        >
+          {t("Try with sample photos")}
+        </button>
+      )}
+    </div>
+  );
+  const memoryControls = (
+    <>
+      <label>
+        {example ? example.question[de ? 1 : 0] : t(question)}
+        <textarea
+          maxLength={160}
+          value={line}
+          onChange={(e) =>
+            first
+              ? openingChange({ line: e.target.value })
+              : (type(e.target.value), fields({ openingText: e.target.value }))
+          }
+          placeholder={t("He’d drive a few extra blocks so…")}
+        />
+      </label>
+      <Voice
+        disabled={!rights}
+        max={15}
+        onFile={(file) =>
+          run(async () => {
+            await flush();
+            const a = await sendFile(file);
+            if (a.kind !== "audio") throw Error(t("Use an audio file."));
+            record(a);
+            if (first)
+              openingChange({
+                voice: a.id,
+                audioLength: Math.min(15, a.seconds),
+                trim: 0,
+              });
+            else fields({ openingVoice: a.id });
+          })
+        }
+      />
+      {audio && (
+        <>
+          <audio src={media(audio.id)} controls />
+          <button
+            type="button"
+            className="plain"
+            onClick={() => {
+              record(undefined);
+              if (first)
+                openingChange({
+                  voice: undefined,
+                  trim: 0,
+                  audioLength: 0,
+                });
+              else fields({ openingVoice: undefined });
+            }}
+          >
+            {t("Remove recording", "Aufnahme entfernen")}
+          </button>
+          <small>
+            {t(
+              "Up to 15 seconds of this recording will play. Type the spoken words above to caption it.",
+            )}
+          </small>
+        </>
+      )}
+      {showVoiceChoice && (
+        <VoiceChoice
+          draft={d}
+          available={voiceAvailable}
+          recorded={!!audio}
+          change={fields}
+        />
+      )}
+      {readOpening && <NarrationNotice full={false} />}
+      <button
+        className="btn"
+        disabled={
+          !rights || !d.name.trim() || !first || (!line.trim() && !audio)
+        }
+        onClick={() =>
+          run(async () => {
+            if (!line.trim()) openingChange({ line: d.name });
+            await preview(false);
+          })
+        }
+      >
+        {readOpening
+          ? t("Preview free with AI voice", "Kostenlose KI-Vorschau")
+          : t("Preview my film free")}{" "}
+        <ArrowRight size={19} />
+      </button>
+    </>
+  );
+  function moveGuide(page: number) {
+    run(async () => {
+      await flush();
+      const url = new URL(location.href);
+      url.hash = page ? "guide-" + page : "";
+      history.replaceState(history.state, "", url);
+      setGuide(page);
+      window.scrollTo({ top: 0, behavior: "instant" });
+    });
+  }
   return (
     <div className="studio">
       <header className="mast wrap">
@@ -885,7 +1050,18 @@ export default function StudioApp({
             )}
           </div>
         )}
-        {step === "start" && (
+        {step === "start" && guide > 0 && (
+          <OpeningGuide
+            draft={d}
+            page={guide}
+            move={moveGuide}
+            change={fields}
+            photo={first ? media(first.photo) : undefined}
+            allowed={rights}
+            {...{ edition, photoControls, memoryControls, busy }}
+          />
+        )}
+        {step === "start" && !guide && (
           <section className="workGrid">
             <article>
               <div className="eyebrow">
@@ -900,17 +1076,7 @@ export default function StudioApp({
               <p>
                 {t("Make the first 15 seconds. No account or card needed.")}
               </p>
-              <p className="selectedEdition">
-                {planName(o.name, locale)} · {clock(o.to)} · {balance}{" "}
-                {q?.currency.toUpperCase()}
-                <br />
-                <small>
-                  {t(
-                    "Change the edition after your free preview.",
-                    "Nach der kostenlosen Vorschau kannst du das Paket wechseln.",
-                  )}
-                </small>
-              </p>
+              {edition}
               {d.plan && (
                 <p>
                   {t("Your plan ·")} {planLabel(d.plan, locale)}
@@ -961,113 +1127,8 @@ export default function StudioApp({
                   ))}
                 </select>
               </label>
-              <div>
-                {permissions}
-                <Photos
-                  label={first ? t("Change photo") : t("Choose one photo")}
-                  disabled={!rights}
-                  add={files}
-                />
-                {!first && (
-                  <button
-                    className="plain"
-                    disabled={!rights}
-                    onClick={() =>
-                      run(async () => {
-                        trySample(true);
-                        await api("demo");
-                        await add(await sampleFiles(), true);
-                      })
-                    }
-                  >
-                    {t("Try with sample photos")}
-                  </button>
-                )}
-              </div>
-              <label>
-                {example ? example.question[de ? 1 : 0] : t(question)}
-                <textarea
-                  maxLength={160}
-                  value={line}
-                  onChange={(e) =>
-                    first
-                      ? openingChange({ line: e.target.value })
-                      : (type(e.target.value),
-                        fields({ openingText: e.target.value }))
-                  }
-                  placeholder={t("He’d drive a few extra blocks so…")}
-                />
-              </label>
-              <Voice
-                disabled={!rights}
-                max={15}
-                onFile={(file) =>
-                  run(async () => {
-                    await flush();
-                    const a = await sendFile(file);
-                    if (a.kind !== "audio")
-                      throw Error(t("Use an audio file."));
-                    record(a);
-                    if (first)
-                      openingChange({
-                        voice: a.id,
-                        audioLength: Math.min(15, a.seconds),
-                        trim: 0,
-                      });
-                    else fields({ openingVoice: a.id });
-                  })
-                }
-              />
-              {audio && (
-                <>
-                  <audio src={media(audio.id)} controls />
-                  <button
-                    type="button"
-                    className="plain"
-                    onClick={() => {
-                      record(undefined);
-                      if (first)
-                        openingChange({
-                          voice: undefined,
-                          trim: 0,
-                          audioLength: 0,
-                        });
-                      else fields({ openingVoice: undefined });
-                    }}
-                  >
-                    {t("Remove recording", "Aufnahme entfernen")}
-                  </button>
-                  <small>
-                    {t(
-                      "Up to 15 seconds of this recording will play. Type the spoken words above to caption it.",
-                    )}
-                  </small>
-                </>
-              )}
-              {showVoiceChoice && (
-                <VoiceChoice draft={d} available={voiceAvailable} recorded={!!audio} change={fields} />
-              )}
-              {readOpening && <NarrationNotice full={false} />}
-              <button
-                className="btn"
-                disabled={
-                  !rights ||
-                  !d.name.trim() ||
-                  !first ||
-                  (!line.trim() && !audio)
-                }
-                onClick={() =>
-                  run(async () => {
-                    if (!line.trim()) openingChange({ line: d.name });
-                    await preview(false);
-                  })
-                }
-              >
-                {readOpening
-                  ? t("Preview free with AI voice", "Kostenlose KI-Vorschau")
-                  : t("Preview my film free")}{" "}
-                <ArrowRight size={19} />
-              </button>
+              {photoControls}
+              {memoryControls}
             </fieldset>
           </section>
         )}
